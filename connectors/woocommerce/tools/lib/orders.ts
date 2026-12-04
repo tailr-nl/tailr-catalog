@@ -11,7 +11,7 @@ import { Decimal } from "@tailr/connector";
 
 export type Row = Record<string, any>;
 
-/** Alleen deze statussen zijn te wijzigen, net als in WooCommerce zelf. */
+/** Alleen deze statussen zijn te wijzigen, net als in WooCommerce zelf; plus de conceptstatussen van de shop. */
 export const EDITABLE = ["pending", "on-hold"];
 export const MAX_LINES = 50;
 
@@ -220,14 +220,151 @@ export function planLine(order: Row, line: Row, want: { price?: Decimal; quantit
 
 const text = (value: unknown, limit = 200): string | null => (typeof value === "string" && value !== "" ? value.slice(0, limit) : null);
 
+// --- Instellingen van de koppeling: conceptstatussen en eigen velden -------------------------
+
+const SLUG = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+const FIELD_NAME = /^[a-z][a-z0-9_]{0,39}$/;
+const MAX_FIELDS = 30;
+
+export interface Field {
+  /** De meta-sleutel in WooCommerce, bijv. _maker */
+  key: string;
+  /** De naam voor de AI */
+  name: string;
+  label?: string;
+  write: boolean;
+  values?: string[];
+}
+
+export interface Settings {
+  /** Eigen statussen van de shop die als concept gelden, naast pending */
+  drafts: string[];
+  order: Field[];
+  line: Field[];
+}
+
+const misconfigured = (ctx: any, message: string): never => ctx.fail("connection_misconfigured", message);
+
+function parseFields(ctx: any, value: unknown, scope: "order" | "line"): Field[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > MAX_FIELDS) misconfigured(ctx, `EXTRA_FIELDS.${scope} must be a list of at most ${MAX_FIELDS} fields`);
+  const names = new Set<string>();
+  const keys = new Set<string>();
+  return (value as unknown[]).map((raw, i) => {
+    const at = `EXTRA_FIELDS.${scope}[${i}]`;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) misconfigured(ctx, `${at} must be an object with key and name`);
+    const f = raw as Row;
+    if (typeof f.key !== "string" || f.key === "" || f.key.length > 100 || CONTROL.test(f.key)) misconfigured(ctx, `${at}.key must be the meta key in WooCommerce (text of at most 100 characters)`);
+    if (typeof f.name !== "string" || !FIELD_NAME.test(f.name)) misconfigured(ctx, `${at}.name must be lower case letters, digits and _ (at most 40), starting with a letter`);
+    if (names.has(f.name) || keys.has(f.key)) misconfigured(ctx, `${at}: the name or key is used twice`);
+    names.add(f.name);
+    keys.add(f.key);
+    const out: Field = { key: f.key, name: f.name, write: f.write === true };
+    if (typeof f.label === "string" && f.label !== "") out.label = f.label.slice(0, 100);
+    if (f.values !== undefined && f.values !== null) {
+      if (!Array.isArray(f.values) || f.values.length > 100 || f.values.some((v: unknown) => typeof v !== "string" || v === "" || v.length > 200 || CONTROL.test(v))) misconfigured(ctx, `${at}.values must be a list of at most 100 texts`);
+      out.values = f.values as string[];
+    }
+    return out;
+  });
+}
+
+/** Leest DRAFT_STATUSES en EXTRA_FIELDS van de koppeling. Een fout in de instelling stopt de functie. */
+export function settings(ctx: any): Settings {
+  const vars: Row = ctx.vars ?? {};
+  const drafts: string[] = [];
+  const rawDrafts = typeof vars.DRAFT_STATUSES === "string" ? vars.DRAFT_STATUSES.trim() : "";
+  for (const part of rawDrafts ? rawDrafts.split(",") : []) {
+    const slug = part.trim().toLowerCase().replace(/^wc-/, "");
+    if (!SLUG.test(slug)) misconfigured(ctx, "DRAFT_STATUSES must be status slugs separated by commas, such as: quote");
+    if (slug !== "pending" && !drafts.includes(slug)) drafts.push(slug);
+  }
+  if (drafts.length > 10) misconfigured(ctx, "DRAFT_STATUSES may hold at most 10 statuses");
+
+  const rawFields = typeof vars.EXTRA_FIELDS === "string" ? vars.EXTRA_FIELDS.trim() : "";
+  if (!rawFields) return { drafts, order: [], line: [] };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawFields);
+  } catch {
+    misconfigured(ctx, "EXTRA_FIELDS is not valid JSON");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) misconfigured(ctx, 'EXTRA_FIELDS must be an object such as {"order":[...],"line":[...]}');
+  const p = parsed as Row;
+  return { drafts, order: parseFields(ctx, p.order, "order"), line: parseFields(ctx, p.line, "line") };
+}
+
+export const hasFields = (cfg: Settings): boolean => cfg.order.length > 0 || cfg.line.length > 0;
+
+/** De status van een nieuw concept: pending, of een conceptstatus uit de instelling. */
+export function draftStatus(ctx: any, value: unknown, cfg: Settings): string {
+  if (value === undefined || value === null || value === "") return "pending";
+  const allowed = ["pending", ...cfg.drafts];
+  const slug = typeof value === "string" ? value.trim().toLowerCase().replace(/^wc-/, "") : "";
+  if (!allowed.includes(slug)) ctx.fail("invalid_input", `status must be one of: ${allowed.join(", ")}. A new order is always a draft; other statuses are set afterwards with update_order_status.`);
+  return slug;
+}
+
+/** Eén meta-waarde voor de AI: tekst en getallen zoals ze zijn, de rest als structuur (begrensd). */
+function metaValue(value: unknown): unknown {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value === "string") return value.slice(0, 500);
+  if (typeof value === "number" || typeof value === "boolean") return value;
+  let json = "";
+  try {
+    json = JSON.stringify(value) ?? "";
+  } catch {
+    return null;
+  }
+  return json.length <= 4000 ? value : `${json.slice(0, 4000)}…`;
+}
+
+/** De ingestelde velden uit meta_data van een bestelling of regel. */
+export function readFields(meta: unknown, fields: Field[]): Row {
+  const out: Row = {};
+  const rows: Row[] = Array.isArray(meta) ? meta : [];
+  for (const f of fields) {
+    const row = rows.find((m) => m?.key === f.key);
+    out[f.name] = metaValue(row?.value);
+  }
+  return out;
+}
+
+/** Waarden die de gebruiker wil zetten → meta_data voor WooCommerce. "" maakt een veld leeg. */
+export function parseFieldValues(ctx: any, value: unknown, fields: Field[], at: string): { key: string; value: string }[] {
+  if (value === undefined || value === null) return [];
+  if (typeof value !== "object" || Array.isArray(value)) ctx.fail("invalid_input", `${at} must be an object such as { "name": "value" }`);
+  const writable = fields.filter((f) => f.write);
+  const out: { key: string; value: string }[] = [];
+  for (const [name, raw] of Object.entries(value as Row)) {
+    const field = fields.find((f) => f.name === name);
+    if (!field) ctx.fail("invalid_input", `${at}.${name.slice(0, 40)} is not a field of this shop. ${writable.length ? `Fields you can set: ${writable.map((f) => f.name).join(", ")}` : "This connection has no fields that can be set"} (see get_order_fields).`);
+    if (!field!.write) ctx.fail("invalid_input", `${at}.${name} can only be read, not set`);
+    const v = typeof raw === "number" && Number.isFinite(raw) ? String(raw) : raw === null ? "" : raw;
+    if (typeof v !== "string" || v.length > 200 || CONTROL.test(v)) ctx.fail("invalid_input", `${at}.${name} must be text of at most 200 characters`);
+    const trimmed = (v as string).trim();
+    if (trimmed !== "" && field!.values && !field!.values.includes(trimmed)) ctx.fail("invalid_input", `${at}.${name} must be one of: ${field!.values.join(", ")} (or "" to clear it)`);
+    out.push({ key: field!.key, value: trimmed });
+  }
+  return out;
+}
+
+/** Welke eigen velden deze koppeling kent, voor de AI. */
+export function describeFields(cfg: Settings): Row {
+  const one = (f: Field) => ({ naam: f.name, ...(f.label ? { label: f.label } : {}), schrijfbaar: f.write, ...(f.values ? { waarden: f.values } : {}) });
+  return { bestelling: cfg.order.map(one), regel: cfg.line.map(one) };
+}
+
 /** De bestelling voor de AI: bedragen, regels en verzending, zonder gegevens van de klant. */
-export function summarize(order: Row, warnings: string[]): Row {
+export function summarize(order: Row, warnings: string[], cfg?: Settings): Row {
   const status = text(order.status, 40);
+  const withFields = cfg !== undefined && hasFields(cfg);
   const out: Row = {
     id: order.id,
     nummer: text(String(order.number ?? order.id), 40),
     status,
-    concept: status === "pending",
+    concept: status === "pending" || (status !== null && (cfg?.drafts ?? []).includes(status)),
+    herkomst: text(order.created_via, 60),
     klant_id: Number(order.customer_id) > 0 ? Number(order.customer_id) : null,
     valuta: text(order.currency, 10),
     prijzen_inclusief_btw: order.prices_include_tax === true,
@@ -240,6 +377,7 @@ export function summarize(order: Row, warnings: string[]): Row {
       subtotaal_excl_btw: text(String(l.subtotal ?? ""), 30),
       totaal_excl_btw: text(String(l.total ?? ""), 30),
       btw: text(String(l.total_tax ?? ""), 30),
+      ...(withFields && cfg!.line.length ? { velden: readFields(l.meta_data, cfg!.line) } : {}),
     })),
     verzending: (Array.isArray(order.shipping_lines) ? order.shipping_lines : []).map((s: Row) => ({
       regel_id: s.id,
@@ -255,6 +393,7 @@ export function summarize(order: Row, warnings: string[]): Row {
     totaal_incl_btw: text(String(order.total ?? ""), 30),
     betaallink: text(order.payment_url, 500),
   };
+  if (withFields && cfg!.order.length) out.velden = readFields(order.meta_data, cfg!.order);
   if (warnings.length) out.waarschuwingen = warnings;
   return out;
 }

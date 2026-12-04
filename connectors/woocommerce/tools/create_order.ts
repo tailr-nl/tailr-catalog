@@ -1,17 +1,25 @@
-import { addressFrom, couponCode, parseAddress, parseLines, parseShipping, percent, planLine, posInt, summarize, type LineChange, type Row } from "./lib/orders";
+import { addressFrom, couponCode, draftStatus, parseAddress, parseFieldValues, parseLines, parseShipping, percent, planLine, posInt, settings, summarize, type LineChange, type Row } from "./lib/orders";
 
 /**
- * Een bestelling aanmaken als concept: status "pending" (wacht op betaling), niet betaald.
- * WooCommerce stuurt de klant dan niets; dat gebeurt pas als iemand de status daarna wijzigt.
+ * Een bestelling aanmaken als concept: status "pending" (wacht op betaling) of een conceptstatus
+ * van de shop (instelling DRAFT_STATUSES, bijv. offerte), niet betaald. WooCommerce stuurt de
+ * klant dan niets; dat gebeurt pas als iemand de status daarna wijzigt.
  *
  * 1. POST /orders met de producten en de klant. WooCommerce zet zelf de prijzen en de btw.
  *    Adres en contactgegevens van een bestaande klant (customer_id) neemt de code over uit
  *    WooCommerce; ze gaan alleen naar de bestelling, niet naar de AI.
- * 2. Zijn er eigen prijzen of een korting: PUT /orders/{id} met de nieuwe regelbedragen. Dat kan
- *    pas na stap 1, omdat het btw-tarief per regel dan bekend is (voor shops met prijzen incl. btw).
+ * 2. Zijn er eigen prijzen, een korting of eigen velden: PUT /orders/{id}. De prijzen kunnen pas
+ *    na stap 1, omdat het btw-tarief per regel dan bekend is (voor shops met prijzen incl. btw).
+ *    Eigen velden (instelling EXTRA_FIELDS) gaan ook in stap 2: een plugin die bij een nieuwe
+ *    bestelling zelf een standaardwaarde zet, overschrijft ze dan niet.
  */
 export default async function createOrder(args: Row, ctx: any) {
+  const cfg = settings(ctx);
+  const status = draftStatus(ctx, args.status, cfg);
   const lines = parseLines(ctx, args.lines, "create");
+  const orderFields = parseFieldValues(ctx, args.fields, cfg.order, "fields");
+  const lineFields = (Array.isArray(args.lines) ? args.lines : []).map((l: Row, i: number) => parseFieldValues(ctx, l?.fields, cfg.line, `lines[${i}].fields`));
+  const anyFields = orderFields.length > 0 || lineFields.some((f: unknown[]) => f.length > 0);
   const orderDiscount = args.discount_percent === undefined || args.discount_percent === null ? undefined : percent(ctx, args.discount_percent, "discount_percent");
   const coupon = couponCode(ctx, args.coupon_code) || undefined;
   const anyDiscount = orderDiscount !== undefined || lines.some((l) => l.discount);
@@ -27,7 +35,7 @@ export default async function createOrder(args: Row, ctx: any) {
 
   const warnings: string[] = [];
   const body: Row = {
-    status: "pending",
+    status,
     set_paid: false,
     line_items: lines.map((l) => ({ product_id: l.product_id, ...(l.variation_id ? { variation_id: l.variation_id } : {}), quantity: l.quantity })),
   };
@@ -67,25 +75,33 @@ export default async function createOrder(args: Row, ctx: any) {
 
   const created: Row = (await ctx.request({ method: "POST", path: "/orders", body })).data ?? {};
   if (!Number.isInteger(created.id) || created.id < 1) ctx.fail("source_error", "WooCommerce did not return the new order");
-  if (!needsPrices) return summarize(created, warnings);
+  if (!needsPrices && !anyFields) return summarize(created, warnings, cfg);
 
   // Stap 2: eigen prijzen en korting op de regels die WooCommerce net maakte (zelfde volgorde)
   const made: Row[] = Array.isArray(created.line_items) ? created.line_items : [];
   const notApplied = (order: Row, why: string) => ({
-    ...summarize(order, [...warnings, `The order was created as a draft with the standard prices, but the custom prices or discount were NOT applied (${why}). Apply them with update_order on order_id ${created.id}; do not create the order again.`]),
+    ...summarize(order, [...warnings, `The order was created as a draft with the standard prices, but the custom prices, discount or fields were NOT applied (${why}). Apply them with update_order or set_order_fields on order_id ${created.id}; do not create the order again.`], cfg),
     prijzen_toegepast: false,
   });
   if (made.length !== lines.length) return notApplied(created, "WooCommerce returned a different number of lines");
-  const changes: LineChange[] = [];
+  const changes: Row[] = [];
   lines.forEach((want, i) => {
-    const change = planLine(created, made[i]!, { price: want.price, discount: want.discount ?? orderDiscount, resetDiscount: true }, warnings);
-    if (change) changes.push(change);
+    const line = made[i]!;
+    const change: LineChange | null = needsPrices ? planLine(created, line, { price: want.price, discount: want.discount ?? orderDiscount, resetDiscount: true }, warnings) : null;
+    const meta = lineFields[i] ?? [];
+    if (!change && !meta.length) return;
+    // Alleen velden: de regel zelf blijft zoals WooCommerce hem maakte
+    const base: Row = change ?? { id: Number(line.id), ...(Number(line.product_id) > 0 ? { product_id: Number(line.product_id) } : {}), ...(Number(line.variation_id) > 0 ? { variation_id: Number(line.variation_id) } : {}) };
+    changes.push(meta.length ? { ...base, meta_data: meta } : base);
   });
-  if (!changes.length && !coupon) return { ...summarize(created, warnings), prijzen_toegepast: true };
+  const withCoupon = Boolean(coupon) && needsPrices;
+  if (!changes.length && !withCoupon && !orderFields.length) return { ...summarize(created, warnings, cfg), ...(needsPrices ? { prijzen_toegepast: true } : {}) };
 
-  const update: Row = { line_items: changes };
-  if (coupon) update.coupon_lines = [{ code: coupon }];
+  const update: Row = {};
+  if (changes.length) update.line_items = changes;
+  if (orderFields.length) update.meta_data = orderFields;
+  if (withCoupon) update.coupon_lines = [{ code: coupon }];
   // Mislukt dit verzoek, dan meldt Tailr Core zelf dat de bestelling al is aangemaakt (completed_writes)
   const final: Row = (await ctx.request({ method: "PUT", path: `/orders/${created.id}`, body: update })).data ?? {};
-  return { ...summarize(final, warnings), prijzen_toegepast: true };
+  return { ...summarize(final, warnings, cfg), ...(needsPrices ? { prijzen_toegepast: true } : {}) };
 }
