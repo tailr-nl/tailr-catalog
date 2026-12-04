@@ -44,7 +44,7 @@
     {
       "id": "woocommerce",
       "file": "woocommerce/connector.json",
-      "version": "0.8.0"
+      "version": "0.9.0"
     }
   ]
 }

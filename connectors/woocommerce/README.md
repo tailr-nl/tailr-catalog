@@ -36,7 +36,7 @@ Zijn er eigen prijzen of een korting, dan doet `create_order` twee verzoeken: ee
 
 ## Een concept aanpassen
 
-`update_order` wijzigt prijs, aantal en korting per regel, de kortingscode en de verzendmethode. Dat kan alleen zolang de bestelling op `pending` of `on-hold` staat, net als in WooCommerce zelf, of op een ingestelde conceptstatus: daarna is er betaald. Producten toevoegen of weghalen kan niet; maak dan een nieuw concept en annuleer het oude.
+`update_order` wijzigt prijs, aantal en korting per regel, de kortingscode, de verzendmethode, de klantgegevens (`billing`, `shipping`: alleen de meegegeven velden) en de opmerking van de klant (`customer_note`). Klantgegevens komen niet terug in het antwoord; `klantgegevens_gezet` noemt alleen welke velden zijn gezet. Dat kan alleen zolang de bestelling op `pending` of `on-hold` staat, net als in WooCommerce zelf, of op een ingestelde conceptstatus: daarna is er betaald. Producten toevoegen of weghalen kan niet; maak dan een nieuw concept en annuleer het oude.
 
 ## Herkomst en eigen statussen
 

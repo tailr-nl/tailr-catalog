@@ -44,7 +44,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -1031,11 +1031,11 @@
         "en": "Edit draft order"
       },
       "summary": {
-        "nl": "Past prijs, aantal, korting of verzendmethode aan van een bestelling die nog niet betaald is.",
-        "en": "Changes the price, quantity, discount or shipping method of an order that is not paid yet."
+        "nl": "Past prijs, aantal, korting, verzendmethode, klantgegevens of de opmerking aan van een bestelling die nog niet betaald is.",
+        "en": "Changes the price, quantity, discount, shipping method, customer details or note of an order that is not paid yet."
       },
-      "description": "Past een bestelling aan die nog op pending of on-hold staat, of op een conceptstatus van de shop (andere statussen worden geweigerd; zie list_order_statuses). lines: per bestaande regel (line_id of product_id) een nieuwe price per stuk (in de vorm van de shop), quantity of discount_percent. discount_percent op de bestelling geldt voor alle regels. coupon_code zet een kortingscode (vervangt de bestaande); coupon_code \"\" haalt kortingscodes weg. shipping_method vervangt de verzendmethode of voegt hem toe; cost is exclusief btw. Producten toevoegen of weghalen kan hier niet. Het antwoord geeft de nieuwe regels en het nieuwe totaal inclusief btw (totaal_was = het oude), zonder klantgegevens.",
-      "version": "0.2.0",
+      "description": "Past een bestelling aan die nog op pending of on-hold staat, of op een conceptstatus van de shop (andere statussen worden geweigerd; zie list_order_statuses). lines: per bestaande regel (line_id of product_id) een nieuwe price per stuk (in de vorm van de shop), quantity of discount_percent. discount_percent op de bestelling geldt voor alle regels. coupon_code zet een kortingscode (vervangt de bestaande); coupon_code \"\" haalt kortingscodes weg. shipping_method vervangt de verzendmethode of voegt hem toe; cost is exclusief btw. billing en shipping zetten de klantgegevens (naam, adres, e-mail, telefoon): alleen de velden die je meegeeft veranderen, en alleen met gegevens die de gebruiker zelf noemt. Heeft de bestelling nog geen verzendadres, dan wordt het factuuradres ook het verzendadres. customer_note zet de opmerking van de klant (zichtbaar voor de klant); \"\" haalt hem weg. Producten toevoegen of weghalen kan hier niet. Het antwoord geeft de nieuwe regels en het nieuwe totaal inclusief btw (totaal_was = het oude), zonder klantgegevens: klantgegevens_gezet noemt alleen welke velden zijn gezet.",
+      "version": "0.3.0",
       "level": "write",
       "file": "tools/update_order.ts",
       "uses": [],
@@ -1123,6 +1123,92 @@
               "method_id"
             ]
           }
+        },
+        "billing": {
+          "in": "body",
+          "type": "object",
+          "description": "Factuurgegevens van de klant; alleen de velden die je meegeeft veranderen. Alleen met gegevens die de gebruiker zelf noemt.",
+          "schema": {
+            "properties": {
+              "first_name": {
+                "type": "string"
+              },
+              "last_name": {
+                "type": "string"
+              },
+              "company": {
+                "type": "string"
+              },
+              "address_1": {
+                "type": "string"
+              },
+              "address_2": {
+                "type": "string"
+              },
+              "postcode": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "country": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "shipping": {
+          "in": "body",
+          "type": "object",
+          "description": "Verzendadres; alleen de velden die je meegeeft veranderen. Weglaten = laten staan (of het factuuradres, als er nog geen verzendadres is).",
+          "schema": {
+            "properties": {
+              "first_name": {
+                "type": "string"
+              },
+              "last_name": {
+                "type": "string"
+              },
+              "company": {
+                "type": "string"
+              },
+              "address_1": {
+                "type": "string"
+              },
+              "address_2": {
+                "type": "string"
+              },
+              "postcode": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "country": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "customer_note": {
+          "in": "body",
+          "type": "string",
+          "description": "Opmerking van de klant bij de bestelling (zichtbaar voor de klant); \"\" haalt hem weg."
         }
       },
       "limits": {
