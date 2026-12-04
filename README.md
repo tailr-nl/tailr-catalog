@@ -24,7 +24,7 @@ schemas/        JSON schemas for connector.json, plugin.json, translation files 
 | [Google Search Console](connectors/google-search-console/) | Search performance (also Discover and Google News), sitemaps and URL inspection, read only (service account; [signing in with your own Google account](connectors/google-search-console-signin/) as a variant) |
 | [Matomo](connectors/matomo.json) | Website statistics, read only |
 | [Mollie](connectors/mollie) | Payments, refunds, customers, mandates, subscriptions, settlements and more: the full API v2 (126 functions, code functions for settlements) |
-| [WooCommerce](connectors/woocommerce.json) | Orders, products and customers (REST API v3) |
+| [WooCommerce](connectors/woocommerce/) | Orders, products and customers (REST API v3) |
 
 | Plugin | What |
 | --- | --- |

@@ -1,8 +1,8 @@
 {
   "presentation": {
     "intro": {
-      "en": "Explore sales, orders and products without manually assembling reports.",
-      "nl": "Onderzoek omzet, bestellingen en producten zonder zelf rapporten samen te stellen."
+      "en": "Explore sales, orders and products without manually assembling reports, and prepare an order for a customer as a draft.",
+      "nl": "Onderzoek omzet, bestellingen en producten zonder zelf rapporten samen te stellen, en zet een bestelling voor een klant klaar als concept."
     },
     "examples": [
       {
@@ -23,20 +23,31 @@
         "requires": [
           "list_orders"
         ]
+      },
+      {
+        "prompt": {
+          "en": "Prepare a draft order for a customer: I will name the customer and the products. Give 10% discount and show me the total before anything goes to the customer.",
+          "nl": "Zet een bestelling klaar als concept: ik noem de klant en de producten. Geef 10% korting en laat me het totaal zien voordat er iets naar de klant gaat."
+        },
+        "requires": [
+          "list_customers",
+          "list_products",
+          "create_order"
+        ]
       }
     ],
     "whatsNew": {
-      "en": "Selected customer names can be requested for one order under your administrator policy. Product deletion requires confirmation.",
-      "nl": "Bepaalde klantnamen kunnen voor één bestelling worden opgevraagd volgens het beheerbeleid. Producten verwijderen vereist bevestiging."
+      "en": "Orders can be prepared as a draft, with your own prices, a discount or coupon and a shipping method. Nothing is sent to the customer until you change the status.",
+      "nl": "Bestellingen kun je klaarzetten als concept, met eigen prijzen, korting of kortingscode en een verzendmethode. Er gaat niets naar de klant tot je de status wijzigt."
     }
   },
-  "$schema": "../schemas/connector.json",
+  "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": {
-    "en": "Orders, products, stock and revenue from your WooCommerce shop.",
-    "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop."
+    "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method.",
+    "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode."
   },
   "category": "E-commerce",
   "homepage": "https://woocommerce.github.io/woocommerce-rest-api-docs/",
@@ -106,7 +117,7 @@
       {
         "id": "rest-key",
         "title": "REST-sleutel maken in WooCommerce",
-        "instruction": "Ga in WordPress naar WooCommerce → Instellingen → Geavanceerd → REST API en klik op Sleutel toevoegen. Geef een omschrijving (bijv. Tailr Core) en kies bij Rechten 'Lezen', of 'Lezen/Schrijven' als de AI ook bestellingen of producten mag wijzigen. Klik op API-sleutel genereren. Laat de pagina open: de Consumer key en het Consumer secret plak je straks op de invulpagina.",
+        "instruction": "Ga in WordPress naar WooCommerce → Instellingen → Geavanceerd → REST API en klik op Sleutel toevoegen. Geef een omschrijving (bijv. Tailr Core) en kies bij Rechten 'Lezen', of 'Lezen/Schrijven' als de AI ook bestellingen mag aanmaken of bestellingen en producten mag wijzigen. Klik op API-sleutel genereren. Laat de pagina open: de Consumer key en het Consumer secret plak je straks op de invulpagina.",
         "note": "Het Consumer secret zie je maar één keer."
       }
     ],
@@ -787,6 +798,341 @@
         ],
         "maxRecords": 10,
         "label": "Klant"
+      }
+    }
+  ],
+  "scripts": [
+    {
+      "name": "create_order",
+      "title": {
+        "nl": "Bestelling klaarzetten",
+        "en": "Prepare order"
+      },
+      "summary": {
+        "nl": "Maakt een bestelling als concept, met eigen prijzen, korting en verzendmethode; de klant krijgt nog niets.",
+        "en": "Creates an order as a draft, with your own prices, a discount and a shipping method; the customer receives nothing yet."
+      },
+      "description": "Maakt een nieuwe bestelling als concept: status pending (wacht op betaling), niet betaald. WooCommerce stuurt de klant dan niets; dat gebeurt pas na update_order_status. Klant: customer_id uit list_customers (adres en e-mail neemt Tailr Core zelf over uit WooCommerce, jij ziet ze niet), of billing voor een nieuwe klant. lines: per product product_id en quantity, optioneel price (eigen prijs per stuk, in de vorm van list_products: met of zonder btw zoals de shop is ingesteld) en discount_percent. discount_percent op de bestelling geldt voor alle regels. coupon_code is een bestaande kortingscode uit WooCommerce; niet samen met discount_percent. shipping_method: zie list_shipping_options; cost is exclusief btw. Het antwoord geeft de regels, btw en het totaal inclusief btw, zonder klantgegevens: laat het totaal aan de gebruiker zien. Aanpassen daarna: update_order. Geeft de functie een fout met completed_writes (POST /orders), dan bestaat het concept al, mogelijk nog zonder de eigen prijzen of korting: zoek hem met list_orders (status pending), zet de prijzen erop met update_order en maak hem niet opnieuw.",
+      "version": "0.1.0",
+      "level": "write",
+      "file": "tools/create_order.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/orders"
+        },
+        {
+          "method": "PUT",
+          "path": "/orders/*"
+        },
+        {
+          "method": "GET",
+          "path": "/customers/*"
+        }
+      ],
+      "params": {
+        "customer_id": {
+          "in": "body",
+          "type": "integer",
+          "description": "Bestaande klant (id uit list_customers). Adres en contactgegevens worden overgenomen."
+        },
+        "lines": {
+          "in": "body",
+          "type": "array",
+          "required": true,
+          "description": "De producten: [{ product_id, quantity, price?, discount_percent?, variation_id? }].",
+          "schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "product_id": {
+                  "type": "integer",
+                  "description": "Product (id uit list_products)."
+                },
+                "variation_id": {
+                  "type": "integer",
+                  "description": "Variatie van het product, als het product variaties heeft."
+                },
+                "quantity": {
+                  "type": "integer",
+                  "description": "Aantal."
+                },
+                "price": {
+                  "type": "string",
+                  "description": "Eigen prijs per stuk, bijv. \"89.00\". Zelfde vorm als de prijzen in list_products (met of zonder btw, zoals de shop is ingesteld). Weglaten = de prijs uit de shop."
+                },
+                "discount_percent": {
+                  "type": "number",
+                  "description": "Korting in procenten op deze regel, bijv. 10."
+                }
+              },
+              "required": [
+                "product_id",
+                "quantity"
+              ]
+            }
+          }
+        },
+        "discount_percent": {
+          "in": "body",
+          "type": "number",
+          "description": "Korting in procenten op alle regels, bijv. 10."
+        },
+        "coupon_code": {
+          "in": "body",
+          "type": "string",
+          "description": "Bestaande kortingscode uit WooCommerce."
+        },
+        "shipping_method": {
+          "in": "body",
+          "type": "object",
+          "description": "Verzendmethode: method_id (bijv. flat_rate, free_shipping, local_pickup; zie list_shipping_options), title (naam op de bestelling) en cost (kosten exclusief btw, bijv. \"6.95\"; weglaten = 0).",
+          "schema": {
+            "properties": {
+              "method_id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "cost": {
+                "type": "string",
+                "description": "Exclusief btw."
+              }
+            },
+            "required": [
+              "method_id"
+            ]
+          }
+        },
+        "billing": {
+          "in": "body",
+          "type": "object",
+          "description": "Factuurgegevens voor een nieuwe klant, of om gegevens van customer_id te overschrijven. Alleen met gegevens die de gebruiker zelf noemt.",
+          "schema": {
+            "properties": {
+              "first_name": {
+                "type": "string"
+              },
+              "last_name": {
+                "type": "string"
+              },
+              "company": {
+                "type": "string"
+              },
+              "address_1": {
+                "type": "string"
+              },
+              "address_2": {
+                "type": "string"
+              },
+              "postcode": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "country": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "shipping": {
+          "in": "body",
+          "type": "object",
+          "description": "Afwijkend verzendadres. Weglaten = het adres van de klant.",
+          "schema": {
+            "properties": {
+              "first_name": {
+                "type": "string"
+              },
+              "last_name": {
+                "type": "string"
+              },
+              "company": {
+                "type": "string"
+              },
+              "address_1": {
+                "type": "string"
+              },
+              "address_2": {
+                "type": "string"
+              },
+              "postcode": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "country": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "customer_note": {
+          "in": "body",
+          "type": "string",
+          "description": "Opmerking van de klant bij de bestelling (zichtbaar voor de klant)."
+        }
+      },
+      "limits": {
+        "maxCalls": 5,
+        "timeoutSeconds": 90
+      }
+    },
+    {
+      "name": "update_order",
+      "title": {
+        "nl": "Concept-bestelling aanpassen",
+        "en": "Edit draft order"
+      },
+      "summary": {
+        "nl": "Past prijs, aantal, korting of verzendmethode aan van een bestelling die nog niet betaald is.",
+        "en": "Changes the price, quantity, discount or shipping method of an order that is not paid yet."
+      },
+      "description": "Past een bestelling aan die nog op pending of on-hold staat (andere statussen worden geweigerd). lines: per bestaande regel (line_id of product_id) een nieuwe price per stuk (in de vorm van de shop), quantity of discount_percent. discount_percent op de bestelling geldt voor alle regels. coupon_code zet een kortingscode (vervangt de bestaande); coupon_code \"\" haalt kortingscodes weg. shipping_method vervangt de verzendmethode of voegt hem toe; cost is exclusief btw. Producten toevoegen of weghalen kan hier niet. Het antwoord geeft de nieuwe regels en het nieuwe totaal inclusief btw (totaal_was = het oude), zonder klantgegevens.",
+      "version": "0.1.0",
+      "level": "write",
+      "file": "tools/update_order.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/orders/*"
+        },
+        {
+          "method": "PUT",
+          "path": "/orders/*"
+        }
+      ],
+      "params": {
+        "order_id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "De bestelling (id)."
+        },
+        "lines": {
+          "in": "body",
+          "type": "array",
+          "description": "Regels die veranderen: [{ line_id of product_id, price?, quantity?, discount_percent? }].",
+          "schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "integer",
+                  "description": "De regel (regel_id uit het antwoord van create_order of update_order), of geef product_id."
+                },
+                "product_id": {
+                  "type": "integer",
+                  "description": "Het product van de regel."
+                },
+                "variation_id": {
+                  "type": "integer",
+                  "description": "Variatie, als het product op meer regels staat."
+                },
+                "quantity": {
+                  "type": "integer",
+                  "description": "Nieuw aantal."
+                },
+                "price": {
+                  "type": "string",
+                  "description": "Nieuwe prijs per stuk, bijv. \"89.00\", in de vorm van de shop (met of zonder btw)."
+                },
+                "discount_percent": {
+                  "type": "number",
+                  "description": "Korting in procenten op deze regel."
+                }
+              }
+            }
+          }
+        },
+        "discount_percent": {
+          "in": "body",
+          "type": "number",
+          "description": "Korting in procenten op alle regels."
+        },
+        "coupon_code": {
+          "in": "body",
+          "type": "string",
+          "description": "Kortingscode uit WooCommerce; \"\" haalt kortingscodes weg."
+        },
+        "shipping_method": {
+          "in": "body",
+          "type": "object",
+          "description": "Verzendmethode: method_id (bijv. flat_rate, free_shipping, local_pickup; zie list_shipping_options), title (naam op de bestelling) en cost (kosten exclusief btw, bijv. \"6.95\"; weglaten = 0).",
+          "schema": {
+            "properties": {
+              "method_id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "cost": {
+                "type": "string",
+                "description": "Exclusief btw."
+              }
+            },
+            "required": [
+              "method_id"
+            ]
+          }
+        }
+      },
+      "limits": {
+        "maxCalls": 5,
+        "timeoutSeconds": 90
+      }
+    },
+    {
+      "name": "list_shipping_options",
+      "title": {
+        "nl": "Verzendopties",
+        "en": "Shipping options"
+      },
+      "summary": {
+        "nl": "De verzendzones van de shop met hun verzendmethoden en kosten.",
+        "en": "The shop's shipping zones with their shipping methods and costs."
+      },
+      "description": "Verzendzones met per zone de ingeschakelde verzendmethoden: method_id (voor shipping_method in create_order en update_order), titel, kosten exclusief btw (kan een formule zijn) en gratis_vanaf.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_shipping_options.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/shipping/zones"
+        },
+        {
+          "method": "GET",
+          "path": "/shipping/zones/*/methods"
+        }
+      ],
+      "params": {},
+      "limits": {
+        "maxCalls": 30,
+        "timeoutSeconds": 90
       }
     }
   ]

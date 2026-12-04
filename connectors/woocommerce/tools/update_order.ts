@@ -1,0 +1,79 @@
+import { EDITABLE, couponCode, parseLines, parseShipping, percent, planLine, posInt, summarize, type LineChange, type Row } from "./lib/orders";
+
+/**
+ * Een concept-bestelling aanpassen: prijs, aantal en korting per regel, een kortingscode en de
+ * verzendmethode. Alleen bij status pending of on-hold, net als in WooCommerce zelf: daarna is er
+ * betaald en hoort het bedrag niet meer te veranderen.
+ *
+ * Eén GET (de bestelling zoals hij nu is) en één PUT met alleen wat verandert.
+ */
+export default async function updateOrder(args: Row, ctx: any) {
+  const orderId = posInt(ctx, args.order_id, "order_id");
+  const lines = parseLines(ctx, args.lines, "update");
+  const orderDiscount = args.discount_percent === undefined || args.discount_percent === null ? undefined : percent(ctx, args.discount_percent, "discount_percent");
+  const couponArg = couponCode(ctx, args.coupon_code);
+  const shippingMethod = parseShipping(ctx, args.shipping_method);
+  if (!lines.length && orderDiscount === undefined && couponArg === undefined && !shippingMethod) ctx.fail("invalid_input", "Nothing to change: give lines, discount_percent, coupon_code or shipping_method");
+
+  let order: Row;
+  try {
+    order = (await ctx.request({ method: "GET", path: `/orders/${orderId}` })).data ?? {};
+  } catch (e: any) {
+    if (e?.status === 404) ctx.fail("not_found", `No order with id ${orderId}`);
+    throw e;
+  }
+  if (!EDITABLE.includes(order.status)) ctx.fail("invalid_input", `Order ${orderId} has status "${String(order.status).slice(0, 40)}" and can no longer be changed. Only orders with status pending or on-hold can.`);
+
+  const existing: Row[] = Array.isArray(order.line_items) ? order.line_items : [];
+  const currentCoupons: string[] = (Array.isArray(order.coupon_lines) ? order.coupon_lines : []).map((c: Row) => c?.code).filter((c: unknown): c is string => typeof c === "string" && c !== "");
+  // coupon_code "" haalt de kortingscodes weg; niet meegegeven = laten staan
+  const coupons = couponArg === undefined ? currentCoupons : couponArg === "" ? [] : [couponArg];
+  const anyDiscount = orderDiscount !== undefined || lines.some((l) => l.discount);
+  if (coupons.length && anyDiscount) ctx.fail("invalid_input", `Use either a coupon or discount_percent, not both: WooCommerce recalculates the lines when a coupon applies. ${couponArg ? "" : `This order has coupon ${currentCoupons.join(", ")}; remove it with coupon_code "" first.`}`.trim());
+
+  const warnings: string[] = [];
+  const wanted = new Map<number, (typeof lines)[number]>();
+  lines.forEach((want, i) => {
+    const matches = want.line_id !== undefined ? existing.filter((l) => l.id === want.line_id) : existing.filter((l) => l.product_id === want.product_id && (want.variation_id === undefined || Number(l.variation_id) === want.variation_id));
+    if (!matches.length) ctx.fail("not_found", `lines[${i}]: this order has no line for that ${want.line_id !== undefined ? "line_id" : "product"}. Adding or removing products is not possible here.`);
+    if (matches.length > 1) ctx.fail("invalid_input", `lines[${i}]: the product is on more than one line of this order; use line_id (regel_id)`);
+    const id = Number(matches[0]!.id);
+    if (wanted.has(id)) ctx.fail("invalid_input", `lines[${i}]: the same order line is listed twice`);
+    wanted.set(id, want);
+  });
+
+  const lineItemsTouched = lines.length > 0 || orderDiscount !== undefined || couponArg !== undefined;
+  const changes: LineChange[] = [];
+  if (lineItemsTouched) {
+    for (const line of existing) {
+      const want = wanted.get(Number(line.id));
+      const change = planLine(
+        order,
+        line,
+        {
+          price: want?.price,
+          quantity: want?.quantity,
+          discount: want?.discount ?? orderDiscount,
+          // Met een kortingscode rekent WooCommerce de korting zelf; zonder code vervalt de korting van een verwijderde code
+          resetDiscount: coupons.length > 0 || couponArg === "",
+        },
+        warnings,
+      );
+      if (change) changes.push(change);
+    }
+  }
+
+  const body: Row = {};
+  if (changes.length) body.line_items = changes;
+  // Kortingscodes opnieuw meesturen als de regels veranderen: dan rekent WooCommerce ze opnieuw door
+  if (couponArg !== undefined || (changes.length && currentCoupons.length)) body.coupon_lines = coupons.map((code) => ({ code }));
+  if (shippingMethod) {
+    const current: Row[] = Array.isArray(order.shipping_lines) ? order.shipping_lines : [];
+    body.shipping_lines = [current.length ? { id: current[0]!.id, ...shippingMethod } : shippingMethod];
+    if (current.length > 1) warnings.push("The order has more than one shipping line; only the first was changed.");
+  }
+  if (!Object.keys(body).length) return { ...summarize(order, warnings), gewijzigd: false };
+
+  const updated: Row = (await ctx.request({ method: "PUT", path: `/orders/${orderId}`, body })).data ?? {};
+  return { ...summarize(updated, warnings), gewijzigd: true, totaal_was: typeof order.total === "string" ? order.total.slice(0, 30) : null };
+}
