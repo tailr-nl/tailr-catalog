@@ -12,3 +12,11 @@ Een bestelling klaarzetten:
 - Tailr Core weigert precies dezelfde create_order of update_order een tweede keer (duplicate_run). Dat is bedoeld: kijk wat de eerste deed.
 - update_order_status naar processing, on-hold of completed stuurt de klant een e-mail van de shop. Doe dat alleen als de gebruiker er uitdrukkelijk om vraagt, en noem vooraf dat de klant bericht krijgt.
 - billing en shipping vul je alleen met gegevens die de gebruiker zelf in het gesprek geeft.
+
+Statussen, herkomst en eigen velden van de shop:
+- list_orders toont de herkomst van een bestelling (bijv. checkout, admin, rest-api of een marktplaats). Gebruik die om bestellingen uit een ander kanaal te herkennen.
+- Shops hebben vaak eigen statussen. list_order_statuses toont ze, met concept_statussen (waarin create_order een concept kan zetten, via status) en bij welke statussen update_order werkt. Gok geen statusnaam.
+- Een plugin van de shop kan een status weigeren of terugzetten. Controleer na update_order_status de status in het antwoord en zeg het als hij anders is.
+- Een statuswijziging kan in de shop meer in gang zetten dan een e-mail, bijvoorbeeld een factuur in de boekhouding. Doe het alleen op uitdrukkelijk verzoek.
+- Eigen velden (bijv. wie het product maakt, een verzenddag, een factuurnummer): get_order_fields toont ze voor één bestelling, met beschikbare_velden. Zetten kan alleen met set_order_fields, of meteen bij create_order (fields, lines[].fields), en alleen de velden die schrijfbaar zijn, met de waarden die er staan.
+- Meldt set_order_fields in waarschuwingen dat het totaal of de status veranderde, zeg dat dan tegen de gebruiker.

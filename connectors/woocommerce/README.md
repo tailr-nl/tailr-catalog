@@ -6,7 +6,7 @@ Gebaseerd op de openbare REST API van WooCommerce; beschrijvingen zijn eigen tek
 
 ## Instellen
 
-1. Maak in WordPress een REST-sleutel: *WooCommerce → Instellingen → Geavanceerd → REST API → Sleutel toevoegen*. Kies bij Rechten **Lezen**, of **Lezen/Schrijven** als de AI ook bestellingen mag aanmaken of bestellingen en producten mag wijzigen. De gebruiker van de sleutel heeft de rol Beheerder of Winkelmanager.
+1. Maak in WordPress een REST-sleutel: *WooCommerce → Instellingen → Geavanceerd → REST API → Sleutel toevoegen*. Kies bij Rechten **Lezen**, of **Lezen/Schrijven** als de AI ook bestellingen mag aanmaken of bestellingen en producten mag wijzigen. Met een sleutel die alleen mag lezen weigert WooCommerce elke schrijffunctie (401). De gebruiker van de sleutel heeft de rol Beheerder of Winkelmanager.
 2. Voeg in Tailr Core de koppeling **WooCommerce** toe: het adres van de shop (https, zonder / aan het eind) en op de invulpagina de Consumer key en het Consumer secret.
 3. De connector heeft code-functies. Die draaien in de zandbak van Tailr Core; je geeft daarvoor akkoord bij het toevoegen of bijwerken.
 4. Tailr Core test de verbinding met *Producten opvragen* (`list_products`).
@@ -16,13 +16,13 @@ Gebaseerd op de openbare REST API van WooCommerce; beschrijvingen zijn eigen tek
 
 | Niveau | Functies |
 | --- | --- |
-| `read` | `list_orders`, `get_order`, `list_products`, `get_product`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, en voor Apps (API) `list_orders_with_names` |
-| `write` | `create_order`, `update_order`, `update_order_status`, `add_order_note`, `update_product` |
+| `read` | `list_orders`, `get_order`, `list_order_statuses`, `get_order_fields`, `list_products`, `get_product`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, en voor Apps (API) `list_orders_with_names` |
+| `write` | `create_order`, `update_order`, `set_order_fields`, `update_order_status`, `add_order_note`, `update_product` |
 | `admin` | `delete_product` (met bevestiging) |
 
 ## Een bestelling klaarzetten
 
-`create_order` maakt een bestelling als **concept**: status *Wacht op betaling* (`pending`), niet betaald.
+`create_order` maakt een bestelling als **concept**: status *Wacht op betaling* (`pending`), niet betaald. Een eigen conceptstatus van de shop kan ook, zie *Herkomst en eigen statussen*.
 
 - **Er gaat niets naar de klant.** WooCommerce stuurt de klant pas een e-mail als de status daarna verandert, bijvoorbeeld naar *In behandeling* of *In de wacht* (`update_order_status`), of als je in WooCommerce zelf de factuur of betaallink verstuurt. Een plugin in de shop kan daarvan afwijken; probeer het de eerste keer met een bestelling op je eigen naam.
 - **De voorraad** verandert pas als de bestelling doorgaat, niet bij het concept.
@@ -36,7 +36,45 @@ Zijn er eigen prijzen of een korting, dan doet `create_order` twee verzoeken: ee
 
 ## Een concept aanpassen
 
-`update_order` wijzigt prijs, aantal en korting per regel, de kortingscode en de verzendmethode. Dat kan alleen zolang de bestelling op `pending` of `on-hold` staat, net als in WooCommerce zelf: daarna is er betaald. Producten toevoegen of weghalen kan niet; maak dan een nieuw concept en annuleer het oude.
+`update_order` wijzigt prijs, aantal en korting per regel, de kortingscode en de verzendmethode. Dat kan alleen zolang de bestelling op `pending` of `on-hold` staat, net als in WooCommerce zelf, of op een ingestelde conceptstatus: daarna is er betaald. Producten toevoegen of weghalen kan niet; maak dan een nieuw concept en annuleer het oude.
+
+## Herkomst en eigen statussen
+
+- `list_orders` toont de **herkomst** van een bestelling (`created_via` in WooCommerce): bijvoorbeeld `checkout`, `admin`, `rest-api`, of de naam die een marktplaatskoppeling zet.
+- Shops hebben vaak **eigen statussen** van plugins. `list_orders` en `update_order_status` accepteren ze; `list_order_statuses` toont welke er zijn, met het aantal bestellingen. Een plugin kan een status weigeren of terugzetten: de status in het antwoord is wat er echt staat.
+- **Een concept in een eigen status.** Heeft de shop een status voor concepten of offertes, zet die dan bij de koppeling in **Conceptstatussen** (`DRAFT_STATUSES`, bijv. `offerte`). `create_order` kan een concept dan in die status zetten (`status`) en `update_order` mag het daar aanpassen. Zet er alleen statussen in waarbij de shop de klant niets stuurt en waarbij nog niet betaald is.
+
+## Eigen velden van de shop
+
+Plugins zetten eigen gegevens op een bestelling of op een regel: wie het product maakt, een verzenddag, het factuurnummer uit de boekhouding. Standaard ziet de AI die niet. Met de instelling **Eigen velden** (`EXTRA_FIELDS`) kiest de beheerder per koppeling welke velden de AI ziet, en welke hij mag zetten:
+
+```json
+{
+  "order": [
+    { "key": "_maker", "name": "maker", "label": "Maker", "write": true, "values": ["Ann", "Bob"] },
+    { "key": "_invoice_number", "name": "factuurnummer" }
+  ],
+  "line": [
+    { "key": "_item_maker", "name": "maker", "write": true, "values": ["Ann", "Bob"] }
+  ]
+}
+```
+
+| Veld | Wat |
+| --- | --- |
+| `key` | De meta-sleutel in WooCommerce, precies zoals de plugin hem opslaat |
+| `name` | De naam voor de AI: kleine letters, cijfers en `_` |
+| `label` | Optioneel, een leesbare naam |
+| `write` | `true` = de AI mag het veld zetten. Weglaten = alleen lezen |
+| `values` | Optioneel, de toegestane waarden bij het zetten. Zonder lijst mag elke korte tekst |
+
+`order` zijn velden op de bestelling, `line` velden op een regel. Hooguit 30 per soort.
+
+- `get_order_fields` toont de velden van één bestelling en haar regels, en welke velden er zijn.
+- `set_order_fields` zet schrijfbare velden, bij elke status. Bedragen en aantallen veranderen niet. WooCommerce rekent de bestelling wel opnieuw door als er velden op regels worden gezet, en een plugin kan op de nieuwe waarde reageren; verandert daardoor het totaal of de status, dan staat dat in het antwoord.
+- `create_order` kan de velden meteen meegeven (`fields`, en `fields` per regel). Ze worden gezet nadat de bestelling is aangemaakt, zodat een plugin die bij een nieuwe bestelling zelf een standaardwaarde zet, ze niet overschrijft.
+- **Zet hier geen velden met persoonsgegevens in.** Wat je instelt gaat ongefilterd naar de AI.
+- Een fout in de JSON geeft bij deze functies `connection_misconfigured`, met wat er niet klopt.
 
 ## Persoonsgegevens
 
@@ -54,5 +92,8 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 | `create_order` | `POST /orders`, `PUT /orders/*`, `GET /customers/*` |
 | `update_order` | `GET /orders/*`, `PUT /orders/*` |
 | `list_shipping_options` | `GET /shipping/zones`, `GET /shipping/zones/*/methods` |
+| `list_order_statuses` | `GET /reports/orders/totals` |
+| `get_order_fields` | `GET /orders/*` |
+| `set_order_fields` | `GET /orders/*`, `PUT /orders/*` |
 
 De code ziet de sleutel niet: Tailr Core voegt de login toe. Bedragen worden met exacte decimalen gerekend.

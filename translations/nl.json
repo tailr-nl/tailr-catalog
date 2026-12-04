@@ -1593,6 +1593,7 @@
     "Manage log retention": "Bewaartermijnen beheren",
     "Writing steps": "Schrijfstappen",
     "Completed": "Afgerond",
+    "Refused by the source — nothing was written": "Geweigerd door de bron: er is niets geschreven",
     "Outcome uncertain — check the source before retrying": "Uitkomst onzeker — controleer de bron voordat je opnieuw probeert",
     "Confirmed by {name}": "Bevestigd door {name}",
     "Confirmed in the AI client": "Bevestigd in de AI-tool",

@@ -1,13 +1,16 @@
-import { EDITABLE, couponCode, parseLines, parseShipping, percent, planLine, posInt, summarize, type LineChange, type Row } from "./lib/orders";
+import { EDITABLE, couponCode, parseLines, parseShipping, percent, planLine, posInt, settings, summarize, type LineChange, type Row } from "./lib/orders";
 
 /**
  * Een concept-bestelling aanpassen: prijs, aantal en korting per regel, een kortingscode en de
- * verzendmethode. Alleen bij status pending of on-hold, net als in WooCommerce zelf: daarna is er
- * betaald en hoort het bedrag niet meer te veranderen.
+ * verzendmethode. Alleen bij status pending of on-hold, net als in WooCommerce zelf, of een
+ * conceptstatus van de shop (instelling DRAFT_STATUSES): daarna is er betaald en hoort het bedrag
+ * niet meer te veranderen.
  *
  * Eén GET (de bestelling zoals hij nu is) en één PUT met alleen wat verandert.
  */
 export default async function updateOrder(args: Row, ctx: any) {
+  const cfg = settings(ctx);
+  const editable = [...EDITABLE, ...cfg.drafts];
   const orderId = posInt(ctx, args.order_id, "order_id");
   const lines = parseLines(ctx, args.lines, "update");
   const orderDiscount = args.discount_percent === undefined || args.discount_percent === null ? undefined : percent(ctx, args.discount_percent, "discount_percent");
@@ -22,7 +25,7 @@ export default async function updateOrder(args: Row, ctx: any) {
     if (e?.status === 404) ctx.fail("not_found", `No order with id ${orderId}`);
     throw e;
   }
-  if (!EDITABLE.includes(order.status)) ctx.fail("invalid_input", `Order ${orderId} has status "${String(order.status).slice(0, 40)}" and can no longer be changed. Only orders with status pending or on-hold can.`);
+  if (!editable.includes(order.status)) ctx.fail("invalid_input", `Order ${orderId} has status "${String(order.status).slice(0, 40)}" and can no longer be changed. Only orders with status ${editable.join(", ")} can.`);
 
   const existing: Row[] = Array.isArray(order.line_items) ? order.line_items : [];
   const currentCoupons: string[] = (Array.isArray(order.coupon_lines) ? order.coupon_lines : []).map((c: Row) => c?.code).filter((c: unknown): c is string => typeof c === "string" && c !== "");
@@ -72,8 +75,8 @@ export default async function updateOrder(args: Row, ctx: any) {
     body.shipping_lines = [current.length ? { id: current[0]!.id, ...shippingMethod } : shippingMethod];
     if (current.length > 1) warnings.push("The order has more than one shipping line; only the first was changed.");
   }
-  if (!Object.keys(body).length) return { ...summarize(order, warnings), gewijzigd: false };
+  if (!Object.keys(body).length) return { ...summarize(order, warnings, cfg), gewijzigd: false };
 
   const updated: Row = (await ctx.request({ method: "PUT", path: `/orders/${orderId}`, body })).data ?? {};
-  return { ...summarize(updated, warnings), gewijzigd: true, totaal_was: typeof order.total === "string" ? order.total.slice(0, 30) : null };
+  return { ...summarize(updated, warnings, cfg), gewijzigd: true, totaal_was: typeof order.total === "string" ? order.total.slice(0, 30) : null };
 }

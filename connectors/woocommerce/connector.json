@@ -37,17 +37,17 @@
       }
     ],
     "whatsNew": {
-      "en": "Orders can be prepared as a draft, with your own prices, a discount or coupon and a shipping method. Nothing is sent to the customer until you change the status.",
-      "nl": "Bestellingen kun je klaarzetten als concept, met eigen prijzen, korting of kortingscode en een verzendmethode. Er gaat niets naar de klant tot je de status wijzigt."
+      "en": "Orders show where they came from. The shop's own statuses work everywhere, a draft can be created in a status such as Quote, and an administrator can choose which extra fields of the shop the AI may see and set.",
+      "nl": "Bestellingen tonen hun herkomst. Eigen statussen van de shop werken overal, een concept kan in een status als Offerte worden klaargezet, en de beheerder kiest welke eigen velden van de shop de AI mag zien en zetten."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": {
-    "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method.",
-    "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode."
+    "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
+    "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
   },
   "category": "E-commerce",
   "homepage": "https://woocommerce.github.io/woocommerce-rest-api-docs/",
@@ -99,6 +99,35 @@
       },
       "secret": true,
       "required": true
+    },
+    {
+      "name": "DRAFT_STATUSES",
+      "label": {
+        "en": "Draft statuses",
+        "nl": "Conceptstatussen"
+      },
+      "description": {
+        "en": "Optional. The shop's own statuses that count as a draft, besides 'pending', separated by commas (e.g. quote). create_order can then create a draft in such a status and update_order can change it.",
+        "nl": "Optioneel. Eigen statussen van de shop die als concept gelden, naast 'pending', gescheiden door komma's (bijv. offerte). create_order kan een concept dan in zo'n status zetten en update_order mag het aanpassen."
+      },
+      "secret": false,
+      "required": false,
+      "pattern": "^\\s*([a-zA-Z0-9][a-zA-Z0-9_-]{0,42}\\s*(,\\s*[a-zA-Z0-9][a-zA-Z0-9_-]{0,42}\\s*){0,9})?$",
+      "patternHint": "Statusnamen (slugs) gescheiden door komma's, bijv. offerte"
+    },
+    {
+      "name": "EXTRA_FIELDS",
+      "label": {
+        "en": "Extra fields",
+        "nl": "Eigen velden"
+      },
+      "description": {
+        "en": "Optional. JSON that says which meta fields of orders and order lines the AI may see and set, e.g. {\"order\":[{\"key\":\"_maker\",\"name\":\"maker\",\"write\":true,\"values\":[\"Ann\",\"Bob\"]}],\"line\":[]}. See the README. Do not list fields that hold personal data.",
+        "nl": "Optioneel. JSON dat zegt welke meta-velden van bestellingen en regels de AI mag zien en zetten, bijv. {\"order\":[{\"key\":\"_maker\",\"name\":\"maker\",\"write\":true,\"values\":[\"Ann\",\"Bob\"]}],\"line\":[]}. Zie de README. Zet hier geen velden met persoonsgegevens in."
+      },
+      "secret": false,
+      "required": false,
+      "multiline": true
     }
   ],
   "limits": {
@@ -134,7 +163,7 @@
         "nl": "Bestellingen, nieuwste eerst, eventueel per status of periode, zonder klantgegevens.",
         "en": "Orders, newest first, optionally by status or period, without customer details."
       },
-      "description": "Bestellingen, nieuwste eerst, met nummer, status, datum, bedrag, betaalmethode, land en producten. Filter op status, periode (after/before, ISO-datum) of zoekterm. Naam, e-mail, telefoon en adres van de klant zitten er niet in: zoek één klant met list_customers, of bekijk één bestelling met get_order.",
+      "description": "Bestellingen, nieuwste eerst, met nummer, status, datum, bedrag, betaalmethode, herkomst (bijv. checkout, admin, rest-api of een marktplaats), land en producten. Filter op status (ook een eigen status van de shop, zie list_order_statuses), periode (after/before, ISO-datum) of zoekterm. Naam, e-mail, telefoon en adres van de klant zitten er niet in: zoek één klant met list_customers, of bekijk één bestelling met get_order.",
       "level": "read",
       "method": "GET",
       "path": "/orders",
@@ -142,16 +171,7 @@
         "status": {
           "in": "query",
           "type": "string",
-          "description": "Status van de bestelling",
-          "enum": [
-            "pending",
-            "processing",
-            "on-hold",
-            "completed",
-            "cancelled",
-            "refunded",
-            "failed"
-          ]
+          "description": "Status van de bestelling: pending, processing, on-hold, completed, cancelled, refunded, failed, of een eigen status van de shop (zie list_order_statuses)."
         },
         "after": {
           "in": "query",
@@ -188,6 +208,7 @@
           "totaal": "total",
           "valuta": "currency",
           "betaalmethode": "payment_method_title",
+          "herkomst": "created_via",
           "land": "billing.country",
           "producten": "line_items.name",
           "aantallen": "line_items.quantity"
@@ -214,16 +235,7 @@
         "status": {
           "in": "query",
           "type": "string",
-          "description": "Status van de bestelling",
-          "enum": [
-            "pending",
-            "processing",
-            "on-hold",
-            "completed",
-            "cancelled",
-            "refunded",
-            "failed"
-          ]
+          "description": "Status van de bestelling: pending, processing, on-hold, completed, cancelled, refunded, failed, of een eigen status van de shop (zie list_order_statuses)."
         },
         "after": {
           "in": "query",
@@ -376,7 +388,7 @@
         "nl": "Zet een bestelling bijvoorbeeld op afgerond of in de wacht.",
         "en": "Sets an order to, for example, completed or on hold."
       },
-      "description": "Zet de status van een bestelling, bijv. naar completed (afgerond) of on-hold.",
+      "description": "Zet de status van een bestelling, bijv. naar completed (afgerond) of on-hold. Ook een eigen status van de shop kan (zie list_order_statuses); een plugin van de shop kan een status weigeren of terugzetten, controleer daarom de status in het antwoord. Een andere status kan de klant een e-mail sturen en in de shop iets in gang zetten (bijv. een factuur in de boekhouding): doe dit alleen als de gebruiker erom vraagt.",
       "level": "write",
       "method": "PUT",
       "path": "/orders/{id}",
@@ -389,16 +401,8 @@
         "status": {
           "in": "body",
           "type": "string",
-          "enum": [
-            "pending",
-            "processing",
-            "on-hold",
-            "completed",
-            "cancelled",
-            "refunded",
-            "failed"
-          ],
-          "required": true
+          "required": true,
+          "description": "Status van de bestelling: pending, processing, on-hold, completed, cancelled, refunded, failed, of een eigen status van de shop (zie list_order_statuses)."
         }
       },
       "transform": {
@@ -812,8 +816,8 @@
         "nl": "Maakt een bestelling als concept, met eigen prijzen, korting en verzendmethode; de klant krijgt nog niets.",
         "en": "Creates an order as a draft, with your own prices, a discount and a shipping method; the customer receives nothing yet."
       },
-      "description": "Maakt een nieuwe bestelling als concept: status pending (wacht op betaling), niet betaald. WooCommerce stuurt de klant dan niets; dat gebeurt pas na update_order_status. Klant: customer_id uit list_customers (adres en e-mail neemt Tailr Core zelf over uit WooCommerce, jij ziet ze niet), of billing voor een nieuwe klant. lines: per product product_id en quantity, optioneel price (eigen prijs per stuk, in de vorm van list_products: met of zonder btw zoals de shop is ingesteld) en discount_percent. discount_percent op de bestelling geldt voor alle regels. coupon_code is een bestaande kortingscode uit WooCommerce; niet samen met discount_percent. shipping_method: zie list_shipping_options; cost is exclusief btw. Het antwoord geeft de regels, btw en het totaal inclusief btw, zonder klantgegevens: laat het totaal aan de gebruiker zien. Aanpassen daarna: update_order. Geeft de functie een fout met completed_writes (POST /orders), dan bestaat het concept al, mogelijk nog zonder de eigen prijzen of korting: zoek hem met list_orders (status pending), zet de prijzen erop met update_order en maak hem niet opnieuw.",
-      "version": "0.1.0",
+      "description": "Maakt een nieuwe bestelling als concept: status pending (wacht op betaling), niet betaald. Met status kies je een andere conceptstatus van de shop, als de beheerder die heeft ingesteld (zie list_order_statuses, concept_statussen). WooCommerce stuurt de klant dan niets; dat gebeurt pas na update_order_status. Klant: customer_id uit list_customers (adres en e-mail neemt Tailr Core zelf over uit WooCommerce, jij ziet ze niet), of billing voor een nieuwe klant. lines: per product product_id en quantity, optioneel price (eigen prijs per stuk, in de vorm van list_products: met of zonder btw zoals de shop is ingesteld) en discount_percent. discount_percent op de bestelling geldt voor alle regels. coupon_code is een bestaande kortingscode uit WooCommerce; niet samen met discount_percent. shipping_method: zie list_shipping_options; cost is exclusief btw. Het antwoord geeft de regels, btw en het totaal inclusief btw, zonder klantgegevens: laat het totaal aan de gebruiker zien. fields en lines[].fields zetten eigen velden van de shop (zie get_order_fields, beschikbare_velden). Aanpassen daarna: update_order. Geeft de functie een fout met completed_writes (POST /orders), dan bestaat het concept al, mogelijk nog zonder de eigen prijzen of korting: zoek hem met list_orders (status pending), zet de prijzen erop met update_order en maak hem niet opnieuw.",
+      "version": "0.2.0",
       "level": "write",
       "file": "tools/create_order.ts",
       "uses": [],
@@ -841,7 +845,7 @@
           "in": "body",
           "type": "array",
           "required": true,
-          "description": "De producten: [{ product_id, quantity, price?, discount_percent?, variation_id? }].",
+          "description": "De producten: [{ product_id, quantity, price?, discount_percent?, variation_id?, fields? }].",
           "schema": {
             "items": {
               "type": "object",
@@ -865,6 +869,13 @@
                 "discount_percent": {
                   "type": "number",
                   "description": "Korting in procenten op deze regel, bijv. 10."
+                },
+                "fields": {
+                  "type": "object",
+                  "description": "Eigen velden van de shop op deze regel, als { naam: waarde } (zie get_order_fields, beschikbare_velden).",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
                 }
               },
               "required": [
@@ -991,6 +1002,21 @@
           "in": "body",
           "type": "string",
           "description": "Opmerking van de klant bij de bestelling (zichtbaar voor de klant)."
+        },
+        "status": {
+          "in": "body",
+          "type": "string",
+          "description": "Conceptstatus. Weglaten = pending. Een andere kan alleen als de beheerder hem heeft ingesteld (zie list_order_statuses, concept_statussen)."
+        },
+        "fields": {
+          "in": "body",
+          "type": "object",
+          "description": "Eigen velden van de shop op de bestelling, als { naam: waarde }. Alleen velden die de beheerder schrijfbaar heeft gemaakt (zie get_order_fields, beschikbare_velden).",
+          "schema": {
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
         }
       },
       "limits": {
@@ -1008,8 +1034,8 @@
         "nl": "Past prijs, aantal, korting of verzendmethode aan van een bestelling die nog niet betaald is.",
         "en": "Changes the price, quantity, discount or shipping method of an order that is not paid yet."
       },
-      "description": "Past een bestelling aan die nog op pending of on-hold staat (andere statussen worden geweigerd). lines: per bestaande regel (line_id of product_id) een nieuwe price per stuk (in de vorm van de shop), quantity of discount_percent. discount_percent op de bestelling geldt voor alle regels. coupon_code zet een kortingscode (vervangt de bestaande); coupon_code \"\" haalt kortingscodes weg. shipping_method vervangt de verzendmethode of voegt hem toe; cost is exclusief btw. Producten toevoegen of weghalen kan hier niet. Het antwoord geeft de nieuwe regels en het nieuwe totaal inclusief btw (totaal_was = het oude), zonder klantgegevens.",
-      "version": "0.1.0",
+      "description": "Past een bestelling aan die nog op pending of on-hold staat, of op een conceptstatus van de shop (andere statussen worden geweigerd; zie list_order_statuses). lines: per bestaande regel (line_id of product_id) een nieuwe price per stuk (in de vorm van de shop), quantity of discount_percent. discount_percent op de bestelling geldt voor alle regels. coupon_code zet een kortingscode (vervangt de bestaande); coupon_code \"\" haalt kortingscodes weg. shipping_method vervangt de verzendmethode of voegt hem toe; cost is exclusief btw. Producten toevoegen of weghalen kan hier niet. Het antwoord geeft de nieuwe regels en het nieuwe totaal inclusief btw (totaal_was = het oude), zonder klantgegevens.",
+      "version": "0.2.0",
       "level": "write",
       "file": "tools/update_order.ts",
       "uses": [],
@@ -1133,6 +1159,142 @@
       "limits": {
         "maxCalls": 30,
         "timeoutSeconds": 90
+      }
+    },
+    {
+      "name": "list_order_statuses",
+      "title": {
+        "nl": "Bestelstatussen",
+        "en": "Order statuses"
+      },
+      "summary": {
+        "nl": "De statussen die de shop kent, ook eigen statussen, met het aantal bestellingen.",
+        "en": "The statuses the shop knows, including its own, with the number of orders."
+      },
+      "description": "De statussen van bestellingen in deze shop, ook eigen statussen van plugins: status (de naam voor list_orders en update_order_status), naam en aantal bestellingen. concept_statussen: waarin create_order een concept kan zetten. aanpasbaar_met_update_order: bij welke statussen update_order werkt.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_order_statuses.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/reports/orders/totals"
+        }
+      ],
+      "params": {},
+      "limits": {
+        "maxCalls": 3,
+        "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "get_order_fields",
+      "title": {
+        "nl": "Eigen velden van een bestelling",
+        "en": "Extra fields of an order"
+      },
+      "summary": {
+        "nl": "De eigen velden van de shop op één bestelling en haar regels, zonder klantgegevens.",
+        "en": "The shop's own fields on one order and its lines, without customer details."
+      },
+      "description": "Eén bestelling met de eigen velden van de shop die de beheerder heeft ingesteld: velden op de bestelling en per regel (regel_id), plus nummer, status en herkomst. beschikbare_velden zegt welke velden er zijn, welke je kunt zetten (schrijfbaar) en met welke waarden. Geen gegevens van de klant. Zetten: set_order_fields.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_order_fields.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/orders/*"
+        }
+      ],
+      "params": {
+        "order_id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "De bestelling (id)."
+        }
+      },
+      "limits": {
+        "maxCalls": 3,
+        "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "set_order_fields",
+      "title": {
+        "nl": "Eigen velden zetten",
+        "en": "Set extra fields"
+      },
+      "summary": {
+        "nl": "Zet eigen velden van de shop op een bestelling of op regels, bijvoorbeeld wie het product maakt.",
+        "en": "Sets the shop's own fields on an order or its lines, for example who makes the product."
+      },
+      "description": "Zet eigen velden van de shop op een bestelling (fields) of op regels (lines: [{ line_id, fields }]; line_id is regel_id uit get_order_fields). Alleen velden die de beheerder schrijfbaar heeft gemaakt, met de waarden uit beschikbare_velden; \"\" maakt een veld leeg. Kan bij elke status. Bedragen en aantallen veranderen niet; een plugin van de shop kan wel op de nieuwe waarde reageren (bijv. de status terugzetten): het antwoord meldt het in waarschuwingen als het totaal of de status is veranderd.",
+      "version": "0.1.0",
+      "level": "write",
+      "file": "tools/set_order_fields.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/orders/*"
+        },
+        {
+          "method": "PUT",
+          "path": "/orders/*"
+        }
+      ],
+      "params": {
+        "order_id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "De bestelling (id)."
+        },
+        "fields": {
+          "in": "body",
+          "type": "object",
+          "description": "Eigen velden van de shop op de bestelling, als { naam: waarde }. Alleen velden die de beheerder schrijfbaar heeft gemaakt (zie get_order_fields, beschikbare_velden).",
+          "schema": {
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "lines": {
+          "in": "body",
+          "type": "array",
+          "description": "Velden per regel: [{ line_id, fields }].",
+          "schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "integer",
+                  "description": "De regel (regel_id uit get_order_fields)."
+                },
+                "fields": {
+                  "type": "object",
+                  "description": "{ naam: waarde }",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "line_id",
+                "fields"
+              ]
+            }
+          }
+        }
+      },
+      "limits": {
+        "maxCalls": 3,
+        "timeoutSeconds": 60
       }
     }
   ]
