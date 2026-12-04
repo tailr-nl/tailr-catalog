@@ -1,12 +1,13 @@
-import { EDITABLE, couponCode, parseLines, parseShipping, percent, planLine, posInt, settings, summarize, type LineChange, type Row } from "./lib/orders";
+import { EDITABLE, addressFrom, couponCode, parseAddress, parseLines, parseShipping, percent, planLine, posInt, settings, summarize, type LineChange, type Row } from "./lib/orders";
 
 /**
- * Een concept-bestelling aanpassen: prijs, aantal en korting per regel, een kortingscode en de
- * verzendmethode. Alleen bij status pending of on-hold, net als in WooCommerce zelf, of een
+ * Een concept-bestelling aanpassen: prijs, aantal en korting per regel, een kortingscode, de
+ * verzendmethode, en de klantgegevens (factuur- en verzendadres) en de opmerking van de klant. Alleen bij status pending of on-hold, net als in WooCommerce zelf, of een
  * conceptstatus van de shop (instelling DRAFT_STATUSES): daarna is er betaald en hoort het bedrag
  * niet meer te veranderen.
  *
- * Eén GET (de bestelling zoals hij nu is) en één PUT met alleen wat verandert.
+ * Eén GET (de bestelling zoals hij nu is) en één PUT met alleen wat verandert. Klantgegevens gaan
+ * naar WooCommerce en komen niet terug in het antwoord: alleen welke velden zijn gezet.
  */
 export default async function updateOrder(args: Row, ctx: any) {
   const cfg = settings(ctx);
@@ -16,7 +17,17 @@ export default async function updateOrder(args: Row, ctx: any) {
   const orderDiscount = args.discount_percent === undefined || args.discount_percent === null ? undefined : percent(ctx, args.discount_percent, "discount_percent");
   const couponArg = couponCode(ctx, args.coupon_code);
   const shippingMethod = parseShipping(ctx, args.shipping_method);
-  if (!lines.length && orderDiscount === undefined && couponArg === undefined && !shippingMethod) ctx.fail("invalid_input", "Nothing to change: give lines, discount_percent, coupon_code or shipping_method");
+  const billingInput = parseAddress(ctx, args.billing, "billing");
+  const shippingInput = parseAddress(ctx, args.shipping, "shipping");
+  const hasBilling = !!billingInput && Object.keys(billingInput).length > 0;
+  const hasShipping = !!shippingInput && Object.keys(shippingInput).length > 0;
+  // customer_note "" haalt de opmerking weg; niet meegegeven = laten staan
+  let note: string | undefined;
+  if (args.customer_note !== undefined && args.customer_note !== null) {
+    if (typeof args.customer_note !== "string" || args.customer_note.length > 1000) ctx.fail("invalid_input", "customer_note must be text of at most 1000 characters");
+    note = args.customer_note.trim();
+  }
+  if (!lines.length && orderDiscount === undefined && couponArg === undefined && !shippingMethod && !hasBilling && !hasShipping && note === undefined) ctx.fail("invalid_input", "Nothing to change: give lines, discount_percent, coupon_code, shipping_method, billing, shipping or customer_note");
 
   let order: Row;
   try {
@@ -75,8 +86,24 @@ export default async function updateOrder(args: Row, ctx: any) {
     body.shipping_lines = [current.length ? { id: current[0]!.id, ...shippingMethod } : shippingMethod];
     if (current.length > 1) warnings.push("The order has more than one shipping line; only the first was changed.");
   }
+  const customerFields: string[] = [];
+  if (hasBilling) {
+    body.billing = billingInput;
+    customerFields.push(...Object.keys(billingInput!).map((k) => `billing.${k}`));
+  }
+  if (hasShipping) body.shipping = shippingInput;
+  else if (hasBilling && !(typeof order.shipping?.address_1 === "string" && order.shipping.address_1.trim())) {
+    // Nog geen verzendadres op de bestelling: het factuuradres is ook het verzendadres, net als bij create_order
+    const copy = addressFrom(billingInput, false);
+    if (Object.keys(copy).length) body.shipping = copy;
+  }
+  if (body.shipping) customerFields.push(...Object.keys(body.shipping).map((k) => `shipping.${k}`));
+  if (note !== undefined) body.customer_note = note;
+  const country = (a: unknown) => (typeof (a as Row)?.country === "string" ? (a as Row).country.toUpperCase() : "");
+  if ((body.billing?.country && body.billing.country !== country(order.billing)) || (body.shipping?.country && body.shipping.country !== country(order.shipping)))
+    warnings.push("The country changed. WooCommerce does not recalculate tax and shipping for a new country by itself; check the total.");
   if (!Object.keys(body).length) return { ...summarize(order, warnings, cfg), gewijzigd: false };
 
   const updated: Row = (await ctx.request({ method: "PUT", path: `/orders/${orderId}`, body })).data ?? {};
-  return { ...summarize(updated, warnings, cfg), gewijzigd: true, totaal_was: typeof order.total === "string" ? order.total.slice(0, 30) : null };
+  return { ...summarize(updated, warnings, cfg), gewijzigd: true, totaal_was: typeof order.total === "string" ? order.total.slice(0, 30) : null, ...(customerFields.length ? { klantgegevens_gezet: customerFields } : {}), ...(note !== undefined ? { opmerking_gezet: note !== "" } : {}) };
 }

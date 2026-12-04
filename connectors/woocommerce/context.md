@@ -7,7 +7,7 @@ Een bestelling klaarzetten:
 - Zoek eerst de klant (list_customers) en de producten (list_products) op. Gok geen ids. Weet je de verzendmethode niet: list_shipping_options.
 - price is de prijs per stuk in de vorm van de shop; reken zelf geen btw om. Verzendkosten (cost) zijn altijd exclusief btw.
 - Korting: discount_percent (hele bestelling of per regel) of coupon_code (een bestaande code), niet allebei. Een vast bedrag korting geef je met een lagere price.
-- Aanpassen van een concept: update_order (alleen bij pending of on-hold). Maak geen tweede bestelling om iets te verbeteren.
+- Aanpassen van een concept: update_order (alleen bij pending of on-hold). Maak geen tweede bestelling om iets te verbeteren. Ook klantgegevens (billing, shipping) en de opmerking (customer_note) vul je zo aan op een bestaand concept, alleen met gegevens die de gebruiker zelf noemt.
 - Geeft create_order een fout met completed_writes (POST /orders), dan bestaat het concept al, mogelijk nog met de prijzen van de shop: zoek hem met list_orders (status pending), zeg wat er staat, en zet eigen prijzen of korting erop met update_order. Maak hem niet opnieuw. Hetzelfde bij prijzen_toegepast false.
 - Tailr Core weigert precies dezelfde create_order of update_order een tweede keer (duplicate_run). Dat is bedoeld: kijk wat de eerste deed.
 - update_order_status naar processing, on-hold of completed stuurt de klant een e-mail van de shop. Doe dat alleen als de gebruiker er uitdrukkelijk om vraagt, en noem vooraf dat de klant bericht krijgt.
