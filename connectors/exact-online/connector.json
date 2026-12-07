@@ -58,17 +58,17 @@
       }
     ],
     "whatsNew": {
-      "en": "Sales invoices come with links to Exact: exact_url opens the invoice, invoices_to_process_url the list of entered, unprocessed invoices (Sales > Invoices > Print).",
-      "nl": "Verkoopfacturen krijgen links naar Exact: exact_url opent de factuur, invoices_to_process_url het overzicht van ingevoerde, niet-verwerkte facturen (Verkoop > Facturen > Afdrukken)."
+      "en": "Credit notes: preview_sales_credit_note and create_sales_credit_note_draft prepare a credit note for a processed sales invoice, with the lines of that invoice and never more than was invoiced.",
+      "nl": "Creditnota's: preview_sales_credit_note en create_sales_credit_note_draft zetten een creditnota klaar bij een verwerkte verkoopfactuur, met de regels van die factuur en nooit meer dan er gefactureerd is."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "exact-online",
   "name": "Exact Online",
-  "version": "0.11.6",
+  "version": "0.12.0",
   "description": {
-    "en": "Invoices, contacts, items, general ledger entries, matching status and bank transactions from Exact Online, and sales invoices prepared without processing or sending them.",
-    "nl": "Facturen, relaties, artikelen, grootboekregels, afletterstatus en banktransacties uit Exact Online, en verkoopfacturen klaarzetten zonder ze te verwerken of te versturen."
+    "en": "Invoices, contacts, items, general ledger entries, matching status and bank transactions from Exact Online, and sales invoices and credit notes prepared without processing or sending them.",
+    "nl": "Facturen, relaties, artikelen, grootboekregels, afletterstatus en banktransacties uit Exact Online, en verkoopfacturen en creditnota's klaarzetten zonder ze te verwerken of te versturen."
   },
   "homepage": "https://start.exactonline.nl/docs/HlpRestAPIResources.aspx",
   "category": "Accounting",
@@ -1192,6 +1192,180 @@
         "allow_same_date": {
           "type": "boolean",
           "description": "Oude naam van allow_possible_duplicate"
+        }
+      },
+      "limits": {
+        "maxCalls": 80,
+        "timeoutSeconds": 120
+      }
+    },
+    {
+      "name": "preview_sales_credit_note",
+      "title": {
+        "nl": "Voorstel creditnota",
+        "en": "Preview a credit note"
+      },
+      "summary": {
+        "nl": "Rekent een creditnota bij een verwerkte factuur uit zonder iets in Exact te schrijven.",
+        "en": "Works out a credit note for a processed invoice without writing anything to Exact."
+      },
+      "description": "Het voorstel voor een creditnota bij een verwerkte verkoopfactuur (invoice_number), zonder iets in Exact te schrijven. Regels komen uit de factuur zelf (artikel, nettoprijs, btw-code, grootboek) met een negatief aantal: kies ze met lines [{line_number, quantity?}] of crediteer alles met whole_invoice. Telt eerdere creditnota's bij die factuur mee: per artikel nooit meer dan er nog over is (earlier_credit_notes). Klant, dagboek, betalingsconditie, valuta, omschrijving en referentie komen van de factuur. Geeft regels, btw, totalen en possible_duplicate als er al een niet-verwerkte creditnota bij deze factuur of met hetzelfde totaal is. Alleen lezen.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/preview_sales_credit_note.ts",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/*/salesinvoice/SalesInvoices"
+        },
+        {
+          "method": "GET",
+          "path": "/*/salesinvoice/SalesInvoiceLines"
+        },
+        {
+          "method": "GET",
+          "path": "/*/system/Divisions"
+        }
+      ],
+      "params": {
+        "invoice_number": {
+          "type": "integer",
+          "required": true,
+          "description": "Nummer van de verwerkte verkoopfactuur die je crediteert"
+        },
+        "credit_date": {
+          "type": "string",
+          "required": true,
+          "description": "Datum van de creditnota (YYYY-MM-DD), zoals de gebruiker die opgeeft"
+        },
+        "lines": {
+          "type": "array",
+          "description": "Welke regels van de factuur, en hoeveel: [{line_number, quantity?}]. line_number zoals get_sales_invoice het geeft; quantity positief (standaard de hele regel). Of whole_invoice.",
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_number": {
+                  "type": "integer"
+                },
+                "quantity": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "line_number"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "whole_invoice": {
+          "type": "boolean",
+          "description": "De hele factuur crediteren (wat nog niet eerder is gecrediteerd), in plaats van lines"
+        },
+        "description": {
+          "type": "string",
+          "description": "Omschrijving, hoogstens 60 tekens; standaard die van de factuur"
+        },
+        "your_ref": {
+          "type": "string",
+          "description": "Uw referentie, hoogstens 30 tekens; standaard die van de factuur (bijv. het bestelnummer)"
+        }
+      },
+      "limits": {
+        "maxCalls": 80,
+        "timeoutSeconds": 120
+      }
+    },
+    {
+      "name": "create_sales_credit_note_draft",
+      "title": {
+        "nl": "Creditnota klaarzetten",
+        "en": "Prepare a credit note"
+      },
+      "summary": {
+        "nl": "Zet een creditnota bij een verwerkte factuur klaar in Exact, zonder haar te verwerken of te versturen.",
+        "en": "Prepares a credit note for a processed invoice in Exact without processing or sending it."
+      },
+      "description": "Zet één creditnota (soort 8021) klaar in Exact bij een verwerkte verkoopfactuur (status open, niet verwerkt, niet verstuurd). Zelfde invoer als preview_sales_credit_note: roep die eerst aan, vat het voorstel samen voor de gebruiker en maak de creditnota pas na een ja, met precies dezelfde invoer. Opmerkingen krijgt 'Credit bij factuur <nummer>'. Weigert als er al een niet-verwerkte creditnota bij deze factuur of met hetzelfde totaal is (fout conflict, possible_duplicate), tenzij allow_possible_duplicate. Leest terug en vergelijkt met het voorstel (verified, mismatches); verwijdert nooit iets. Verwerkt, verstuurt en lettert nooit af: dat doet de gebruiker in Exact.",
+      "version": "0.1.0",
+      "level": "write",
+      "file": "tools/create_sales_credit_note_draft.ts",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/*/salesinvoice/SalesInvoices"
+        },
+        {
+          "method": "GET",
+          "path": "/*/salesinvoice/SalesInvoiceLines"
+        },
+        {
+          "method": "GET",
+          "path": "/*/system/Divisions"
+        },
+        {
+          "method": "POST",
+          "path": "/*/salesinvoice/SalesInvoices"
+        },
+        {
+          "method": "PUT",
+          "path": "/*/salesinvoice/*"
+        }
+      ],
+      "params": {
+        "invoice_number": {
+          "type": "integer",
+          "required": true,
+          "description": "Nummer van de verwerkte verkoopfactuur die je crediteert"
+        },
+        "credit_date": {
+          "type": "string",
+          "required": true,
+          "description": "Datum van de creditnota (YYYY-MM-DD), zoals de gebruiker die opgeeft"
+        },
+        "lines": {
+          "type": "array",
+          "description": "Welke regels van de factuur, en hoeveel: [{line_number, quantity?}]. line_number zoals get_sales_invoice het geeft; quantity positief (standaard de hele regel). Of whole_invoice.",
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_number": {
+                  "type": "integer"
+                },
+                "quantity": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "line_number"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "whole_invoice": {
+          "type": "boolean",
+          "description": "De hele factuur crediteren (wat nog niet eerder is gecrediteerd), in plaats van lines"
+        },
+        "description": {
+          "type": "string",
+          "description": "Omschrijving, hoogstens 60 tekens; standaard die van de factuur"
+        },
+        "your_ref": {
+          "type": "string",
+          "description": "Uw referentie, hoogstens 30 tekens; standaard die van de factuur (bijv. het bestelnummer)"
+        },
+        "allow_possible_duplicate": {
+          "type": "boolean",
+          "description": "Ook aanmaken als er al een niet-verwerkte creditnota bij deze factuur of met hetzelfde totaal is (alleen als de gebruiker dat wil)"
         }
       },
       "limits": {

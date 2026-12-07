@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Orders show where they came from. The shop's own statuses work everywhere, a draft can be created in a status such as Quote, and an administrator can choose which extra fields of the shop the AI may see and set.",
-      "nl": "Bestellingen tonen hun herkomst. Eigen statussen van de shop werken overal, een concept kan in een status als Offerte worden klaargezet, en de beheerder kiest welke eigen velden van de shop de AI mag zien en zetten."
+      "en": "list_order_refunds shows the refunds of an order: date, amount, reason and which items, for example to prepare a credit note in your accounting.",
+      "nl": "list_order_refunds toont de terugbetalingen van een bestelling: datum, bedrag, reden en welke artikelen, bijvoorbeeld om een creditnota in je boekhouding klaar te zetten."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -376,6 +376,39 @@
           }
         },
         "additionalProperties": true
+      }
+    },
+    {
+      "name": "list_order_refunds",
+      "title": {
+        "nl": "Terugbetalingen van een bestelling",
+        "en": "Order refunds"
+      },
+      "summary": {
+        "nl": "De terugbetalingen bij één bestelling: datum, bedrag, reden en welke artikelen.",
+        "en": "The refunds of one order: date, amount, reason and which items."
+      },
+      "description": "De terugbetalingen (refunds) bij één bestelling, nieuwste eerst: id, datum, bedrag, reden, of de betaling via de betaalprovider is teruggeboekt (refunded_payment), en per artikel het aantal (negatief), het bedrag excl. btw (total, negatief) en de btw (total_tax). Verzendkosten die zijn terugbetaald staan in shipping_lines (in recente WooCommerce-versies). Bedragen rekent WooCommerce met meer decimalen dan een boekhouding; een creditnota in Exact kan een cent afwijken. Alleen lezen.",
+      "level": "read",
+      "method": "GET",
+      "path": "/orders/{id}/refunds",
+      "params": {
+        "id": {
+          "in": "path",
+          "type": "integer",
+          "required": true,
+          "description": "Bestelnummer (id)"
+        }
+      },
+      "transform": {
+        "exclude": [
+          "meta_data",
+          "_links",
+          "line_items.meta_data",
+          "line_items.image",
+          "shipping_lines.meta_data"
+        ],
+        "onError": "fail"
       }
     },
     {

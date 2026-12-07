@@ -20,3 +20,4 @@ Statussen, herkomst en eigen velden van de shop:
 - Een statuswijziging kan in de shop meer in gang zetten dan een e-mail, bijvoorbeeld een factuur in de boekhouding. Doe het alleen op uitdrukkelijk verzoek.
 - Eigen velden (bijv. wie het product maakt, een verzenddag, een factuurnummer): get_order_fields toont ze voor één bestelling, met beschikbare_velden. Zetten kan alleen met set_order_fields, of meteen bij create_order (fields, lines[].fields), en alleen de velden die schrijfbaar zijn, met de waarden die er staan.
 - Meldt set_order_fields in waarschuwingen dat het totaal of de status veranderde, zeg dat dan tegen de gebruiker.
+- Terugbetalingen van een bestelling: list_order_refunds (aantallen en bedragen negatief, total excl. btw, total_tax de btw). get_order toont ze niet. Een terugbetaling maakt geen creditnota in de boekhouding; bij Exact zet je die klaar met create_sales_credit_note_draft van de Exact-koppeling, na een ja van de gebruiker.
