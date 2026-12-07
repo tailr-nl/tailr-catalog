@@ -32,6 +32,21 @@ export interface InvoiceArgs {
 }
 
 const MAX_LINES = 50;
+
+const ARG_KEYS = new Set(["account_code", "account_id", "invoice_date", "lines", "payment_condition", "journal", "description", "your_ref", "allow_possible_duplicate", "allow_same_date"]);
+const LINE_KEYS = new Set(["item_code", "description", "quantity", "unit_price", "amount_incl_vat", "vat_code"]);
+
+/**
+ * Onbekende velden weigeren. Een AI met een oude toollijst stuurde dry_run: true mee (uit 0.10.0);
+ * de kern liet dat stil weg en de factuur werd echt aangemaakt. Sleutels van Tailr zelf (_tailr...)
+ * mogen wel.
+ */
+function rejectUnknown(ctx: any, obj: Record<string, unknown>, allowed: Set<string>, at: string) {
+  const unknown = Object.keys(obj).filter((k) => !allowed.has(k) && !k.startsWith("_tailr"));
+  if (unknown.length === 0) return;
+  const hint = unknown.includes("dry_run") ? " There is no dry_run: call preview_sales_invoice for a preview (it writes nothing). Your tool list may be outdated; ask the user to refresh it." : "";
+  ctx.fail("invalid_input", `${at}: unknown field(s) ${unknown.join(", ")}; nothing was created.${hint}`);
+}
 const TEXT = /^[^\u0000-\u001f\u007f<>]*$/;
 
 function dec(n: number): Decimal {
@@ -58,6 +73,8 @@ function fraction(p: unknown): Decimal {
 /** Controleert de invoer en rekent het voorstel uit, zonder iets te schrijven. */
 export async function planInvoice(args: InvoiceArgs, ctx: any) {
   // --- invoer controleren
+  if (!args || typeof args !== "object") ctx.fail("invalid_input", "arguments must be an object");
+  rejectUnknown(ctx, args as unknown as Record<string, unknown>, ARG_KEYS, "arguments");
   if (dayNumber(args.invoice_date) === null) ctx.fail("invalid_input", "invoice_date must be a valid date YYYY-MM-DD");
   if (!Array.isArray(args.lines) || args.lines.length === 0 || args.lines.length > MAX_LINES) ctx.fail("invalid_input", `lines: 1–${MAX_LINES} lines`);
   const description = text(ctx, args.description, "description", 60);
@@ -70,6 +87,7 @@ export async function planInvoice(args: InvoiceArgs, ctx: any) {
   for (const [i, l] of args.lines.entries()) {
     const at = `lines[${i}]`;
     if (!l || typeof l !== "object") ctx.fail("invalid_input", `${at} must be an object`);
+    rejectUnknown(ctx, l as unknown as Record<string, unknown>, LINE_KEYS, at);
     if (typeof l.item_code !== "string" || !/^[0-9A-Za-z._-]{1,30}$/.test(l.item_code.trim())) ctx.fail("invalid_input", `${at}.item_code: the item code in Exact`);
     text(ctx, l.description, `${at}.description`, 60);
     const hasUnit = l.unit_price !== undefined && l.unit_price !== null;
