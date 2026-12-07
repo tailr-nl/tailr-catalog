@@ -1080,7 +1080,7 @@
         "nl": "Zet een verkoopfactuur klaar in Exact, zonder haar te verwerken of te versturen.",
         "en": "Prepares a sales invoice in Exact without processing or sending it."
       },
-      "description": "Zet één verkoopfactuur klaar in Exact (status open, niet verwerkt, niet verstuurd). Zelfde invoer als preview_sales_invoice: roep die eerst aan, vat het voorstel (klant, factuurdatum, regels, btw, totalen) samen voor de gebruiker en maak de factuur pas na een ja, met precies dezelfde invoer. Weigert een tweede niet-verwerkte factuur aan dezelfde klant op dezelfde datum, tenzij allow_same_date. Leest de factuur terug en vergelijkt met het voorstel (verified, mismatches); verwijdert nooit iets: bij een verschil kijkt de gebruiker de factuur na in Exact. Verwerkt of verstuurt nooit: dat en de layout doet de gebruiker in Exact.",
+      "description": "Zet één verkoopfactuur klaar in Exact (status open, niet verwerkt, niet verstuurd). Zelfde invoer als preview_sales_invoice: roep die eerst aan, vat het voorstel (klant, factuurdatum, regels, btw, totalen) samen voor de gebruiker en maak de factuur pas na een ja, met precies dezelfde invoer. Weigert een tweede niet-verwerkte factuur aan dezelfde klant op dezelfde datum (fout conflict, possible_duplicate), tenzij allow_same_date. Leest de factuur terug en vergelijkt met het voorstel (verified, mismatches); verwijdert nooit iets: bij een verschil kijkt de gebruiker de factuur na in Exact. Verwerkt of verstuurt nooit: dat en de layout doet de gebruiker in Exact.",
       "version": "0.2.0",
       "level": "write",
       "file": "tools/create_sales_invoice_draft.ts",

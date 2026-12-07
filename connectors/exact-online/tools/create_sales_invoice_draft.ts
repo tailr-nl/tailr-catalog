@@ -15,7 +15,7 @@ export default async function createSalesInvoiceDraft(args: InvoiceArgs, ctx: an
   const plan = await planInvoice(args, ctx);
   const { planned, accountId, journal, paymentCondition, currency, description, yourRef, sameDate } = plan;
   if (sameDate.length > 0 && !args.allow_same_date) {
-    ctx.fail("possible_duplicate", `There is already an unprocessed invoice for this customer on ${args.invoice_date} (number ${sameDate.map((h: Row) => h.InvoiceNumber ?? "none").join(", ")}). Check it in Exact; set allow_same_date only if the user wants a second one.`);
+    ctx.fail("conflict", `possible_duplicate: there is already an unprocessed invoice for this customer on ${args.invoice_date} (number ${sameDate.map((h: Row) => h.InvoiceNumber ?? "none").join(", ")}). Check it in Exact; set allow_same_date only if the user wants a second one.`);
   }
 
   // --- aanmaken
