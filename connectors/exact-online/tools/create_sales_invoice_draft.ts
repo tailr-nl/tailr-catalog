@@ -13,9 +13,10 @@ import { planInvoice, type InvoiceArgs } from "./lib/plan";
  */
 export default async function createSalesInvoiceDraft(args: InvoiceArgs, ctx: any) {
   const plan = await planInvoice(args, ctx);
-  const { planned, accountId, journal, paymentCondition, currency, description, yourRef, sameDate } = plan;
-  if (sameDate.length > 0 && !args.allow_same_date) {
-    ctx.fail("conflict", `possible_duplicate: there is already an unprocessed invoice for this customer on ${args.invoice_date} (number ${sameDate.map((h: Row) => h.InvoiceNumber ?? "none").join(", ")}). Check it in Exact; set allow_same_date only if the user wants a second one.`);
+  const { planned, accountId, journal, paymentCondition, currency, description, yourRef, possibleDuplicates } = plan;
+  if (possibleDuplicates.length > 0 && !(args.allow_possible_duplicate || args.allow_same_date)) {
+    const list = possibleDuplicates.map((d) => `${d.invoice_number ?? "no number"} (${d.invoice_date_in_exact}, ${d.total_incl_vat}, same ${d.matched_on.join(" and ")})`).join("; ");
+    ctx.fail("conflict", `possible_duplicate: this customer already has an unprocessed invoice that may be the same: ${list}. Exact shows the entry date until an invoice is processed. Show these to the user; set allow_possible_duplicate only if the user wants another invoice anyway.`);
   }
 
   // --- aanmaken

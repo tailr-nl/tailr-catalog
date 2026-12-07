@@ -58,14 +58,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Clearer about the invoice date: Exact sets it when the invoice is processed and calculates the due date from the entry date, so enter the date and check the due date when processing in Exact.",
-      "nl": "Duidelijker over de factuurdatum: Exact legt die vast bij het verwerken en rekent de vervaldatum vanaf de invoerdatum; vul de datum in en kijk de vervaldatum na als je in Exact verwerkt."
+      "en": "The duplicate check for sales invoices also looks at the total incl. VAT and your reference, not only the date: until an invoice is processed, Exact shows the entry date. New option allow_possible_duplicate (allow_same_date still works).",
+      "nl": "De dubbelcontrole bij verkoopfacturen kijkt ook naar het totaal incl. btw en de referentie, niet alleen naar de datum: tot het verwerken toont Exact de invoerdatum. Nieuwe optie allow_possible_duplicate (allow_same_date werkt nog)."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "exact-online",
   "name": "Exact Online",
-  "version": "0.11.3",
+  "version": "0.11.4",
   "description": {
     "en": "Invoices, contacts, items, general ledger entries, matching status and bank transactions from Exact Online, and sales invoices prepared without processing or sending them.",
     "nl": "Facturen, relaties, artikelen, grootboekregels, afletterstatus en banktransacties uit Exact Online, en verkoopfacturen klaarzetten zonder ze te verwerken of te versturen."
@@ -967,7 +967,7 @@
         "nl": "Rekent een nieuwe verkoopfactuur uit zonder iets in Exact te schrijven.",
         "en": "Works out a new sales invoice without writing anything to Exact."
       },
-      "description": "Het voorstel voor een nieuwe verkoopfactuur, zonder iets in Exact te schrijven: klant op account_code of account_id, factuurdatum (verplicht, YYYY-MM-DD) en regels (per regel item_code, omschrijving, aantal en unit_price excl. btw, of amount_incl_vat als regeltotaal incl. btw met aantal 1). Dagboek, betalingsconditie, valuta en btw-code per artikel komen standaard uit de laatste factuur van de klant. Geeft regels, btw-code en -percentage, bedragen en totalen met exacte decimalen, en possible_duplicate als er al een niet-verwerkte factuur aan die klant op die datum is. Alleen lezen.",
+      "description": "Het voorstel voor een nieuwe verkoopfactuur, zonder iets in Exact te schrijven: klant op account_code of account_id, factuurdatum (verplicht, YYYY-MM-DD) en regels (per regel item_code, omschrijving, aantal en unit_price excl. btw, of amount_incl_vat als regeltotaal incl. btw met aantal 1). Dagboek, betalingsconditie, valuta en btw-code per artikel komen standaard uit de laatste factuur van de klant. Geeft regels, btw-code en -percentage, bedragen en totalen met exacte decimalen, en possible_duplicate als die klant al een niet-verwerkte factuur heeft met hetzelfde totaal incl. btw, dezelfde referentie of dezelfde datum (possible_duplicates). Alleen lezen.",
       "version": "0.1.1",
       "level": "read",
       "file": "tools/preview_sales_invoice.ts",
@@ -1080,7 +1080,7 @@
         "nl": "Zet een verkoopfactuur klaar in Exact, zonder haar te verwerken of te versturen.",
         "en": "Prepares a sales invoice in Exact without processing or sending it."
       },
-      "description": "Zet één verkoopfactuur klaar in Exact (status open, niet verwerkt, niet verstuurd). Zelfde invoer als preview_sales_invoice: roep die eerst aan, vat het voorstel (klant, factuurdatum, regels, btw, totalen) samen voor de gebruiker en maak de factuur pas na een ja, met precies dezelfde invoer. Weigert een tweede niet-verwerkte factuur aan dezelfde klant op dezelfde datum (fout conflict, possible_duplicate), tenzij allow_same_date. Neemt Exact de factuurdatum niet over, dan zet de functie die met één aanpassing alsnog (invoice_date_fix: fixed of failed). Leest de factuur terug en vergelijkt met het voorstel (verified, mismatches); verwijdert nooit iets: bij een verschil kijkt de gebruiker de factuur na in Exact. Verwerkt of verstuurt nooit: dat en de layout doet de gebruiker in Exact.",
+      "description": "Zet één verkoopfactuur klaar in Exact (status open, niet verwerkt, niet verstuurd). Zelfde invoer als preview_sales_invoice: roep die eerst aan, vat het voorstel (klant, factuurdatum, regels, btw, totalen) samen voor de gebruiker en maak de factuur pas na een ja, met precies dezelfde invoer. Weigert als de klant al een niet-verwerkte factuur heeft met hetzelfde totaal incl. btw, dezelfde referentie of dezelfde datum (fout conflict, possible_duplicate), tenzij allow_possible_duplicate. Neemt Exact de factuurdatum niet over, dan zet de functie die met één aanpassing alsnog (invoice_date_fix: fixed of failed). Leest de factuur terug en vergelijkt met het voorstel (verified, mismatches); verwijdert nooit iets: bij een verschil kijkt de gebruiker de factuur na in Exact. Verwerkt of verstuurt nooit: dat en de layout doet de gebruiker in Exact.",
       "version": "0.2.2",
       "level": "write",
       "file": "tools/create_sales_invoice_draft.ts",
@@ -1185,9 +1185,13 @@
           "type": "string",
           "description": "Uw referentie, hoogstens 30 tekens"
         },
+        "allow_possible_duplicate": {
+          "type": "boolean",
+          "description": "Ook aanmaken als de klant al een niet-verwerkte factuur heeft met hetzelfde totaal, dezelfde referentie of dezelfde datum (alleen als de gebruiker dat wil)"
+        },
         "allow_same_date": {
           "type": "boolean",
-          "description": "Ook aanmaken als er al een niet-verwerkte factuur aan deze klant op deze datum is (alleen als de gebruiker dat wil)"
+          "description": "Oude naam van allow_possible_duplicate"
         }
       },
       "limits": {
