@@ -58,14 +58,14 @@
       }
     ],
     "whatsNew": {
-      "en": "preview_sales_invoice shows a new sales invoice (lines, VAT, totals) without writing anything. create_sales_invoice_draft no longer deletes anything and is a write function, so it no longer needs a confirmation in Tailr by default.",
-      "nl": "preview_sales_invoice laat een nieuwe verkoopfactuur zien (regels, btw, totalen) zonder iets te schrijven. create_sales_invoice_draft verwijdert niets meer en is een schrijffunctie, dus zonder standaard bevestiging in Tailr."
+      "en": "Sales invoices with a VAT-inclusive VAT code are now sent to Exact with the price excluding VAT, as Exact expects; the preview shows the VAT type and the price sent.",
+      "nl": "Verkoopfacturen met een btw-code inclusief btw gaan nu met de prijs zonder btw naar Exact, zoals Exact verwacht; het voorstel toont het btw-type en de doorgestuurde prijs."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "exact-online",
   "name": "Exact Online",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": {
     "en": "Invoices, contacts, items, general ledger entries, matching status and bank transactions from Exact Online, and sales invoices prepared without processing or sending them.",
     "nl": "Facturen, relaties, artikelen, grootboekregels, afletterstatus en banktransacties uit Exact Online, en verkoopfacturen klaarzetten zonder ze te verwerken of te versturen."
@@ -968,7 +968,7 @@
         "en": "Works out a new sales invoice without writing anything to Exact."
       },
       "description": "Het voorstel voor een nieuwe verkoopfactuur, zonder iets in Exact te schrijven: klant op account_code of account_id, factuurdatum (verplicht, YYYY-MM-DD) en regels (per regel item_code, omschrijving, aantal en unit_price excl. btw, of amount_incl_vat als regeltotaal incl. btw met aantal 1). Dagboek, betalingsconditie, valuta en btw-code per artikel komen standaard uit de laatste factuur van de klant. Geeft regels, btw-code en -percentage, bedragen en totalen met exacte decimalen, en possible_duplicate als er al een niet-verwerkte factuur aan die klant op die datum is. Alleen lezen.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "level": "read",
       "file": "tools/preview_sales_invoice.ts",
       "requests": [
@@ -1081,7 +1081,7 @@
         "en": "Prepares a sales invoice in Exact without processing or sending it."
       },
       "description": "Zet één verkoopfactuur klaar in Exact (status open, niet verwerkt, niet verstuurd). Zelfde invoer als preview_sales_invoice: roep die eerst aan, vat het voorstel (klant, factuurdatum, regels, btw, totalen) samen voor de gebruiker en maak de factuur pas na een ja, met precies dezelfde invoer. Weigert een tweede niet-verwerkte factuur aan dezelfde klant op dezelfde datum (fout conflict, possible_duplicate), tenzij allow_same_date. Leest de factuur terug en vergelijkt met het voorstel (verified, mismatches); verwijdert nooit iets: bij een verschil kijkt de gebruiker de factuur na in Exact. Verwerkt of verstuurt nooit: dat en de layout doet de gebruiker in Exact.",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "level": "write",
       "file": "tools/create_sales_invoice_draft.ts",
       "requests": [
