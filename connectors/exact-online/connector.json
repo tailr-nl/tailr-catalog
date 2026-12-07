@@ -58,14 +58,14 @@
       }
     ],
     "whatsNew": {
-      "en": "create_sales_invoice_draft sets the invoice date afterwards when Exact does not take it over on creation (invoice_date_fix).",
-      "nl": "create_sales_invoice_draft zet de factuurdatum alsnog als Exact die bij het aanmaken niet overneemt (invoice_date_fix)."
+      "en": "Clearer about the invoice date: Exact sets it when the invoice is processed and calculates the due date from the entry date, so enter the date and check the due date when processing in Exact.",
+      "nl": "Duidelijker over de factuurdatum: Exact legt die vast bij het verwerken en rekent de vervaldatum vanaf de invoerdatum; vul de datum in en kijk de vervaldatum na als je in Exact verwerkt."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "exact-online",
   "name": "Exact Online",
-  "version": "0.11.2",
+  "version": "0.11.3",
   "description": {
     "en": "Invoices, contacts, items, general ledger entries, matching status and bank transactions from Exact Online, and sales invoices prepared without processing or sending them.",
     "nl": "Facturen, relaties, artikelen, grootboekregels, afletterstatus en banktransacties uit Exact Online, en verkoopfacturen klaarzetten zonder ze te verwerken of te versturen."

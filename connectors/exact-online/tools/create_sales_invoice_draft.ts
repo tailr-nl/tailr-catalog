@@ -52,8 +52,9 @@ export default async function createSalesInvoiceDraft(args: InvoiceArgs, ctx: an
   if (!back) {
     return { division: await divisionInfo(ctx), created: true, verified: null, invoice_id: createdId, preview: plan.preview, notes: ["The invoice was created but could not be read back; check it in Exact before creating it again."] };
   }
-  // Exact neemt InvoiceDate uit de POST niet altijd over (bij de eerste live factuur werd het de
-  // datum van vandaag). Dan één PUT met alleen InvoiceDate, en opnieuw lezen.
+  // Volgens de API-documentatie is InvoiceDate bij het invoeren gelijk aan de invoerdatum en zet je
+  // hem bij het printen (verwerken). De POST neemt hem dus niet over. Eén PUT met alleen InvoiceDate
+  // als poging; werkt die niet, dan zet de gebruiker de datum bij het verwerken in Exact.
   let dateFix: "not_needed" | "fixed" | "failed" = "not_needed";
   if (headerOut(back.header).invoice_date !== args.invoice_date) {
     try {
@@ -88,7 +89,7 @@ export default async function createSalesInvoiceDraft(args: InvoiceArgs, ctx: an
     lines,
     preview: plan.preview,
     notes: [
-      ...(dateFix === "failed" ? [`Exact did not take over the invoice date ${args.invoice_date}. Tell the user to set the invoice date to ${args.invoice_date} in Exact before or while processing the invoice.`] : []),
+      ...(dateFix === "failed" ? [`Exact did not take over the invoice date ${args.invoice_date}: Exact sets the invoice date when the invoice is processed (printed or sent), and until then uses the entry date. Tell the user to enter ${args.invoice_date} as the invoice date when processing it in Exact, and to check the due date, which Exact calculated from the entry date.`] : []),
       ...(mismatches.length ? ["Exact calculated this invoice differently from the preview (see mismatches). It is NOT deleted: tell the user to check it in Exact and correct or delete it there."] : []),
       "The invoice is entered in Exact but not processed or sent. Check it in Exact (Sales > Invoices) and process or send it there; choose the layout at that moment.",
       "Processed invoices cannot be changed anymore.",
