@@ -33,7 +33,7 @@ De code-functies zijn gebaseerd op `exact-mcp` (Joep Herrmann, 2026) en draaien 
 ## Wat de code mag (manifest)
 
 - **Host:** alleen het Exact-domein uit de instellingen (standaard `start.exactonline.nl`).
-- **Verzoeken:** `GET` op vaste resources: TransactionLines, BankEntryLines, ReportingBalance, FinancialPeriods, GLAccounts, Journals, Receivables, Payments, PayablesList, Documents, DocumentAttachments, PurchaseEntries, SalesInvoices, SalesInvoiceLines, Accounts, Items, VATCodes en Divisions. Schrijven alleen: `PUT` op een document (`add_document_note`), `POST` op SalesInvoices (`create_sales_invoice_draft`). De koppeling verwijdert nooit iets. Nooit PrintedSalesInvoices: de koppeling verwerkt of verstuurt geen facturen.
+- **Verzoeken:** `GET` op vaste resources: TransactionLines, BankEntryLines, ReportingBalance, FinancialPeriods, GLAccounts, Journals, Receivables, Payments, PayablesList, Documents, DocumentAttachments, PurchaseEntries, SalesInvoices, SalesInvoiceLines, Accounts, Items, VATCodes en Divisions. Schrijven alleen: `PUT` op een document (`add_document_note`), `POST` op SalesInvoices en een `PUT` met alleen de factuurdatum als Exact die niet overnam (`create_sales_invoice_draft`). De koppeling verwijdert nooit iets. Nooit PrintedSalesInvoices: de koppeling verwerkt of verstuurt geen facturen.
 - Bladeren alleen met de `$skiptoken` uit `__next`; de volgende URL zelf wordt nooit opgevraagd.
 - De code ziet het OAuth-token niet. Tailr Core voegt het toe en vernieuwt het.
 
@@ -127,6 +127,7 @@ Er wordt nooit gekoppeld op bedrag, datum, omschrijving of OffsetID. Geen factuu
 - **Regels:** artikelcode, omschrijving, aantal en prijs per stuk excl. btw (`unit_price`), of een regeltotaal incl. btw (`amount_incl_vat`), bijvoorbeeld het bedrag van verkopen via een platform.
 - **Standaarden:** dagboek, betalingsconditie, valuta en de btw-code per artikel komen uit de laatste factuur van de klant; anders de btw-code van het artikel. Alles is te overschrijven.
 - **Eerst een voorstel:** `preview_sales_invoice` rekent regels en totalen uit zonder iets te schrijven. De AI vat dat samen en maakt de factuur pas na jouw ja, met dezelfde invoer. Je keurt de factuur daarna goed in Exact zelf.
+- **Factuurdatum:** Exact neemt de datum bij het aanmaken niet altijd over. Dan zet de functie hem met één aanpassing alsnog (`invoice_date_fix`); lukt dat niet, dan meldt ze dat en zet je de datum zelf in Exact.
 - **Controle:** de factuur wordt teruggelezen en vergeleken met het voorstel (`verified`, `mismatches`). Rekent Exact anders, dan meldt de functie dat; ze verwijdert niets, je kijkt de factuur na in Exact.
 - **Bevestigen in Tailr:** `create_sales_invoice_draft` is een schrijffunctie en vraagt standaard geen bevestiging in Tailr. Wil je dat wel, zet het dan aan onder *Toegang*.
 - **Dubbel:** staat er al een niet-verwerkte factuur aan dezelfde klant op dezelfde datum, dan weigert de functie, tenzij je uitdrukkelijk een tweede wilt (`allow_same_date`).
