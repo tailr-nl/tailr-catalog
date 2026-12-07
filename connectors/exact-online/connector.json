@@ -58,14 +58,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Read a sales invoice with its lines (get_sales_invoice) and prepare a new one in Exact (create_sales_invoice_draft): not processed or sent, with a preview first and a read-back check.",
-      "nl": "Een verkoopfactuur met haar regels lezen (get_sales_invoice) en een nieuwe klaarzetten in Exact (create_sales_invoice_draft): niet verwerkt of verstuurd, met eerst een voorstel en daarna een controle."
+      "en": "preview_sales_invoice shows a new sales invoice (lines, VAT, totals) without writing anything. create_sales_invoice_draft no longer deletes anything and is a write function, so it no longer needs a confirmation in Tailr by default.",
+      "nl": "preview_sales_invoice laat een nieuwe verkoopfactuur zien (regels, btw, totalen) zonder iets te schrijven. create_sales_invoice_draft verwijdert niets meer en is een schrijffunctie, dus zonder standaard bevestiging in Tailr."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "exact-online",
   "name": "Exact Online",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": {
     "en": "Invoices, contacts, items, general ledger entries, matching status and bank transactions from Exact Online, and sales invoices prepared without processing or sending them.",
     "nl": "Facturen, relaties, artikelen, grootboekregels, afletterstatus en banktransacties uit Exact Online, en verkoopfacturen klaarzetten zonder ze te verwerken of te versturen."
@@ -958,19 +958,19 @@
       }
     },
     {
-      "name": "create_sales_invoice_draft",
+      "name": "preview_sales_invoice",
       "title": {
-        "nl": "Verkoopfactuur klaarzetten",
-        "en": "Prepare a sales invoice"
+        "nl": "Voorstel verkoopfactuur",
+        "en": "Preview a sales invoice"
       },
       "summary": {
-        "nl": "Zet een verkoopfactuur klaar in Exact, zonder haar te verwerken of te versturen.",
-        "en": "Prepares a sales invoice in Exact without processing or sending it."
+        "nl": "Rekent een nieuwe verkoopfactuur uit zonder iets in Exact te schrijven.",
+        "en": "Works out a new sales invoice without writing anything to Exact."
       },
-      "description": "Zet één verkoopfactuur klaar in Exact (status open, niet verwerkt, niet verstuurd). Klant op account_code of account_id, factuurdatum (verplicht, YYYY-MM-DD) en regels: per regel item_code, omschrijving, aantal en unit_price (excl. btw), of amount_incl_vat (regeltotaal incl. btw, aantal 1). Dagboek, betalingsconditie, valuta en btw-code per artikel komen standaard uit de laatste factuur van de klant. Roep eerst aan met dry_run=true en laat het voorstel (regels en totalen) aan de gebruiker zien; maak de factuur pas na een ja. Weigert een tweede niet-verwerkte factuur aan dezelfde klant op dezelfde datum, tenzij allow_same_date. Leest de factuur terug en vergelijkt de bedragen; rekent Exact anders, dan wordt de nieuwe factuur weer verwijderd (verification_failed). Verwerkt of verstuurt nooit: dat en de layout doet de gebruiker in Exact.",
+      "description": "Het voorstel voor een nieuwe verkoopfactuur, zonder iets in Exact te schrijven: klant op account_code of account_id, factuurdatum (verplicht, YYYY-MM-DD) en regels (per regel item_code, omschrijving, aantal en unit_price excl. btw, of amount_incl_vat als regeltotaal incl. btw met aantal 1). Dagboek, betalingsconditie, valuta en btw-code per artikel komen standaard uit de laatste factuur van de klant. Geeft regels, btw-code en -percentage, bedragen en totalen met exacte decimalen, en possible_duplicate als er al een niet-verwerkte factuur aan die klant op die datum is. Alleen lezen.",
       "version": "0.1.0",
-      "level": "write",
-      "file": "tools/create_sales_invoice_draft.ts",
+      "level": "read",
+      "file": "tools/preview_sales_invoice.ts",
       "requests": [
         {
           "method": "GET",
@@ -995,14 +995,6 @@
         {
           "method": "GET",
           "path": "/*/system/Divisions"
-        },
-        {
-          "method": "POST",
-          "path": "/*/salesinvoice/SalesInvoices"
-        },
-        {
-          "method": "DELETE",
-          "path": "/*/salesinvoice/*"
         }
       ],
       "params": {
@@ -1071,10 +1063,123 @@
         "your_ref": {
           "type": "string",
           "description": "Uw referentie, hoogstens 30 tekens"
+        }
+      },
+      "limits": {
+        "maxCalls": 80,
+        "timeoutSeconds": 120
+      }
+    },
+    {
+      "name": "create_sales_invoice_draft",
+      "title": {
+        "nl": "Verkoopfactuur klaarzetten",
+        "en": "Prepare a sales invoice"
+      },
+      "summary": {
+        "nl": "Zet een verkoopfactuur klaar in Exact, zonder haar te verwerken of te versturen.",
+        "en": "Prepares a sales invoice in Exact without processing or sending it."
+      },
+      "description": "Zet één verkoopfactuur klaar in Exact (status open, niet verwerkt, niet verstuurd). Zelfde invoer als preview_sales_invoice: roep die eerst aan, vat het voorstel (klant, factuurdatum, regels, btw, totalen) samen voor de gebruiker en maak de factuur pas na een ja, met precies dezelfde invoer. Weigert een tweede niet-verwerkte factuur aan dezelfde klant op dezelfde datum, tenzij allow_same_date. Leest de factuur terug en vergelijkt met het voorstel (verified, mismatches); verwijdert nooit iets: bij een verschil kijkt de gebruiker de factuur na in Exact. Verwerkt of verstuurt nooit: dat en de layout doet de gebruiker in Exact.",
+      "version": "0.2.0",
+      "level": "write",
+      "file": "tools/create_sales_invoice_draft.ts",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/*/salesinvoice/SalesInvoices"
         },
-        "dry_run": {
-          "type": "boolean",
-          "description": "true = alleen het voorstel tonen, niets aanmaken"
+        {
+          "method": "GET",
+          "path": "/*/salesinvoice/SalesInvoiceLines"
+        },
+        {
+          "method": "GET",
+          "path": "/*/crm/Accounts"
+        },
+        {
+          "method": "GET",
+          "path": "/*/logistics/Items"
+        },
+        {
+          "method": "GET",
+          "path": "/*/vat/VATCodes"
+        },
+        {
+          "method": "GET",
+          "path": "/*/system/Divisions"
+        },
+        {
+          "method": "POST",
+          "path": "/*/salesinvoice/SalesInvoices"
+        }
+      ],
+      "params": {
+        "account_code": {
+          "type": "string",
+          "description": "Relatiecode van de klant (bijv. 7)"
+        },
+        "account_id": {
+          "type": "string",
+          "description": "Of: ID (GUID) van de klant uit list_accounts"
+        },
+        "invoice_date": {
+          "type": "string",
+          "required": true,
+          "description": "Factuurdatum (YYYY-MM-DD), zoals de gebruiker die opgeeft"
+        },
+        "lines": {
+          "type": "array",
+          "required": true,
+          "description": "1–50 regels: {item_code, description?, quantity?, unit_price? (excl. btw) of amount_incl_vat? (regeltotaal incl. btw, aantal 1), vat_code?}",
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "item_code": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "unit_price": {
+                  "type": "number"
+                },
+                "amount_incl_vat": {
+                  "type": "number"
+                },
+                "vat_code": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "item_code"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "payment_condition": {
+          "type": "string",
+          "description": "Code van de betalingsconditie; standaard die van de laatste factuur"
+        },
+        "journal": {
+          "type": "string",
+          "description": "Verkoopdagboek; standaard dat van de laatste factuur"
+        },
+        "description": {
+          "type": "string",
+          "description": "Omschrijving op de factuur, hoogstens 60 tekens"
+        },
+        "your_ref": {
+          "type": "string",
+          "description": "Uw referentie, hoogstens 30 tekens"
         },
         "allow_same_date": {
           "type": "boolean",
