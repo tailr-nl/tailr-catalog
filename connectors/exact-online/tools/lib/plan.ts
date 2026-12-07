@@ -137,12 +137,14 @@ export async function planInvoice(args: InvoiceArgs, ctx: any) {
       const incl = dec(l.amount_incl_vat);
       net = round2(incl.div(pct.plus(1)));
       vatAmount = incl.minus(net);
-      unitPriceSent = type === "I" ? incl : net;
+      // Exact rekent UnitPrice altijd als prijs zonder btw, ook bij een btw-code "inclusief" (Type I):
+      // bij 0.10.0 werd 152,50 met code 4 (21% inclusief) een regel van 152,50 + btw.
+      unitPriceSent = net;
     } else {
       const unit = dec(l.unit_price!);
       net = round2(unit.times(quantity));
       vatAmount = round2(net.times(pct));
-      unitPriceSent = type === "I" ? round2(unit.times(pct.plus(1))) : unit;
+      unitPriceSent = unit;
     }
     const lineDescription = text(ctx, l.description, `lines[${i}].description`, 60) ?? String(item.Description ?? code);
     return {
@@ -171,6 +173,8 @@ export async function planInvoice(args: InvoiceArgs, ctx: any) {
       amount_excl_vat: money(p.net),
       vat_code: p.vatCodeTrim,
       vat_percentage: p.pct.times(100).toFixed(2),
+      vat_type: p.vatType,
+      unit_price_sent_excl_vat: money(p.unitPriceSent),
       vat_amount: money(p.vatAmount),
       amount_incl_vat: money(p.net.plus(p.vatAmount)),
       revenue_account_last_time: p.gl_from_last_invoice,
