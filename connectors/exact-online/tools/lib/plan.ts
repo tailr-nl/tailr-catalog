@@ -1,6 +1,6 @@
 import { Decimal } from "@tailr/connector";
 import { collect, dayNumber, exactDate, money, sum, type Row } from "./exact";
-import { findAccount, INVOICE_FIELDS, readInvoice } from "./sales";
+import { findAccount, INVOICE_FIELDS, readInvoice, STATUS } from "./sales";
 
 /**
  * Het voorstel voor een nieuwe verkoopfactuur: invoer controleren, klant, artikelen en btw-codes
@@ -26,6 +26,8 @@ export interface InvoiceArgs {
   journal?: string;
   description?: string;
   your_ref?: string;
+  allow_possible_duplicate?: boolean;
+  /** Oude naam van allow_possible_duplicate (tot 0.11.3). */
   allow_same_date?: boolean;
 }
 
@@ -94,9 +96,6 @@ export async function planInvoice(args: InvoiceArgs, ctx: any) {
   const paymentCondition = paymentConditionIn ?? (last?.PaymentCondition ? String(last.PaymentCondition).trim() : undefined) ?? (account.PaymentConditionSales ? String(account.PaymentConditionSales).trim() : undefined);
   const currency = last?.Currency ?? account.SalesCurrency ?? undefined;
 
-  // Mogelijk dubbel: een niet-verwerkte factuur aan dezelfde klant op dezelfde datum
-  const sameDate = previous.items.filter((h) => exactDate(h.InvoiceDate) === args.invoice_date && h.Status !== 50);
-
   let lastLines: Row[] = [];
   if (last) {
     const full = await readInvoice(ctx, String(last.InvoiceID).toLowerCase());
@@ -156,6 +155,32 @@ export async function planInvoice(args: InvoiceArgs, ctx: any) {
 
   const totalNet = sum(planned.map((p) => p.net));
   const totalVat = sum(planned.map((p) => p.vatAmount));
+  const totalIncl = money(totalNet.plus(totalVat));
+
+  // Mogelijk dubbel: een niet-verwerkte factuur aan dezelfde klant met hetzelfde totaal, dezelfde
+  // referentie of dezelfde datum. Niet alleen op datum: Exact zet de factuurdatum bij het invoeren
+  // op de invoerdatum (pas bij verwerken op de echte datum), dus een factuur die gisteren is
+  // klaargezet voor 01-12 staat nog op de datum van gisteren.
+  const possibleDuplicates = previous.items
+    .filter((h) => h.Status !== 50)
+    .map((h) => {
+      const matched: string[] = [];
+      if (h.AmountFC !== null && h.AmountFC !== undefined && money(new Decimal(String(h.AmountFC))) === totalIncl) matched.push("total_incl_vat");
+      if (yourRef && typeof h.YourRef === "string" && h.YourRef.trim() === yourRef) matched.push("your_ref");
+      if (exactDate(h.InvoiceDate) === args.invoice_date) matched.push("invoice_date");
+      return { h, matched };
+    })
+    .filter((x) => x.matched.length > 0)
+    .map(({ h, matched }) => ({
+      invoice_id: String(h.InvoiceID).toLowerCase(),
+      invoice_number: h.InvoiceNumber ?? null,
+      invoice_date_in_exact: exactDate(h.InvoiceDate),
+      total_incl_vat: h.AmountFC !== null && h.AmountFC !== undefined ? money(new Decimal(String(h.AmountFC))) : null,
+      your_ref: h.YourRef ?? null,
+      status_label: STATUS[h.Status] ?? "unknown",
+      matched_on: matched,
+    }));
+
   const preview = {
     customer: { id: accountId, code: account.Code, name: account.Name ?? null },
     invoice_date: args.invoice_date,
@@ -181,9 +206,9 @@ export async function planInvoice(args: InvoiceArgs, ctx: any) {
     })),
     total_excl_vat: money(totalNet),
     vat_amount: money(totalVat),
-    total_incl_vat: money(totalNet.plus(totalVat)),
-    same_date_unprocessed_invoices: sameDate.map((h) => h.InvoiceNumber ?? null),
+    total_incl_vat: totalIncl,
+    possible_duplicates: possibleDuplicates,
   };
 
-  return { preview, planned, accountId, journal: journal!, paymentCondition, currency, description, yourRef, sameDate };
+  return { preview, planned, accountId, journal: journal!, paymentCondition, currency, description, yourRef, possibleDuplicates };
 }

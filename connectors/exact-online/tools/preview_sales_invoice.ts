@@ -11,10 +11,10 @@ export default async function previewSalesInvoice(args: InvoiceArgs, ctx: any) {
     division: await divisionInfo(ctx),
     created: false,
     preview: plan.preview,
-    possible_duplicate: plan.sameDate.length > 0,
+    possible_duplicate: plan.possibleDuplicates.length > 0,
     notes: [
       "Nothing was created. Summarise this preview for the user (customer, date, lines, VAT, totals) and call create_sales_invoice_draft with the same input only after a yes.",
-      ...(plan.sameDate.length ? ["There is already an unprocessed invoice for this customer on this date (same_date_unprocessed_invoices); create_sales_invoice_draft refuses unless allow_same_date."] : []),
+      ...(plan.possibleDuplicates.length ? ["This customer already has an unprocessed invoice with the same total, reference or date (preview.possible_duplicates). Mention it to the user; create_sales_invoice_draft refuses unless allow_possible_duplicate."] : []),
     ],
   };
 }
