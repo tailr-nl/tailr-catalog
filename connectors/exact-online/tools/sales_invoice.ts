@@ -1,4 +1,4 @@
-import { collect, divisionInfo, type Row } from "./lib/exact";
+import { collect, divisionInfo, salesInvoicesToProcessUrl, salesInvoiceUrl, type Row } from "./lib/exact";
 import { findAccount, headerOut, INVOICE_FIELDS, lineOut, readInvoice, weeksOfMonth } from "./lib/sales";
 
 /**
@@ -45,13 +45,15 @@ export default async function getSalesInvoice(
   return {
     division: await divisionInfo(ctx),
     picked_by: picked!,
-    invoice: headerOut(full!.header),
+    invoice: { ...headerOut(full!.header), exact_url: salesInvoiceUrl(ctx, String(full!.header.InvoiceID ?? "")) },
+    invoices_to_process_url: salesInvoicesToProcessUrl(ctx),
     lines: full!.lines.map(lineOut),
     lines_complete: full!.complete,
     weeks_for_month: weeks ? { month: args.weeks_for_month, rule: "ISO weeks whose Monday falls in this month", weeks } : null,
     notes: [
       "Amounts are in the invoice currency. total_incl_vat = total_excl_vat + vat_amount, as Exact calculated them.",
       "status_label open_not_processed: entered but not yet processed (printed/sent) in Exact; processed invoices cannot be changed.",
+      "exact_url opens this invoice in Exact and invoices_to_process_url the list of entered, unprocessed invoices (Sales > Invoices > Print), for a person signed in to Exact in their browser. Give these links to the user; you cannot open them.",
     ],
   };
 }
