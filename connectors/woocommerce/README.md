@@ -16,7 +16,7 @@ Gebaseerd op de openbare REST API van WooCommerce; beschrijvingen zijn eigen tek
 
 | Niveau | Functies |
 | --- | --- |
-| `read` | `list_orders`, `get_order`, `list_order_statuses`, `get_order_fields`, `list_products`, `get_product`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, en voor Apps (API) `list_orders_with_names` |
+| `read` | `list_orders`, `get_order`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_products`, `get_product`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, en voor Apps (API) `list_orders_with_names` |
 | `write` | `create_order`, `update_order`, `set_order_fields`, `update_order_status`, `add_order_note`, `update_product` |
 | `admin` | `delete_product` (met bevestiging) |
 
@@ -37,6 +37,10 @@ Zijn er eigen prijzen of een korting, dan doet `create_order` twee verzoeken: ee
 ## Een concept aanpassen
 
 `update_order` wijzigt prijs, aantal en korting per regel, de kortingscode, de verzendmethode, de klantgegevens (`billing`, `shipping`: alleen de meegegeven velden) en de opmerking van de klant (`customer_note`). Klantgegevens komen niet terug in het antwoord; `klantgegevens_gezet` noemt alleen welke velden zijn gezet. Dat kan alleen zolang de bestelling op `pending` of `on-hold` staat, net als in WooCommerce zelf, of op een ingestelde conceptstatus: daarna is er betaald. Producten toevoegen of weghalen kan niet; maak dan een nieuw concept en annuleer het oude.
+
+## Terugbetalingen
+
+`list_order_refunds` toont de terugbetalingen bij één bestelling: datum, bedrag, reden, of de betaling via de betaalprovider is teruggeboekt, en per artikel het aantal en bedrag (negatief), met de btw. Teruggestorte verzendkosten staan in `shipping_lines` (recente WooCommerce-versies). Handig om een creditnota in de boekhouding klaar te zetten, bijvoorbeeld met `create_sales_credit_note_draft` van de Exact-koppeling. WooCommerce rekent met meer decimalen dan een boekhouding: een cent verschil met de creditnota is normaal.
 
 ## Herkomst en eigen statussen
 

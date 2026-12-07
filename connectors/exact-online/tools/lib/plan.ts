@@ -41,23 +41,23 @@ const LINE_KEYS = new Set(["item_code", "description", "quantity", "unit_price",
  * de kern liet dat stil weg en de factuur werd echt aangemaakt. Sleutels van Tailr zelf (_tailr...)
  * mogen wel.
  */
-function rejectUnknown(ctx: any, obj: Record<string, unknown>, allowed: Set<string>, at: string) {
+export function rejectUnknown(ctx: any, obj: Record<string, unknown>, allowed: Set<string>, at: string, previewTool = "preview_sales_invoice") {
   const unknown = Object.keys(obj).filter((k) => !allowed.has(k) && !k.startsWith("_tailr"));
   if (unknown.length === 0) return;
-  const hint = unknown.includes("dry_run") ? " There is no dry_run: call preview_sales_invoice for a preview (it writes nothing). Your tool list may be outdated; ask the user to refresh it." : "";
+  const hint = unknown.includes("dry_run") ? ` There is no dry_run: call ${previewTool} for a preview (it writes nothing). Your tool list may be outdated; ask the user to refresh it.` : "";
   ctx.fail("invalid_input", `${at}: unknown field(s) ${unknown.join(", ")}; nothing was created.${hint}`);
 }
-const TEXT = /^[^\u0000-\u001f\u007f<>]*$/;
+export const TEXT = /^[^\u0000-\u001f\u007f<>]*$/;
 
-function dec(n: number): Decimal {
+export function dec(n: number): Decimal {
   return new Decimal(String(n));
 }
 
-function round2(d: Decimal): Decimal {
+export function round2(d: Decimal): Decimal {
   return new Decimal(d.toFixed(2));
 }
 
-function text(ctx: any, value: unknown, name: string, max: number): string | undefined {
+export function text(ctx: any, value: unknown, name: string, max: number): string | undefined {
   if (value === undefined || value === null || value === "") return undefined;
   const s = String(value).trim();
   if (s.length < 1 || s.length > max || !TEXT.test(s)) ctx.fail("invalid_input", `${name}: plain text, at most ${max} characters, without < > or control characters`);
@@ -65,7 +65,7 @@ function text(ctx: any, value: unknown, name: string, max: number): string | und
 }
 
 /** Exact geeft percentages soms als fractie (0.21), soms als getal (21). */
-function fraction(p: unknown): Decimal {
+export function fraction(p: unknown): Decimal {
   const d = new Decimal(String(p ?? 0));
   return d.gt(1) ? d.div(100) : d;
 }

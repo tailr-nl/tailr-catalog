@@ -1,6 +1,6 @@
 # Exact Online
 
-Facturen, relaties, artikelen en boekingsregels uit Exact Online. Daarnaast code-functies voor het boekhoudwerk: grootboekkaart, boekingen, afletterstatus, bankregels per periode, bewijs bij bankuitgaven en documenten zoeken. Verder kan hij een verkoopfactuur klaarzetten (niet verwerken of versturen) en een opmerking bij een document zetten; verder **alleen lezen**.
+Facturen, relaties, artikelen en boekingsregels uit Exact Online. Daarnaast code-functies voor het boekhoudwerk: grootboekkaart, boekingen, afletterstatus, bankregels per periode, bewijs bij bankuitgaven en documenten zoeken. Verder kan hij een verkoopfactuur of creditnota klaarzetten (niet verwerken of versturen) en een opmerking bij een document zetten; verder **alleen lezen**.
 
 De code-functies zijn gebaseerd op `exact-mcp` (Joep Herrmann, 2026) en draaien in de zandbak van Tailr Core.
 
@@ -27,13 +27,15 @@ De code-functies zijn gebaseerd op `exact-mcp` (Joep Herrmann, 2026) en draaien 
 | `get_sales_invoice` (code) | Eén verkoopfactuur met al haar regels, op nummer of de laatste van een klant. Optioneel de weken van een maand (maandag in die maand) om weekregels door te tellen. |
 | `preview_sales_invoice` (code) | Rekent een nieuwe verkoopfactuur uit (regels, btw, totalen) zonder iets te schrijven. |
 | `create_sales_invoice_draft` (code, schrijven) | Zet een verkoopfactuur klaar in Exact, niet verwerkt en niet verstuurd. Zie [Verkoopfactuur klaarzetten](#verkoopfactuur-klaarzetten). |
+| `preview_sales_credit_note` (code) | Rekent een creditnota bij een verwerkte factuur uit zonder iets te schrijven. |
+| `create_sales_credit_note_draft` (code, schrijven) | Zet een creditnota klaar in Exact, niet verwerkt en niet verstuurd. Zie [Creditnota klaarzetten](#creditnota-klaarzetten). |
 | `add_document_note` (code, schrijven) | Zet een opmerking van jou bij een document (tekstveld), achter wat er al staat, met datum en "Tailr" ervoor. Je bevestigt elke aanroep in Tailr. |
 | `me`, `list_sales_invoices`, `list_accounts`, `list_items`, `list_transaction_lines`, `list_receivables` | Losse lijsten met OData-filters. |
 
 ## Wat de code mag (manifest)
 
 - **Host:** alleen het Exact-domein uit de instellingen (standaard `start.exactonline.nl`).
-- **Verzoeken:** `GET` op vaste resources: TransactionLines, BankEntryLines, ReportingBalance, FinancialPeriods, GLAccounts, Journals, Receivables, Payments, PayablesList, Documents, DocumentAttachments, PurchaseEntries, SalesInvoices, SalesInvoiceLines, Accounts, Items, VATCodes en Divisions. Schrijven alleen: `PUT` op een document (`add_document_note`), `POST` op SalesInvoices en een `PUT` met alleen de factuurdatum als Exact die niet overnam (`create_sales_invoice_draft`). De koppeling verwijdert nooit iets. Nooit PrintedSalesInvoices: de koppeling verwerkt of verstuurt geen facturen.
+- **Verzoeken:** `GET` op vaste resources: TransactionLines, BankEntryLines, ReportingBalance, FinancialPeriods, GLAccounts, Journals, Receivables, Payments, PayablesList, Documents, DocumentAttachments, PurchaseEntries, SalesInvoices, SalesInvoiceLines, Accounts, Items, VATCodes en Divisions. Schrijven alleen: `PUT` op een document (`add_document_note`), `POST` op SalesInvoices en een `PUT` met alleen de factuurdatum als Exact die niet overnam (`create_sales_invoice_draft`, `create_sales_credit_note_draft`). De koppeling verwijdert nooit iets. Nooit PrintedSalesInvoices: de koppeling verwerkt of verstuurt geen facturen.
 - Bladeren alleen met de `$skiptoken` uit `__next`; de volgende URL zelf wordt nooit opgevraagd.
 - De code ziet het OAuth-token niet. Tailr Core voegt het toe en vernieuwt het.
 
@@ -135,3 +137,14 @@ Er wordt nooit gekoppeld op bedrag, datum, omschrijving of OffsetID. Geen factuu
 - **Dubbel:** heeft de klant al een niet-verwerkte factuur met hetzelfde totaal incl. btw, dezelfde referentie (`your_ref`) of dezelfde datum, dan weigert de functie, tenzij je uitdrukkelijk toch een factuur wilt (`allow_possible_duplicate`; de oude naam `allow_same_date` werkt nog). Alleen op datum vergelijken is niet genoeg: tot het verwerken staat een factuur in Exact op de invoerdatum. Het voorstel toont de mogelijke dubbele facturen al (`possible_duplicates`).
 
 Voorbeeld: een maandfactuur met een regel per week. `get_sales_invoice` met de relatiecode geeft de laatste factuur (regels zoals "Services Delivered 44", 13 uur à 44,50) en met `weeks_for_month: "2026-11"` de weken 45 t/m 49. Jij geeft de uren per week, de AI zet het voorstel klaar.
+
+## Creditnota klaarzetten
+
+`create_sales_credit_note_draft` zet één creditnota in Exact bij een **verwerkte** verkoopfactuur, met status *open*: niet verwerkt en niet verstuurd. Volgens de API-documentatie van Exact is een creditnota een verkoopfactuur met soort 8021 (*Sales credit note*); er is geen veld dat naar de oorspronkelijke factuur wijst.
+
+- **Regels uit de factuur:** je kiest regels van de factuur (`lines: [{line_number, quantity?}]`, regelnummers zoals `get_sales_invoice` ze geeft) of de hele factuur (`whole_invoice: true`). Artikel, nettoprijs, btw-code en grootboekrekening komen van de factuurregel, met een negatief aantal, zoals Exact een creditnota zelf toont. Een hele regel krijgt precies de bedragen en btw van de factuurregel; een deel van een regel rekent met de nettoprijs.
+- **Nooit meer dan gefactureerd:** eerdere creditnota's bij dezelfde factuur tellen mee. Die herkent de functie aan *Opmerkingen* ("Credit bij factuur <nummer>", dat zet ze zelf), aan het factuurnummer in de omschrijving, of aan dezelfde referentie als de factuur (zoals het bestelnummer bij webshopfacturen). Per artikel kan niet meer worden gecrediteerd dan er nog over is (`earlier_credit_notes`).
+- **Kop van de factuur:** klant, dagboek, betalingsconditie, valuta, omschrijving en referentie komen van de factuur; omschrijving en referentie zijn te overschrijven.
+- **Weigert:** een factuur die nog niet verwerkt is (pas die dan zelf aan), een factuur met een korting of toeslag buiten de regels, en regels zonder artikel. Die maak je in Exact.
+- **Webshop:** bedragen komen uit Exact, niet uit de webshop. WooCommerce rekent met meer decimalen; de creditnota sluit aan op de factuur en kan een cent afwijken van de terugbetaling. `list_order_refunds` van de WooCommerce-koppeling toont wat er is terugbetaald.
+- **Datum, dubbel, controle en links:** als bij facturen. Een niet-verwerkte creditnota bij dezelfde factuur of met hetzelfde totaal geeft `possible_duplicate`. De functie leest terug (`verified`, `mismatches`), verwijdert niets, en geeft `credit_note.exact_url` en `invoices_to_process_url`. Verwerken, versturen en afletteren doe je in Exact.
