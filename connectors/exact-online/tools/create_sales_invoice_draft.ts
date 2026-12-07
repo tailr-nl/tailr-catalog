@@ -52,6 +52,19 @@ export default async function createSalesInvoiceDraft(args: InvoiceArgs, ctx: an
   if (!back) {
     return { division: await divisionInfo(ctx), created: true, verified: null, invoice_id: createdId, preview: plan.preview, notes: ["The invoice was created but could not be read back; check it in Exact before creating it again."] };
   }
+  // Exact neemt InvoiceDate uit de POST niet altijd over (bij de eerste live factuur werd het de
+  // datum van vandaag). Dan één PUT met alleen InvoiceDate, en opnieuw lezen.
+  let dateFix: "not_needed" | "fixed" | "failed" = "not_needed";
+  if (headerOut(back.header).invoice_date !== args.invoice_date) {
+    try {
+      await ctx.request({ method: "PUT", path: `/${divisionOf(ctx)}/salesinvoice/SalesInvoices(guid'${createdId}')`, body: { InvoiceDate: `${args.invoice_date}T00:00:00` } });
+      const again = await readInvoice(ctx, createdId);
+      if (again) back = again;
+      dateFix = headerOut(back.header).invoice_date === args.invoice_date ? "fixed" : "failed";
+    } catch {
+      dateFix = "failed";
+    }
+  }
   const lines = back.lines.map(lineOut);
   const header = headerOut(back.header);
   const mismatches: string[] = [];
@@ -70,10 +83,12 @@ export default async function createSalesInvoiceDraft(args: InvoiceArgs, ctx: an
     created: true,
     verified: mismatches.length === 0,
     mismatches,
+    invoice_date_fix: dateFix,
     invoice: header,
     lines,
     preview: plan.preview,
     notes: [
+      ...(dateFix === "failed" ? [`Exact did not take over the invoice date ${args.invoice_date}. Tell the user to set the invoice date to ${args.invoice_date} in Exact before or while processing the invoice.`] : []),
       ...(mismatches.length ? ["Exact calculated this invoice differently from the preview (see mismatches). It is NOT deleted: tell the user to check it in Exact and correct or delete it there."] : []),
       "The invoice is entered in Exact but not processed or sent. Check it in Exact (Sales > Invoices) and process or send it there; choose the layout at that moment.",
       "Processed invoices cannot be changed anymore.",
