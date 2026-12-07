@@ -1,6 +1,6 @@
 # Exact Online
 
-Facturen, relaties, artikelen en boekingsregels uit Exact Online. Daarnaast code-functies voor het boekhoudwerk: grootboekkaart, boekingen, afletterstatus, bankregels per periode, bewijs bij bankuitgaven en documenten zoeken. **Alleen lezen.**
+Facturen, relaties, artikelen en boekingsregels uit Exact Online. Daarnaast code-functies voor het boekhoudwerk: grootboekkaart, boekingen, afletterstatus, bankregels per periode, bewijs bij bankuitgaven en documenten zoeken. Verder kan hij een verkoopfactuur klaarzetten (niet verwerken of versturen) en een opmerking bij een document zetten; verder **alleen lezen**.
 
 De code-functies zijn gebaseerd op `exact-mcp` (Joep Herrmann, 2026) en draaien in de zandbak van Tailr Core.
 
@@ -24,13 +24,15 @@ De code-functies zijn gebaseerd op `exact-mcp` (Joep Herrmann, 2026) en draaien 
 | `review_receipt_evidence` (code) | Bij uitgaande bankregels: is er een document met bijlage, aan de bankregel zelf of aan de inkoopfactuur die ermee is betaald? Met het soort beweging per regel. Zie [Bonnetjescontrole](#bonnetjescontrole). |
 | `list_documents` (code) | Documenten in 1–31 dagen, op documentdatum of aanmaakdatum, optioneel per soort, relatie of onderwerp. Per document de bijlagen (bestandsnaam, grootte) en of het aan een boeking hangt, plus een link (`exact_url`) om het document in Exact te openen. Geen inhoud, geen downloads. |
 | `check_uploads` (code) | Zijn ingestuurde bonnen in 1–31 dagen aangekomen en door Exact herkend? Per upload: herkend (open of verwerkt), niet herkend, dubbel of onduidelijk. Optioneel een lijst met wat je hebt ingestuurd, om te zien wat niet is aangekomen. |
+| `get_sales_invoice` (code) | Eén verkoopfactuur met al haar regels, op nummer of de laatste van een klant. Optioneel de weken van een maand (maandag in die maand) om weekregels door te tellen. |
+| `create_sales_invoice_draft` (code, schrijven) | Zet een verkoopfactuur klaar in Exact, niet verwerkt en niet verstuurd. Zie [Verkoopfactuur klaarzetten](#verkoopfactuur-klaarzetten). |
 | `add_document_note` (code, schrijven) | Zet een opmerking van jou bij een document (tekstveld), achter wat er al staat, met datum en "Tailr" ervoor. Je bevestigt elke aanroep in Tailr. |
 | `me`, `list_sales_invoices`, `list_accounts`, `list_items`, `list_transaction_lines`, `list_receivables` | Losse lijsten met OData-filters. |
 
 ## Wat de code mag (manifest)
 
 - **Host:** alleen het Exact-domein uit de instellingen (standaard `start.exactonline.nl`).
-- **Verzoeken:** alleen `GET` op vaste resources: TransactionLines, BankEntryLines, ReportingBalance, FinancialPeriods, GLAccounts, Journals, Receivables, Payments, PayablesList, Documents, DocumentAttachments, PurchaseEntries en Divisions.
+- **Verzoeken:** `GET` op vaste resources: TransactionLines, BankEntryLines, ReportingBalance, FinancialPeriods, GLAccounts, Journals, Receivables, Payments, PayablesList, Documents, DocumentAttachments, PurchaseEntries, SalesInvoices, SalesInvoiceLines, Accounts, Items, VATCodes en Divisions. Schrijven alleen: `PUT` op een document (`add_document_note`), `POST` op SalesInvoices en `DELETE` van een net aangemaakte verkoopfactuur die niet klopt (`create_sales_invoice_draft`). Nooit PrintedSalesInvoices: de koppeling verwerkt of verstuurt geen facturen.
 - Bladeren alleen met de `$skiptoken` uit `__next`; de volgende URL zelf wordt nooit opgevraagd.
 - De code ziet het OAuth-token niet. Tailr Core voegt het toe en vernieuwt het.
 
@@ -115,3 +117,16 @@ Er wordt nooit gekoppeld op bedrag, datum, omschrijving of OffsetID. Geen factuu
 - Afletteren op een grootboekkaart (bijv. kruisposten) zit niet in de REST API van Exact. Die regels krijgen `matching_status: unknown` en worden nooit geraden.
 - Getallen komen als JSON-getallen van Exact. Bedragen met meer dan 15 cijfers kunnen niet exact worden doorgegeven; voor gewone boekhoudbedragen is dat geen probleem.
 - De voorstel-functie voor facturen uit exact-mcp (lokaal, zonder iets in Exact te maken) zit hier nog niet in.
+
+## Verkoopfactuur klaarzetten
+
+`create_sales_invoice_draft` zet één verkoopfactuur in Exact met status *open*: ingevoerd, niet verwerkt en niet verstuurd. Verwerken en versturen doe je zelf in Exact, en daar kies je ook de layout (Exact kent geen layout op de factuur zelf, alleen bij printen of versturen).
+
+- **Klant en datum:** relatiecode (`account_code`) of id, en de factuurdatum die jij opgeeft.
+- **Regels:** artikelcode, omschrijving, aantal en prijs per stuk excl. btw (`unit_price`), of een regeltotaal incl. btw (`amount_incl_vat`), bijvoorbeeld het bedrag van verkopen via een platform.
+- **Standaarden:** dagboek, betalingsconditie, valuta en de btw-code per artikel komen uit de laatste factuur van de klant; anders de btw-code van het artikel. Alles is te overschrijven.
+- **Eerst een voorstel:** met `dry_run: true` rekent de functie regels en totalen uit zonder iets aan te maken. De AI laat dat zien en maakt de factuur pas na jouw ja. Daarna bevestig je de aanroep ook nog in Tailr.
+- **Controle:** de factuur wordt teruggelezen en vergeleken met het voorstel. Rekent Exact anders (bijvoorbeeld door een btw-code), dan wordt de nieuwe factuur meteen weer verwijderd en krijg je de verschillen te zien.
+- **Dubbel:** staat er al een niet-verwerkte factuur aan dezelfde klant op dezelfde datum, dan weigert de functie, tenzij je uitdrukkelijk een tweede wilt (`allow_same_date`).
+
+Voorbeeld: een maandfactuur met een regel per week. `get_sales_invoice` met de relatiecode geeft de laatste factuur (regels zoals "Services Delivered 44", 13 uur à 44,50) en met `weeks_for_month: "2026-11"` de weken 45 t/m 49. Jij geeft de uren per week, de AI zet het voorstel klaar.
