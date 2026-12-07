@@ -1,5 +1,5 @@
 import { Decimal } from "@tailr/connector";
-import { collect, dayNumber, exactDate, money, sum, type Row } from "./exact";
+import { collect, dayNumber, exactDate, money, salesInvoiceUrl, sum, type Row } from "./exact";
 import { findAccount, INVOICE_FIELDS, readInvoice, STATUS } from "./sales";
 
 /**
@@ -197,6 +197,7 @@ export async function planInvoice(args: InvoiceArgs, ctx: any) {
       your_ref: h.YourRef ?? null,
       status_label: STATUS[h.Status] ?? "unknown",
       matched_on: matched,
+      exact_url: salesInvoiceUrl(ctx, String(h.InvoiceID ?? "")),
     }));
 
   const preview = {

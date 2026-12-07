@@ -133,11 +133,34 @@ export async function collect(ctx: any, resource: string, fields: string[], filt
  * bij Exact is ingelogd; de AI kan hem niet openen. null bij een onverwacht domein of id.
  */
 export function documentUrl(ctx: any, id: unknown): string | null {
+  const base = exactBase(ctx);
+  if (!base || typeof id !== "string" || !GUID.test(id)) return null;
+  return `${base.origin}/docs/DocView.aspx?DocumentID=${id}&_Division_=${base.division}`;
+}
+
+/** Host en administratie voor links naar het scherm van Exact; null bij een onverwachte waarde. */
+function exactBase(ctx: any): { origin: string; division: string } | null {
   const host = String(ctx.vars.EXACT_HOST ?? "").trim().toLowerCase() || "start.exactonline.nl";
   const division = String(ctx.vars.DIVISION ?? "").trim();
   if (!/^start\.exactonline\.[a-z]{2,3}(\.[a-z]{2})?$/.test(host) || !/^\d{1,10}$/.test(division)) return null;
-  if (typeof id !== "string" || !GUID.test(id)) return null;
-  return `https://${host}/docs/DocView.aspx?DocumentID=${id}&_Division_=${division}`;
+  return { origin: `https://${host}`, division };
+}
+
+/**
+ * Link naar één verkoopfactuur in Exact (het invoerscherm, SlsEntrySalesInvoice). EntryID is het
+ * InvoiceID uit de API. Zelfde patroon als de links in Exact zelf (Verkoop > Facturen > Afdrukken);
+ * gecontroleerd in een echte administratie (december 2026). Alleen voor een ingelogde gebruiker.
+ */
+export function salesInvoiceUrl(ctx: any, id: unknown): string | null {
+  const base = exactBase(ctx);
+  if (!base || typeof id !== "string" || !GUID.test(id.toLowerCase())) return null;
+  return `${base.origin}/docs/SlsEntrySalesInvoice.aspx?BCAction=1&EntryID=%7B${id.toLowerCase()}%7D&_Division_=${base.division}`;
+}
+
+/** Link naar Verkoop > Facturen > Afdrukken: de ingevoerde, nog niet verwerkte verkoopfacturen. */
+export function salesInvoicesToProcessUrl(ctx: any): string | null {
+  const base = exactBase(ctx);
+  return base ? `${base.origin}/docs/FinInvoices.aspx?Mode=0&_Division_=${base.division}` : null;
 }
 
 export async function divisionInfo(ctx: any): Promise<{ code: number | null; name: string | null; currency: string | null }> {

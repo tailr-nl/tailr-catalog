@@ -1,4 +1,4 @@
-import { divisionInfo, divisionOf, money, type Row } from "./lib/exact";
+import { divisionInfo, divisionOf, money, salesInvoicesToProcessUrl, salesInvoiceUrl, type Row } from "./lib/exact";
 import { headerOut, lineOut, readInvoice } from "./lib/sales";
 import { planInvoice, type InvoiceArgs } from "./lib/plan";
 
@@ -51,7 +51,7 @@ export default async function createSalesInvoiceDraft(args: InvoiceArgs, ctx: an
     back = null;
   }
   if (!back) {
-    return { division: await divisionInfo(ctx), created: true, verified: null, invoice_id: createdId, preview: plan.preview, notes: ["The invoice was created but could not be read back; check it in Exact before creating it again."] };
+    return { division: await divisionInfo(ctx), created: true, verified: null, invoice_id: createdId, exact_url: salesInvoiceUrl(ctx, createdId), invoices_to_process_url: salesInvoicesToProcessUrl(ctx), preview: plan.preview, notes: ["The invoice was created but could not be read back; check it in Exact (exact_url) before creating it again."] };
   }
   // Volgens de API-documentatie is InvoiceDate bij het invoeren gelijk aan de invoerdatum en zet je
   // hem bij het printen (verwerken). De POST neemt hem dus niet over. Eén PUT met alleen InvoiceDate
@@ -86,13 +86,14 @@ export default async function createSalesInvoiceDraft(args: InvoiceArgs, ctx: an
     verified: mismatches.length === 0,
     mismatches,
     invoice_date_fix: dateFix,
-    invoice: header,
+    invoice: { ...header, exact_url: salesInvoiceUrl(ctx, createdId) },
+    invoices_to_process_url: salesInvoicesToProcessUrl(ctx),
     lines,
     preview: plan.preview,
     notes: [
       ...(dateFix === "failed" ? [`Exact did not take over the invoice date ${args.invoice_date}: Exact sets the invoice date when the invoice is processed (printed or sent), and until then uses the entry date. Tell the user to enter ${args.invoice_date} as the invoice date when processing it in Exact, and to check the due date, which Exact calculated from the entry date.`] : []),
       ...(mismatches.length ? ["Exact calculated this invoice differently from the preview (see mismatches). It is NOT deleted: tell the user to check it in Exact and correct or delete it there."] : []),
-      "The invoice is entered in Exact but not processed or sent. Check it in Exact (Sales > Invoices) and process or send it there; choose the layout at that moment.",
+      "The invoice is entered in Exact but not processed or sent. Give the user invoice.exact_url (this invoice) and invoices_to_process_url (all entered, unprocessed invoices, where they print or send them); they process or send it there and choose the layout at that moment. The links work for a person signed in to Exact; you cannot open them.",
       "Processed invoices cannot be changed anymore.",
     ],
   };

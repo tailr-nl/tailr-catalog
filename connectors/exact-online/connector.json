@@ -58,14 +58,14 @@
       }
     ],
     "whatsNew": {
-      "en": "preview_sales_invoice and create_sales_invoice_draft refuse unknown fields (such as dry_run from an outdated tool list) instead of ignoring them, so nothing is created by mistake.",
-      "nl": "preview_sales_invoice en create_sales_invoice_draft weigeren onbekende velden (zoals dry_run uit een verouderde toollijst) in plaats van ze te negeren, zodat er niet per ongeluk een factuur ontstaat."
+      "en": "Sales invoices come with links to Exact: exact_url opens the invoice, invoices_to_process_url the list of entered, unprocessed invoices (Sales > Invoices > Print).",
+      "nl": "Verkoopfacturen krijgen links naar Exact: exact_url opent de factuur, invoices_to_process_url het overzicht van ingevoerde, niet-verwerkte facturen (Verkoop > Facturen > Afdrukken)."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "exact-online",
   "name": "Exact Online",
-  "version": "0.11.5",
+  "version": "0.11.6",
   "description": {
     "en": "Invoices, contacts, items, general ledger entries, matching status and bank transactions from Exact Online, and sales invoices prepared without processing or sending them.",
     "nl": "Facturen, relaties, artikelen, grootboekregels, afletterstatus en banktransacties uit Exact Online, en verkoopfacturen klaarzetten zonder ze te verwerken of te versturen."
@@ -913,7 +913,7 @@
         "en": "One sales invoice with all its lines, or a customer's latest invoice."
       },
       "description": "Eén verkoopfactuur met kop (nummer, datum, klant, dagboek, betalingsconditie, status, totalen) en al haar regels (artikel, omschrijving, aantal, prijs, btw-code, bedragen). Op invoice_number, of de laatste factuur (soort 8020) van een klant met account_code of account_id. Met weeks_for_month (YYYY-MM) ook de ISO-weken waarvan de maandag in die maand valt, om weekregels door te tellen. Alleen lezen.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "level": "read",
       "file": "tools/sales_invoice.ts",
       "requests": [
@@ -968,7 +968,7 @@
         "en": "Works out a new sales invoice without writing anything to Exact."
       },
       "description": "Het voorstel voor een nieuwe verkoopfactuur, zonder iets in Exact te schrijven: klant op account_code of account_id, factuurdatum (verplicht, YYYY-MM-DD) en regels (per regel item_code, omschrijving, aantal en unit_price excl. btw, of amount_incl_vat als regeltotaal incl. btw met aantal 1). Dagboek, betalingsconditie, valuta en btw-code per artikel komen standaard uit de laatste factuur van de klant. Geeft regels, btw-code en -percentage, bedragen en totalen met exacte decimalen, en possible_duplicate als die klant al een niet-verwerkte factuur heeft met hetzelfde totaal incl. btw, dezelfde referentie of dezelfde datum (possible_duplicates). Alleen lezen.",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "level": "read",
       "file": "tools/preview_sales_invoice.ts",
       "requests": [
@@ -1081,7 +1081,7 @@
         "en": "Prepares a sales invoice in Exact without processing or sending it."
       },
       "description": "Zet één verkoopfactuur klaar in Exact (status open, niet verwerkt, niet verstuurd). Zelfde invoer als preview_sales_invoice: roep die eerst aan, vat het voorstel (klant, factuurdatum, regels, btw, totalen) samen voor de gebruiker en maak de factuur pas na een ja, met precies dezelfde invoer. Weigert als de klant al een niet-verwerkte factuur heeft met hetzelfde totaal incl. btw, dezelfde referentie of dezelfde datum (fout conflict, possible_duplicate), tenzij allow_possible_duplicate. Neemt Exact de factuurdatum niet over, dan zet de functie die met één aanpassing alsnog (invoice_date_fix: fixed of failed). Leest de factuur terug en vergelijkt met het voorstel (verified, mismatches); verwijdert nooit iets: bij een verschil kijkt de gebruiker de factuur na in Exact. Verwerkt of verstuurt nooit: dat en de layout doet de gebruiker in Exact.",
-      "version": "0.2.3",
+      "version": "0.2.4",
       "level": "write",
       "file": "tools/create_sales_invoice_draft.ts",
       "requests": [
