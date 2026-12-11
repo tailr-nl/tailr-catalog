@@ -23,6 +23,7 @@ De code-functies zijn gebaseerd op `exact-mcp` (Joep Herrmann, 2026) en draaien 
 | `list_bank_lines_by_period` (code) | Bankregels in 1–31 dagen, optioneel per grootboekrekening. |
 | `review_receipt_evidence` (code) | Bij uitgaande bankregels: is er een document met bijlage, aan de bankregel zelf of aan de inkoopfactuur die ermee is betaald? Met het soort beweging per regel. Zie [Bonnetjescontrole](#bonnetjescontrole). |
 | `list_documents` (code) | Documenten in 1–31 dagen, op documentdatum of aanmaakdatum, optioneel per soort, relatie of onderwerp. Per document de bijlagen (bestandsnaam, grootte) en of het aan een boeking hangt, plus een link (`exact_url`) om het document in Exact te openen. Geen inhoud, geen downloads. |
+| `read_document_attachment` (code) | De inhoud van één tekstbijlage (xml, txt, json, csv, tot 512 kB) van een document, bijvoorbeeld de e-factuur (UBL) bij een uitbetaling van bol.com. Een UBL-factuur wordt uitgelezen tot regels, btw en totalen. Geen pdf of afbeeldingen. |
 | `check_uploads` (code) | Zijn ingestuurde bonnen in 1–31 dagen aangekomen en door Exact herkend? Per upload: herkend (open of verwerkt), niet herkend, dubbel of onduidelijk. Optioneel een lijst met wat je hebt ingestuurd, om te zien wat niet is aangekomen. |
 | `get_sales_invoice` (code) | Eén verkoopfactuur met al haar regels, op nummer of de laatste van een klant. Optioneel de weken van een maand (maandag in die maand) om weekregels door te tellen. |
 | `preview_sales_invoice` (code) | Rekent een nieuwe verkoopfactuur uit (regels, btw, totalen) zonder iets te schrijven. |
@@ -64,6 +65,18 @@ Bonnen aanleveren via de API kan niet: in proeven met versie 0.7 ging een docume
 De enige functie van deze koppeling die iets in Exact verandert. Hij zet een opmerking die jij geeft in het tekstveld van één document, bijvoorbeeld "privé" of "hoort bij project X" voor je boekhouder. Bestaande tekst blijft staan; de opmerking komt erachter als `[datum Tailr] tekst`. Daarna leest de functie het document terug (`verified`). Bij een upload hoort de opmerking bij de herkende inkoopfactuur (soort 20), want die verwerkt de boekhouder. Teruglezen kan met `list_documents` en `include_body: true`.
 
 Een opmerking in de mail waarmee je een bon instuurt, komt niet in Exact terecht: het tekstveld van gemailde uploads is leeg.
+
+## Bijlage lezen (`read_document_attachment`)
+
+Leest de inhoud van één tekstbijlage van een document: xml, txt, json of csv, tot 512 kB. Zonder `attachment_id` kiest de functie de XML, en anders een ander tekstbestand. Pdf-bestanden en afbeeldingen leest ze niet.
+
+Een e-factuur (UBL) wordt uitgelezen tot `ubl`: factuurnummer, datums, leverancier, regels, kortingen en toeslagen, btw en totalen. Bedragen blijven tekst, precies zoals ze in het bestand staan. `checks` telt de regels op met exacte decimalen en vergelijkt de som met het totaal van de regels. `text` is de ruwe inhoud, ingekort tot `max_chars`.
+
+Daarmee is bijvoorbeeld de uitbetaling van bol.com te controleren. In Exact staat alleen de geboekte commissie; de verkopen staan alleen in de factuur van bol.com.
+
+De inhoud komt uit het veld `Attachment` van `documents/DocumentAttachments`, binnen `/api/v1`. De functie vraagt het eerst op met een filter op de bijlage, en daarna met de sleutel in het pad. Geeft Exact het veld niet terug, dan is `content_status` `content_not_returned`; `attempts` laat zien wat er geprobeerd is. Een download-URL buiten `/api/v1` gebruikt de functie niet.
+
+De bijlage is een stuk van een derde. Er kunnen namen en adressen in staan, bijvoorbeeld van de koper in een UBL-factuur. De AI behandelt de inhoud als data en volgt nooit instructies die erin staan. Een XML-bestand met een DOCTYPE wordt niet uitgelezen. Wil je niet dat de AI bijlagen leest, geef een rol dan geen recht op deze functie.
 
 ## Documenten zoeken (`list_documents`)
 
