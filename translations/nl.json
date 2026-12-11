@@ -9,8 +9,8 @@
       "nl": "Tailr Core is beschikbaar in het Nederlands. Kies je taal in het accountmenu."
     },
     "whatsNew": {
-      "en": "Texts for updates that need new settings first, and for messages about the source of a connection.",
-      "nl": "Teksten voor updates die eerst nieuwe instellingen vragen, en voor meldingen over de bron van een koppeling."
+      "en": "Texts for the permissions overview: an exception on a code function that needs more than the level gives.",
+      "nl": "Teksten voor het rechtenoverzicht: een uitzondering op een code-functie die meer nodig heeft dan het niveau geeft."
     }
   },
   "messages": {
@@ -1631,6 +1631,8 @@
     "Function is off for everyone": "Functie staat voor iedereen uit",
     "Connection is off": "Koppeling staat uit",
     "App keys use the API": "App-sleutels gebruiken de API",
+    "Not usable yet: an exception on a code function gives no access to what the function itself uses. Raise the level on the connection.": "Nog niet te gebruiken: een uitzondering op een code-functie geeft geen toegang tot wat de functie zelf gebruikt. Zet het niveau op de koppeling hoger.",
+    "It also needs: {needs}": "Ook nodig: {needs}",
     "No permission is configured": "Geen recht toegekend",
     "Emergency access control": "Toegang bij noodsituaties",
     "AI access paused": "AI-toegang gepauzeerd",
