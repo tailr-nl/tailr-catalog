@@ -16,7 +16,7 @@ Gebaseerd op de openbare REST API van WooCommerce; beschrijvingen zijn eigen tek
 
 | Niveau | Functies |
 | --- | --- |
-| `read` | `list_orders`, `get_order`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, en voor Apps (API) `list_orders_with_names` |
+| `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, en voor Apps (API) `list_orders_with_names` |
 | `write` | `create_order`, `update_order`, `set_order_fields`, `update_order_status`, `add_order_note`, `update_product` |
 | `admin` | `delete_product` (met bevestiging) |
 
@@ -41,6 +41,10 @@ Zijn er eigen prijzen of een korting, dan doet `create_order` twee verzoeken: ee
 ## Terugbetalingen
 
 `list_order_refunds` toont de terugbetalingen bij één bestelling: datum, bedrag, reden, of de betaling via de betaalprovider is teruggeboekt, en per artikel het aantal en bedrag (negatief), met de btw. Teruggestorte verzendkosten staan in `shipping_lines` (recente WooCommerce-versies). Handig om een creditnota in de boekhouding klaar te zetten, bijvoorbeeld met `create_sales_credit_note_draft` van de Exact-koppeling. WooCommerce rekent met meer decimalen dan een boekhouding: een cent verschil met de creditnota is normaal.
+
+## Notities
+
+`list_order_notes` toont de notities bij één bestelling, nieuwste eerst en hooguit 50: datum, tekst en of de klant de notitie ook kreeg (`voor_klant`). WooCommerce en plugins zetten hier statuswijzigingen en betalingen, en een verzendplugin vaak het zendingnummer of de track-en-trace-link. Met `type` kies je alleen de notities voor de klant (`customer`) of alleen de interne (`internal`). De naam van wie de notitie schreef komt niet mee. De tekst is vrije tekst en kan gegevens van de klant bevatten: de AI krijgt een schuilnaam en kan de echte tekst alleen opvragen als de beheerder dat toestaat (standaard: elke keer vragen); een App (API) krijgt de tekst zoals hij is. Alle notities van één bestelling tellen als één persoon.
 
 ## Herkomst en eigen statussen
 
@@ -75,7 +79,7 @@ Plugins zetten eigen gegevens op een bestelling of op een regel: wie het product
 `order` zijn velden op de bestelling, `line` velden op een regel. Hooguit 30 per soort.
 
 - `get_order_fields` toont de velden van één bestelling en haar regels, en welke velden er zijn.
-- `list_orders_with_fields` geeft hetzelfde voor een hele lijst bestellingen in één aanroep per pagina: de eigen velden, de regels met bedragen en btw, en de datums van betalen en afronden (`betaald`, `afgerond`), zonder klantgegevens. Dezelfde filters als `list_orders` (`status` mag meerdere statussen met komma's bevatten); `meer` zegt of er een volgende pagina is. Bedoeld voor een planning of rapport, in plaats van `get_order_fields` of `get_order` per bestelling.
+- `list_orders_with_fields` geeft hetzelfde voor een hele lijst bestellingen in één aanroep per pagina: de eigen velden, de regels met bedragen, btw en productfoto (`afbeelding`), de verzendmethode (`verzending`, bijv. `local_pickup` voor afhalen), en de datums van betalen en afronden (`betaald`, `afgerond`), zonder klantgegevens. Dezelfde filters als `list_orders` (`status` mag meerdere statussen met komma's bevatten); `meer` zegt of er een volgende pagina is. Bedoeld voor een planning of rapport, in plaats van `get_order_fields` of `get_order` per bestelling.
 - `set_order_fields` zet schrijfbare velden, bij elke status. Bedragen en aantallen veranderen niet. WooCommerce rekent de bestelling wel opnieuw door als er velden op regels worden gezet, en een plugin kan op de nieuwe waarde reageren; verandert daardoor het totaal of de status, dan staat dat in het antwoord.
 - `create_order` kan de velden meteen meegeven (`fields`, en `fields` per regel). Ze worden gezet nadat de bestelling is aangemaakt, zodat een plugin die bij een nieuwe bestelling zelf een standaardwaarde zet, ze niet overschrijft.
 - **Zet hier geen velden met persoonsgegevens in.** Wat je instelt gaat ongefilterd naar de AI.
@@ -86,7 +90,7 @@ Plugins zetten eigen gegevens op een bestelling of op een regel: wie het product
 De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens: de beheerder kan per installatie alleen strenger maken.
 
 - **Lijsten geven geen persoonsgegevens**: `list_orders` en `list_orders_with_fields` laten naam, e-mail, telefoon en adres weg.
-- **Opzoeken gaat één tegelijk**, met schuilnamen: `list_customers` (zoeken is verplicht, hooguit tien) en `get_order`.
+- **Opzoeken gaat één tegelijk**, met schuilnamen: `list_customers` (zoeken is verplicht, hooguit tien), `get_order` en `list_order_notes` (de tekst van een notitie).
 - **Een overzicht met namen** is er alleen voor Apps (API): `list_orders_with_names`.
 - **De bestelfuncties** lezen het klantrecord (`GET /customers/{id}`) in de zandbak om het adres op de bestelling te zetten, en geven het niet terug.
 
@@ -98,6 +102,7 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 | `update_order` | `GET /orders/*`, `PUT /orders/*` |
 | `list_shipping_options` | `GET /shipping/zones`, `GET /shipping/zones/*/methods` |
 | `list_order_statuses` | `GET /reports/orders/totals` |
+| `list_order_notes` | `GET /orders/*/notes` |
 | `get_order_fields` | `GET /orders/*` |
 | `list_orders_with_fields` | `GET /orders` |
 | `set_order_fields` | `GET /orders/*`, `PUT /orders/*` |

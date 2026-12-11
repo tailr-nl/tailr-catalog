@@ -3,7 +3,7 @@ import { MAX_LINES, describeFields, hasFields, readFields, settings, type Row } 
 /**
  * Bestellingen met de eigen velden van de shop erbij, in één aanroep per pagina. Voor een planning
  * of rapport dat anders per bestelling get_order_fields en get_order zou moeten aanroepen.
- * Geen gegevens van de klant: alleen nummer, status, datums, bedragen, land, regels en eigen velden.
+ * Geen gegevens van de klant: alleen nummer, status, datums, bedragen, land, verzendmethode, regels en eigen velden.
  */
 export default async function listOrdersWithFields(args: Row, ctx: any) {
   const cfg = settings(ctx);
@@ -48,6 +48,7 @@ export default async function listOrdersWithFields(args: Row, ctx: any) {
       herkomst: short(o.created_via, 60),
       land: short(o.billing?.country, 10),
       velden: readFields(o.meta_data, cfg.order),
+      verzending: (Array.isArray(o.shipping_lines) ? o.shipping_lines : []).slice(0, 10).map((v: Row) => ({ methode: short(v.method_id, 60), titel: short(v.method_title, 100) })),
       regels: (Array.isArray(o.line_items) ? o.line_items : []).slice(0, MAX_LINES).map((l: Row) => ({
         regel_id: l.id,
         product_id: l.product_id,
@@ -55,6 +56,7 @@ export default async function listOrdersWithFields(args: Row, ctx: any) {
         aantal: l.quantity,
         totaal: short(l.total, 40),
         btw: short(l.total_tax, 40),
+        afbeelding: short(l.image?.src, 500),
         velden: readFields(l.meta_data, cfg.line),
       })),
     })),
