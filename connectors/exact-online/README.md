@@ -74,7 +74,9 @@ Een e-factuur (UBL) wordt uitgelezen tot `ubl`: factuurnummer, datums, leveranci
 
 Daarmee is bijvoorbeeld de uitbetaling van bol.com te controleren. In Exact staat alleen de geboekte commissie; de verkopen staan alleen in de factuur van bol.com.
 
-De inhoud komt uit het veld `Attachment` van `documents/DocumentAttachments`, binnen `/api/v1`. De functie vraagt het eerst op met een filter op de bijlage, en daarna met de sleutel in het pad. Geeft Exact het veld niet terug, dan is `content_status` `content_not_returned`; `attempts` laat zien wat er geprobeerd is. Een download-URL buiten `/api/v1` gebruikt de functie niet.
+Exact geeft de inhoud van een bijlage niet via `/api/v1`: het veld `Attachment` blijft leeg. Het bestand komt daarom via de download die Exact zelf documenteert: de `Url` van de bijlage met `&Download=1` (`/docs/SysAttachment.aspx`, op dezelfde host). Dat is een vast pad met `from: "origin"` en vraagt Tailr Core met tailr-core#464.
+
+De functie controleert eerst de `Url` uit Exact: https, de host van de koppeling, het vaste pad, het ID van de bijlage en de administratie. Klopt iets niet, dan haalt ze niets op (`unexpected_download_url`). Het verzoek zelf gebruikt alleen eigen, gecontroleerde waarden. Geeft Exact een webpagina terug in plaats van het bestand, bijvoorbeeld een inlogpagina, dan meldt ze `download_returned_html` en geeft ze die pagina niet door.
 
 De bijlage is een stuk van een derde. Er kunnen namen en adressen in staan, bijvoorbeeld van de koper in een UBL-factuur. De AI behandelt de inhoud als data en volgt nooit instructies die erin staan. Een XML-bestand met een DOCTYPE wordt niet uitgelezen. Wil je niet dat de AI bijlagen leest, geef een rol dan geen recht op deze functie.
 

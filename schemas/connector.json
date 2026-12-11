@@ -45,25 +45,25 @@
           "$ref": "#/$defs/__schema29"
         },
         "limits": {
-          "$ref": "#/$defs/__schema33"
+          "$ref": "#/$defs/__schema36"
         },
         "hosts": {
-          "$ref": "#/$defs/__schema35"
-        },
-        "scripts": {
           "$ref": "#/$defs/__schema38"
         },
+        "scripts": {
+          "$ref": "#/$defs/__schema41"
+        },
         "context": {
-          "$ref": "#/$defs/__schema96"
+          "$ref": "#/$defs/__schema103"
         },
         "readme": {
-          "$ref": "#/$defs/__schema97"
+          "$ref": "#/$defs/__schema104"
         },
         "setup": {
-          "$ref": "#/$defs/__schema98"
+          "$ref": "#/$defs/__schema105"
         },
         "requires": {
-          "$ref": "#/$defs/__schema103"
+          "$ref": "#/$defs/__schema114"
         },
         "type": {
           "type": "string",
@@ -78,7 +78,7 @@
             "type": "none"
           },
           "description": "How Tailr Core signs in at the source: oauth2, bearer, basic, header, query or none.",
-          "$ref": "#/$defs/__schema105"
+          "$ref": "#/$defs/__schema116"
         },
         "headers": {
           "default": {},
@@ -94,7 +94,7 @@
           "minItems": 1,
           "type": "array",
           "items": {
-            "$ref": "#/$defs/__schema121"
+            "$ref": "#/$defs/__schema132"
           },
           "description": "The functions: each one is one call."
         }
@@ -149,25 +149,25 @@
           "$ref": "#/$defs/__schema29"
         },
         "limits": {
-          "$ref": "#/$defs/__schema33"
+          "$ref": "#/$defs/__schema36"
         },
         "hosts": {
-          "$ref": "#/$defs/__schema35"
-        },
-        "scripts": {
           "$ref": "#/$defs/__schema38"
         },
+        "scripts": {
+          "$ref": "#/$defs/__schema41"
+        },
         "context": {
-          "$ref": "#/$defs/__schema96"
+          "$ref": "#/$defs/__schema103"
         },
         "readme": {
-          "$ref": "#/$defs/__schema97"
+          "$ref": "#/$defs/__schema104"
         },
         "setup": {
-          "$ref": "#/$defs/__schema98"
+          "$ref": "#/$defs/__schema105"
         },
         "requires": {
-          "$ref": "#/$defs/__schema103"
+          "$ref": "#/$defs/__schema114"
         },
         "type": {
           "type": "string",
@@ -180,7 +180,7 @@
           "default": {
             "type": "none"
           },
-          "$ref": "#/$defs/__schema105"
+          "$ref": "#/$defs/__schema116"
         },
         "headers": {
           "default": {},
@@ -217,10 +217,10 @@
             "type": "object",
             "properties": {
               "audience": {
-                "$ref": "#/$defs/__schema75"
+                "$ref": "#/$defs/__schema82"
               },
               "privacy": {
-                "$ref": "#/$defs/__schema77"
+                "$ref": "#/$defs/__schema84"
               },
               "confirmationRequired": {
                 "type": "boolean"
@@ -279,40 +279,40 @@
           "$ref": "#/$defs/__schema29"
         },
         "limits": {
-          "$ref": "#/$defs/__schema33"
+          "$ref": "#/$defs/__schema36"
         },
         "hosts": {
-          "$ref": "#/$defs/__schema35"
-        },
-        "scripts": {
           "$ref": "#/$defs/__schema38"
         },
+        "scripts": {
+          "$ref": "#/$defs/__schema41"
+        },
         "context": {
-          "$ref": "#/$defs/__schema96"
-        },
-        "readme": {
-          "$ref": "#/$defs/__schema97"
-        },
-        "setup": {
-          "$ref": "#/$defs/__schema98"
-        },
-        "requires": {
           "$ref": "#/$defs/__schema103"
         },
+        "readme": {
+          "$ref": "#/$defs/__schema104"
+        },
+        "setup": {
+          "$ref": "#/$defs/__schema105"
+        },
+        "requires": {
+          "$ref": "#/$defs/__schema114"
+        },
         "type": {
-          "$ref": "#/$defs/__schema128"
+          "$ref": "#/$defs/__schema140"
         },
         "engine": {
-          "$ref": "#/$defs/__schema129"
+          "$ref": "#/$defs/__schema141"
         },
         "connection": {
-          "$ref": "#/$defs/__schema130"
+          "$ref": "#/$defs/__schema142"
         },
         "maxRows": {
-          "$ref": "#/$defs/__schema131"
+          "$ref": "#/$defs/__schema143"
         },
         "tools": {
-          "$ref": "#/$defs/__schema132"
+          "$ref": "#/$defs/__schema144"
         }
       },
       "required": [
@@ -365,28 +365,28 @@
           "$ref": "#/$defs/__schema29"
         },
         "limits": {
-          "$ref": "#/$defs/__schema33"
+          "$ref": "#/$defs/__schema36"
         },
         "hosts": {
-          "$ref": "#/$defs/__schema35"
-        },
-        "scripts": {
           "$ref": "#/$defs/__schema38"
         },
+        "scripts": {
+          "$ref": "#/$defs/__schema41"
+        },
         "context": {
-          "$ref": "#/$defs/__schema96"
-        },
-        "readme": {
-          "$ref": "#/$defs/__schema97"
-        },
-        "setup": {
-          "$ref": "#/$defs/__schema98"
-        },
-        "requires": {
           "$ref": "#/$defs/__schema103"
         },
+        "readme": {
+          "$ref": "#/$defs/__schema104"
+        },
+        "setup": {
+          "$ref": "#/$defs/__schema105"
+        },
+        "requires": {
+          "$ref": "#/$defs/__schema114"
+        },
         "type": {
-          "$ref": "#/$defs/__schema136"
+          "$ref": "#/$defs/__schema148"
         }
       },
       "required": [
@@ -634,7 +634,7 @@
           },
           "secret": {
             "default": true,
-            "description": "Secret values are encrypted and never shown again (default true). Use false for e.g. a shop URL.",
+            "description": "Secret values are encrypted and never shown again (default true). Use false for e.g. a shop URL. A setting used to sign in (token, password, client secret, key in a header or the query) must be secret; changing a setting that is part of a host clears the stored secrets and sign-in.",
             "$ref": "#/$defs/__schema31"
           },
           "required": {
@@ -659,6 +659,10 @@
           "chooseWith": {
             "type": "string",
             "pattern": "^[a-zA-Z0-9_]{1,64}$"
+          },
+          "chooseFrom": {
+            "description": "How to read the options from the chooseWith result: names in the setup guide, and the only option is chosen automatically.",
+            "$ref": "#/$defs/__schema33"
           }
         },
         "required": [
@@ -677,20 +681,56 @@
     "__schema33": {
       "type": "object",
       "properties": {
-        "perSecond": {
+        "items": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Path to the list in the result, with [] for each nested list, e.g. accountSummaries[].propertySummaries[]. Empty: the result itself is the list."
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Field of an item that holds the value to save, e.g. property."
+        },
+        "label": {
+          "description": "Field of an item with a readable name, e.g. displayName.",
           "$ref": "#/$defs/__schema34"
+        },
+        "stripPrefix": {
+          "description": "Prefix to remove from the value, e.g. properties/.",
+          "$ref": "#/$defs/__schema35"
+        }
+      },
+      "required": [
+        "items",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "__schema34": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "__schema35": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "__schema36": {
+      "type": "object",
+      "properties": {
+        "perSecond": {
+          "$ref": "#/$defs/__schema37"
         },
         "perMinute": {
-          "$ref": "#/$defs/__schema34"
+          "$ref": "#/$defs/__schema37"
         },
         "perHour": {
-          "$ref": "#/$defs/__schema34"
+          "$ref": "#/$defs/__schema37"
         },
         "perDay": {
-          "$ref": "#/$defs/__schema34"
+          "$ref": "#/$defs/__schema37"
         },
         "perUserPerDay": {
-          "$ref": "#/$defs/__schema34"
+          "$ref": "#/$defs/__schema37"
         },
         "concurrency": {
           "type": "integer",
@@ -709,7 +749,7 @@
         },
         "cacheTtlSeconds": {
           "maximum": 86400,
-          "$ref": "#/$defs/__schema34"
+          "$ref": "#/$defs/__schema37"
         },
         "maxWaitSeconds": {
           "type": "integer",
@@ -740,92 +780,92 @@
       },
       "additionalProperties": false
     },
-    "__schema34": {
+    "__schema37": {
       "type": "integer",
       "minimum": 0,
       "maximum": 9007199254740991
     },
-    "__schema35": {
-      "default": [],
-      "description": "Extra hosts this connector may reach besides the host of baseUrl or url; the login only goes to these hosts.",
-      "$ref": "#/$defs/__schema36"
-    },
-    "__schema36": {
-      "maxItems": 20,
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/__schema37"
-      }
-    },
-    "__schema37": {
-      "type": "string",
-      "minLength": 1
-    },
     "__schema38": {
       "default": [],
-      "description": "Code functions (tools/*.ts in the folder). They always run in the sandbox.",
+      "description": "Extra hosts this connector may reach besides the host of baseUrl or url; the login only goes to these hosts.",
       "$ref": "#/$defs/__schema39"
     },
     "__schema39": {
-      "maxItems": 50,
+      "maxItems": 20,
       "type": "array",
       "items": {
         "$ref": "#/$defs/__schema40"
       }
     },
     "__schema40": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema41": {
+      "default": [],
+      "description": "Code functions (tools/*.ts in the folder). They always run in the sandbox.",
+      "$ref": "#/$defs/__schema42"
+    },
+    "__schema42": {
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema43"
+      }
+    },
+    "__schema43": {
       "type": "object",
       "properties": {
         "name": {
-          "$ref": "#/$defs/__schema41"
-        },
-        "title": {
-          "$ref": "#/$defs/__schema42"
-        },
-        "summary": {
-          "$ref": "#/$defs/__schema43"
-        },
-        "description": {
           "$ref": "#/$defs/__schema44"
         },
-        "confirmationRequired": {
+        "title": {
           "$ref": "#/$defs/__schema45"
         },
-        "outputSchema": {
+        "summary": {
           "$ref": "#/$defs/__schema46"
         },
+        "description": {
+          "$ref": "#/$defs/__schema47"
+        },
+        "confirmationRequired": {
+          "$ref": "#/$defs/__schema48"
+        },
+        "outputSchema": {
+          "$ref": "#/$defs/__schema49"
+        },
         "idempotent": {
-          "$ref": "#/$defs/__schema50"
-        },
-        "version": {
-          "$ref": "#/$defs/__schema51"
-        },
-        "level": {
-          "$ref": "#/$defs/__schema52"
-        },
-        "file": {
           "$ref": "#/$defs/__schema53"
         },
-        "code": {
+        "version": {
+          "$ref": "#/$defs/__schema54"
+        },
+        "level": {
           "$ref": "#/$defs/__schema55"
         },
-        "uses": {
+        "file": {
           "$ref": "#/$defs/__schema56"
         },
-        "requests": {
+        "code": {
+          "$ref": "#/$defs/__schema58"
+        },
+        "uses": {
           "$ref": "#/$defs/__schema59"
         },
-        "params": {
+        "requests": {
           "$ref": "#/$defs/__schema62"
         },
+        "params": {
+          "$ref": "#/$defs/__schema69"
+        },
         "limits": {
-          "$ref": "#/$defs/__schema73"
+          "$ref": "#/$defs/__schema80"
         },
         "audience": {
-          "$ref": "#/$defs/__schema74"
+          "$ref": "#/$defs/__schema81"
         },
         "privacy": {
-          "$ref": "#/$defs/__schema76"
+          "$ref": "#/$defs/__schema83"
         }
       },
       "required": [
@@ -834,48 +874,48 @@
       ],
       "additionalProperties": false
     },
-    "__schema41": {
+    "__schema44": {
       "type": "string",
       "pattern": "^[a-zA-Z0-9_]{1,64}$"
     },
-    "__schema42": {
-      "$ref": "#/$defs/__schema18"
-    },
-    "__schema43": {
-      "$ref": "#/$defs/__schema18"
-    },
-    "__schema44": {
-      "type": "string"
-    },
     "__schema45": {
-      "type": "boolean"
+      "$ref": "#/$defs/__schema18"
     },
     "__schema46": {
-      "$ref": "#/$defs/__schema47"
+      "$ref": "#/$defs/__schema18"
     },
     "__schema47": {
+      "type": "string"
+    },
+    "__schema48": {
+      "type": "boolean"
+    },
+    "__schema49": {
+      "$ref": "#/$defs/__schema50"
+    },
+    "__schema50": {
       "type": "object",
       "propertyNames": {
-        "$ref": "#/$defs/__schema48"
+        "$ref": "#/$defs/__schema51"
       },
       "additionalProperties": {
-        "$ref": "#/$defs/__schema49"
+        "$ref": "#/$defs/__schema52"
       },
       "description": "The result after transforms, before privacy protection. A self-contained JSON Schema 2020-12; invalid results are withheld. For privacy-marked tools Core omits this schema from the AI-facing definition because fields may be hidden or pseudonymized."
     },
-    "__schema48": {
+    "__schema51": {
       "type": "string"
     },
-    "__schema49": {},
-    "__schema50": {
+    "__schema52": {},
+    "__schema53": {
       "type": "boolean"
     },
-    "__schema51": {
+    "__schema54": {
       "default": "1.0.0",
       "type": "string",
       "maxLength": 32
     },
-    "__schema52": {
+    "__schema55": {
       "default": "read",
       "type": "string",
       "enum": [
@@ -884,37 +924,21 @@
         "admin"
       ]
     },
-    "__schema53": {
-      "description": "File in the connector folder, e.g. tools/settlement_breakdown.ts. Give file or code.",
-      "$ref": "#/$defs/__schema54"
-    },
-    "__schema54": {
-      "type": "string",
-      "maxLength": 200
-    },
-    "__schema55": {
-      "type": "string",
-      "maxLength": 200000
-    },
     "__schema56": {
-      "default": [],
-      "description": "Functions the code may call with ctx.call: a function of this connector (\"list_items\") or alias.function for a connection from requires.",
+      "description": "File in the connector folder, e.g. tools/settlement_breakdown.ts. Give file or code.",
       "$ref": "#/$defs/__schema57"
     },
     "__schema57": {
-      "maxItems": 50,
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/__schema58"
-      }
+      "type": "string",
+      "maxLength": 200
     },
     "__schema58": {
       "type": "string",
-      "pattern": "^([a-z][a-z0-9_]{0,31}\\.)?[a-zA-Z0-9_]{1,64}$"
+      "maxLength": 200000
     },
     "__schema59": {
       "default": [],
-      "description": "Requests the code may make with ctx.request: method plus path relative to baseUrl (* = one segment, ** = the rest).",
+      "description": "Functions the code may call with ctx.call: a function of this connector (\"list_items\") or alias.function for a connection from requires.",
       "$ref": "#/$defs/__schema60"
     },
     "__schema60": {
@@ -925,24 +949,32 @@
       }
     },
     "__schema61": {
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9_]{0,31}\\.)?[a-zA-Z0-9_]{1,64}$"
+    },
+    "__schema62": {
+      "default": [],
+      "description": "Requests the code may make with ctx.request: method plus path relative to baseUrl (* = one segment, ** = the rest).",
+      "$ref": "#/$defs/__schema63"
+    },
+    "__schema63": {
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema64"
+      }
+    },
+    "__schema64": {
       "type": "object",
       "properties": {
         "method": {
-          "type": "string",
-          "enum": [
-            "GET",
-            "HEAD",
-            "POST",
-            "PUT",
-            "PATCH",
-            "DELETE"
-          ]
+          "$ref": "#/$defs/__schema65"
         },
         "path": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 500,
-          "pattern": "^\\/"
+          "$ref": "#/$defs/__schema66"
+        },
+        "from": {
+          "$ref": "#/$defs/__schema67"
         }
       },
       "required": [
@@ -951,20 +983,48 @@
       ],
       "additionalProperties": false
     },
-    "__schema62": {
+    "__schema65": {
+      "type": "string",
+      "enum": [
+        "GET",
+        "HEAD",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ]
+    },
+    "__schema66": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "^\\/"
+    },
+    "__schema67": {
+      "description": "\"origin\": the path starts at the host of baseUrl instead of its base path, for a fixed GET path outside the API (such as a download URL). Default \"base\".",
+      "$ref": "#/$defs/__schema68"
+    },
+    "__schema68": {
+      "type": "string",
+      "enum": [
+        "base",
+        "origin"
+      ]
+    },
+    "__schema69": {
       "default": {},
       "type": "object",
       "propertyNames": {
-        "$ref": "#/$defs/__schema63"
+        "$ref": "#/$defs/__schema70"
       },
       "additionalProperties": {
-        "$ref": "#/$defs/__schema64"
+        "$ref": "#/$defs/__schema71"
       }
     },
-    "__schema63": {
+    "__schema70": {
       "type": "string"
     },
-    "__schema64": {
+    "__schema71": {
       "type": "object",
       "properties": {
         "in": {
@@ -978,30 +1038,30 @@
           ]
         },
         "type": {
-          "$ref": "#/$defs/__schema65"
+          "$ref": "#/$defs/__schema72"
         },
         "required": {
-          "$ref": "#/$defs/__schema66"
+          "$ref": "#/$defs/__schema73"
         },
         "description": {
-          "$ref": "#/$defs/__schema67"
+          "$ref": "#/$defs/__schema74"
         },
         "enum": {
-          "$ref": "#/$defs/__schema69"
+          "$ref": "#/$defs/__schema76"
         },
         "apiName": {
-          "$ref": "#/$defs/__schema70"
+          "$ref": "#/$defs/__schema77"
         },
         "default": {
-          "$ref": "#/$defs/__schema71"
+          "$ref": "#/$defs/__schema78"
         },
         "schema": {
-          "$ref": "#/$defs/__schema72"
+          "$ref": "#/$defs/__schema79"
         }
       },
       "additionalProperties": false
     },
-    "__schema65": {
+    "__schema72": {
       "default": "string",
       "type": "string",
       "enum": [
@@ -1013,18 +1073,18 @@
         "object"
       ]
     },
-    "__schema66": {
+    "__schema73": {
       "default": false,
       "type": "boolean"
     },
-    "__schema67": {
+    "__schema74": {
       "description": "For the AI: what to fill in, with the format.",
-      "$ref": "#/$defs/__schema68"
+      "$ref": "#/$defs/__schema75"
     },
-    "__schema68": {
+    "__schema75": {
       "type": "string"
     },
-    "__schema69": {
+    "__schema76": {
       "type": "array",
       "items": {
         "type": [
@@ -1033,20 +1093,20 @@
         ]
       }
     },
-    "__schema70": {
+    "__schema77": {
       "type": "string"
     },
-    "__schema71": {
+    "__schema78": {
       "type": "string"
     },
-    "__schema72": {
+    "__schema79": {
       "type": "object",
       "propertyNames": {
         "type": "string"
       },
       "additionalProperties": {}
     },
-    "__schema73": {
+    "__schema80": {
       "type": "object",
       "properties": {
         "cpuMs": {
@@ -1072,10 +1132,10 @@
       },
       "additionalProperties": false
     },
-    "__schema74": {
-      "$ref": "#/$defs/__schema75"
+    "__schema81": {
+      "$ref": "#/$defs/__schema82"
     },
-    "__schema75": {
+    "__schema82": {
       "type": "string",
       "enum": [
         "all",
@@ -1083,35 +1143,35 @@
       ],
       "description": "Who may call this function: \"all\" (the AI and the API, default) or \"api\" (only dashboards, tools and apps; never the AI over MCP). Use \"api\" when the data may go to a dashboard or tool but not into the chat. The connector sets the minimum: an administrator can make a function API-only, never undo it. See docs/koppelingen-maken.md, \"Privacygevoelige velden en functies\"."
     },
-    "__schema76": {
-      "$ref": "#/$defs/__schema77"
+    "__schema83": {
+      "$ref": "#/$defs/__schema84"
     },
-    "__schema77": {
+    "__schema84": {
       "type": "object",
       "properties": {
         "sensitivity": {
-          "$ref": "#/$defs/__schema78"
-        },
-        "subject": {
-          "$ref": "#/$defs/__schema81"
-        },
-        "lookup": {
-          "$ref": "#/$defs/__schema83"
-        },
-        "records": {
           "$ref": "#/$defs/__schema85"
         },
+        "subject": {
+          "$ref": "#/$defs/__schema88"
+        },
+        "lookup": {
+          "$ref": "#/$defs/__schema90"
+        },
+        "records": {
+          "$ref": "#/$defs/__schema92"
+        },
         "maxRecords": {
-          "$ref": "#/$defs/__schema87"
+          "$ref": "#/$defs/__schema94"
         },
         "dailyLimit": {
-          "$ref": "#/$defs/__schema89"
+          "$ref": "#/$defs/__schema96"
         },
         "label": {
-          "$ref": "#/$defs/__schema91"
+          "$ref": "#/$defs/__schema98"
         },
         "chat": {
-          "$ref": "#/$defs/__schema93"
+          "$ref": "#/$defs/__schema100"
         }
       },
       "required": [
@@ -1121,21 +1181,21 @@
       "description": "Mark a function that returns data about people (names, email, phone, address, bank account, salary, health). Tailr Core then lets only the fields in sensitivity pass, gives the AI pseudonyms by default, works one person at a time (lookup required, at most maxRecords), applies a daily limit per user, never caches it, and logs every lookup. The connector sets the minimum: an administrator can only make it stricter. See docs/koppelingen-maken.md, \"Privacygevoelige velden en functies\".",
       "additionalProperties": false
     },
-    "__schema78": {
+    "__schema85": {
       "type": "object",
       "propertyNames": {
-        "$ref": "#/$defs/__schema79"
+        "$ref": "#/$defs/__schema86"
       },
       "additionalProperties": {
-        "$ref": "#/$defs/__schema80"
+        "$ref": "#/$defs/__schema87"
       },
       "description": "Per field of a record: \"none\", \"personal\" (name, email, address), \"financial\" (IBAN, salary) or \"special\" (health, citizen service number). Only these fields pass (allowlist); fields that are not \"none\" get a pseudonym for the AI."
     },
-    "__schema79": {
+    "__schema86": {
       "type": "string",
       "pattern": "^(?!(?:.*\\.)?(?:__proto__|prototype|constructor)(?:\\.|$))[A-Za-z0-9_$-]+(\\.[A-Za-z0-9_$-]+)*$"
     },
-    "__schema80": {
+    "__schema87": {
       "type": "string",
       "enum": [
         "none",
@@ -1144,74 +1204,74 @@
         "special"
       ]
     },
-    "__schema81": {
+    "__schema88": {
       "default": "id",
       "description": "Field with the id of the person in each record (default id).",
-      "$ref": "#/$defs/__schema82"
+      "$ref": "#/$defs/__schema89"
     },
-    "__schema82": {
+    "__schema89": {
       "type": "string",
       "pattern": "^(?!(?:.*\\.)?(?:__proto__|prototype|constructor)(?:\\.|$))[A-Za-z0-9_$-]+(\\.[A-Za-z0-9_$-]+)*$"
     },
-    "__schema83": {
+    "__schema90": {
       "minItems": 1,
       "maxItems": 10,
       "type": "array",
       "items": {
-        "$ref": "#/$defs/__schema84"
+        "$ref": "#/$defs/__schema91"
       },
       "description": "Parameters to look up one person (id, number or email). At least one is required on every call; a list without a filter is refused."
     },
-    "__schema84": {
+    "__schema91": {
       "type": "string",
       "minLength": 1,
       "maxLength": 64
     },
-    "__schema85": {
+    "__schema92": {
       "description": "Where the records are in the response, e.g. items. Default: the response itself.",
-      "$ref": "#/$defs/__schema86"
+      "$ref": "#/$defs/__schema93"
     },
-    "__schema86": {
+    "__schema93": {
       "type": "string",
       "pattern": "^(?!(?:.*\\.)?(?:__proto__|prototype|constructor)(?:\\.|$))[A-Za-z0-9_$-]+(\\.[A-Za-z0-9_$-]+)*$"
     },
-    "__schema87": {
+    "__schema94": {
       "default": 1,
       "description": "At most this many records per call (default 1).",
-      "$ref": "#/$defs/__schema88"
+      "$ref": "#/$defs/__schema95"
     },
-    "__schema88": {
+    "__schema95": {
       "type": "integer",
       "minimum": 1,
       "maximum": 50
     },
-    "__schema89": {
+    "__schema96": {
       "default": 100,
       "description": "At most this many different people per user per day (default 100).",
-      "$ref": "#/$defs/__schema90"
+      "$ref": "#/$defs/__schema97"
     },
-    "__schema90": {
+    "__schema97": {
       "type": "integer",
       "minimum": 1,
       "maximum": 10000
     },
-    "__schema91": {
+    "__schema98": {
       "description": "Word for the pseudonym, e.g. \"Customer\" gives \"Customer #K7Q2MX\".",
-      "$ref": "#/$defs/__schema92"
+      "$ref": "#/$defs/__schema99"
     },
-    "__schema92": {
+    "__schema99": {
       "type": "string",
       "minLength": 1,
       "maxLength": 40
     },
-    "__schema93": {
+    "__schema100": {
       "type": "object",
       "properties": {
         "allowReal": {
           "maxItems": 50,
           "type": "array",
           "items": {
-            "$ref": "#/$defs/__schema94"
+            "$ref": "#/$defs/__schema101"
           },
           "description": "Sensitive scalar fields eligible for explicit disclosure to an AI client. Omitted fields stay pseudonymized. Core applies its own allow/ask/deny policy; this is not consent."
         }
@@ -1221,11 +1281,11 @@
       ],
       "additionalProperties": false
     },
-    "__schema94": {
+    "__schema101": {
       "type": "string",
       "pattern": "^(?!(?:.*\\.)?(?:__proto__|prototype|constructor)(?:\\.|$))[A-Za-z0-9_$-]+(\\.[A-Za-z0-9_$-]+)*$"
     },
-    "__schema95": {
+    "__schema102": {
       "type": "object",
       "properties": {
         "entry": {
@@ -1251,19 +1311,19 @@
       ],
       "additionalProperties": false
     },
-    "__schema96": {
+    "__schema103": {
       "type": "string",
       "maxLength": 8000
     },
-    "__schema97": {
+    "__schema104": {
       "type": "string",
       "maxLength": 100000
     },
-    "__schema98": {
+    "__schema105": {
       "description": "Improvements to the standard setup guide: steps at the source, testWith, prerequisites.",
-      "$ref": "#/$defs/__schema99"
+      "$ref": "#/$defs/__schema106"
     },
-    "__schema99": {
+    "__schema106": {
       "type": "object",
       "properties": {
         "minutes": {
@@ -1275,19 +1335,19 @@
           "maxItems": 8,
           "type": "array",
           "items": {
-            "$ref": "#/$defs/__schema100"
+            "$ref": "#/$defs/__schema107"
           }
         },
         "steps": {
           "maxItems": 10,
           "type": "array",
           "items": {
-            "$ref": "#/$defs/__schema101"
+            "$ref": "#/$defs/__schema108"
           }
         },
         "loginNote": {
           "description": "Tip at the step where the admin signs in at the source, e.g. a warning the source shows.",
-          "$ref": "#/$defs/__schema102"
+          "$ref": "#/$defs/__schema113"
         },
         "testWith": {
           "type": "string",
@@ -1296,11 +1356,11 @@
       },
       "additionalProperties": false
     },
-    "__schema100": {
+    "__schema107": {
       "type": "string",
       "maxLength": 200
     },
-    "__schema101": {
+    "__schema108": {
       "type": "object",
       "properties": {
         "id": {
@@ -1333,6 +1393,14 @@
         "note": {
           "type": "string",
           "maxLength": 500
+        },
+        "afterConnect": {
+          "description": "Show this step after the setup page (before choosing values), e.g. giving the service account access at the source. {{serviceAccountEmail}} can then be used.",
+          "$ref": "#/$defs/__schema109"
+        },
+        "shortcut": {
+          "description": "Faster alternative for this step and the steps in skips, e.g. one command in Cloud Shell.",
+          "$ref": "#/$defs/__schema110"
         }
       },
       "required": [
@@ -1342,19 +1410,75 @@
       ],
       "additionalProperties": false
     },
-    "__schema102": {
+    "__schema109": {
+      "type": "boolean"
+    },
+    "__schema110": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "instruction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "copy": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "skips": {
+          "default": [],
+          "description": "Ids of the following steps that this shortcut also does.",
+          "$ref": "#/$defs/__schema111"
+        }
+      },
+      "required": [
+        "title",
+        "instruction"
+      ],
+      "additionalProperties": false
+    },
+    "__schema111": {
+      "maxItems": 5,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema112"
+      }
+    },
+    "__schema112": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+    },
+    "__schema113": {
       "type": "string",
       "maxLength": 500
     },
-    "__schema103": {
+    "__schema114": {
       "default": [],
       "maxItems": 10,
       "type": "array",
       "items": {
-        "$ref": "#/$defs/__schema104"
+        "$ref": "#/$defs/__schema115"
       }
     },
-    "__schema104": {
+    "__schema115": {
       "type": "object",
       "properties": {
         "alias": {
@@ -1377,7 +1501,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema105": {
+    "__schema116": {
       "oneOf": [
         {
           "type": "object",
@@ -1389,7 +1513,7 @@
             "flow": {
               "default": "authorization_code",
               "description": "authorization_code: the administrator signs in. client_credentials: Tailr Core fetches a token with client id and secret. jwt_bearer: Tailr Core signs a JWT with the key of a service account (no sign-in step).",
-              "$ref": "#/$defs/__schema106"
+              "$ref": "#/$defs/__schema117"
             },
             "authorizeUrl": {
               "type": "string"
@@ -1399,7 +1523,7 @@
             },
             "assertion": {
               "description": "Only with flow jwt_bearer: how the JWT assertion is built (fromJsonKey for a Google service account, or issuer and privateKey).",
-              "$ref": "#/$defs/__schema107"
+              "$ref": "#/$defs/__schema118"
             },
             "scopes": {
               "default": [],
@@ -1573,7 +1697,7 @@
         }
       ]
     },
-    "__schema106": {
+    "__schema117": {
       "type": "string",
       "enum": [
         "authorization_code",
@@ -1581,79 +1705,79 @@
         "jwt_bearer"
       ]
     },
-    "__schema107": {
+    "__schema118": {
       "type": "object",
       "properties": {
         "fromJsonKey": {
-          "$ref": "#/$defs/__schema108"
-        },
-        "issuer": {
-          "$ref": "#/$defs/__schema110"
-        },
-        "subject": {
-          "$ref": "#/$defs/__schema112"
-        },
-        "audience": {
-          "$ref": "#/$defs/__schema114"
-        },
-        "privateKey": {
-          "$ref": "#/$defs/__schema116"
-        },
-        "algorithm": {
-          "$ref": "#/$defs/__schema118"
-        },
-        "claims": {
           "$ref": "#/$defs/__schema119"
         },
+        "issuer": {
+          "$ref": "#/$defs/__schema121"
+        },
+        "subject": {
+          "$ref": "#/$defs/__schema123"
+        },
+        "audience": {
+          "$ref": "#/$defs/__schema125"
+        },
+        "privateKey": {
+          "$ref": "#/$defs/__schema127"
+        },
+        "algorithm": {
+          "$ref": "#/$defs/__schema129"
+        },
+        "claims": {
+          "$ref": "#/$defs/__schema130"
+        },
         "lifetimeSeconds": {
-          "$ref": "#/$defs/__schema120"
+          "$ref": "#/$defs/__schema131"
         }
       },
       "additionalProperties": false
     },
-    "__schema108": {
+    "__schema119": {
       "description": "Setting with the JSON key file of a service account (Google), e.g. {{SERVICE_ACCOUNT_KEY}}. The issuer and private key are read from it.",
-      "$ref": "#/$defs/__schema109"
+      "$ref": "#/$defs/__schema120"
     },
-    "__schema109": {
+    "__schema120": {
       "type": "string"
     },
-    "__schema110": {
+    "__schema121": {
       "description": "The iss claim. With fromJsonKey it defaults to client_email from the key file.",
-      "$ref": "#/$defs/__schema111"
+      "$ref": "#/$defs/__schema122"
     },
-    "__schema111": {
+    "__schema122": {
       "type": "string"
     },
-    "__schema112": {
+    "__schema123": {
       "description": "Optional sub claim, e.g. the user the service account acts for.",
-      "$ref": "#/$defs/__schema113"
+      "$ref": "#/$defs/__schema124"
     },
-    "__schema113": {
+    "__schema124": {
       "type": "string"
     },
-    "__schema114": {
+    "__schema125": {
       "description": "The aud claim; defaults to tokenUrl.",
-      "$ref": "#/$defs/__schema115"
+      "$ref": "#/$defs/__schema126"
     },
-    "__schema115": {
+    "__schema126": {
       "type": "string"
     },
-    "__schema116": {
+    "__schema127": {
       "description": "Private key in PEM. With fromJsonKey it defaults to private_key from the key file.",
-      "$ref": "#/$defs/__schema117"
+      "$ref": "#/$defs/__schema128"
     },
-    "__schema117": {
+    "__schema128": {
       "type": "string"
     },
-    "__schema118": {
+    "__schema129": {
       "default": "RS256",
       "type": "string",
       "enum": [
         "RS256"
       ]
     },
-    "__schema119": {
+    "__schema130": {
       "default": {},
       "type": "object",
       "propertyNames": {
@@ -1663,18 +1787,18 @@
         "type": "string"
       }
     },
-    "__schema120": {
+    "__schema131": {
       "default": 3600,
       "type": "integer",
       "minimum": 60,
       "maximum": 3600
     },
-    "__schema121": {
+    "__schema132": {
       "type": "object",
       "properties": {
         "name": {
           "description": "Function name: letters, digits and _. The AI sees <connection>__<name>.",
-          "$ref": "#/$defs/__schema41"
+          "$ref": "#/$defs/__schema44"
         },
         "title": {
           "$ref": "#/$defs/__schema18"
@@ -1688,10 +1812,10 @@
         },
         "confirmationRequired": {
           "description": "Require confirmation of every exact invocation. An administrator cannot turn this requirement off.",
-          "$ref": "#/$defs/__schema122"
+          "$ref": "#/$defs/__schema133"
         },
         "outputSchema": {
-          "$ref": "#/$defs/__schema47"
+          "$ref": "#/$defs/__schema50"
         },
         "level": {
           "type": "string",
@@ -1713,19 +1837,23 @@
             "DELETE"
           ]
         },
+        "readsWithPost": {
+          "description": "Set to true on a read function that uses POST only because the API asks for it (a search or a report) and changes nothing. Without it, level \"read\" requires GET. PUT, PATCH and DELETE are never read.",
+          "$ref": "#/$defs/__schema134"
+        },
         "path": {
           "default": "/",
           "description": "Path after baseUrl, with {param} for path parameters.",
-          "$ref": "#/$defs/__schema123"
+          "$ref": "#/$defs/__schema135"
         },
         "params": {
           "default": {},
           "description": "Parameters the AI fills in, by name.",
-          "$ref": "#/$defs/__schema124"
+          "$ref": "#/$defs/__schema136"
         },
         "transform": {
           "description": "Leave out (exclude) or pick (select) fields before the answer goes to the AI.",
-          "$ref": "#/$defs/__schema127"
+          "$ref": "#/$defs/__schema139"
         },
         "graphql": {
           "type": "object",
@@ -1778,10 +1906,10 @@
           "type": "boolean"
         },
         "audience": {
-          "$ref": "#/$defs/__schema75"
+          "$ref": "#/$defs/__schema82"
         },
         "privacy": {
-          "$ref": "#/$defs/__schema77"
+          "$ref": "#/$defs/__schema84"
         }
       },
       "required": [
@@ -1791,25 +1919,29 @@
       ],
       "additionalProperties": false
     },
-    "__schema122": {
+    "__schema133": {
       "type": "boolean"
     },
-    "__schema123": {
+    "__schema134": {
+      "type": "boolean",
+      "const": true
+    },
+    "__schema135": {
       "type": "string"
     },
-    "__schema124": {
+    "__schema136": {
       "type": "object",
       "propertyNames": {
-        "$ref": "#/$defs/__schema125"
+        "$ref": "#/$defs/__schema137"
       },
       "additionalProperties": {
-        "$ref": "#/$defs/__schema126"
+        "$ref": "#/$defs/__schema138"
       }
     },
-    "__schema125": {
+    "__schema137": {
       "type": "string"
     },
-    "__schema126": {
+    "__schema138": {
       "type": "object",
       "properties": {
         "in": {
@@ -1823,25 +1955,25 @@
           "description": "Where the parameter goes: path ({name} in path), query, body or header."
         },
         "type": {
-          "$ref": "#/$defs/__schema65"
+          "$ref": "#/$defs/__schema72"
         },
         "required": {
-          "$ref": "#/$defs/__schema66"
+          "$ref": "#/$defs/__schema73"
         },
         "description": {
-          "$ref": "#/$defs/__schema67"
+          "$ref": "#/$defs/__schema74"
         },
         "enum": {
-          "$ref": "#/$defs/__schema69"
+          "$ref": "#/$defs/__schema76"
         },
         "apiName": {
-          "$ref": "#/$defs/__schema70"
+          "$ref": "#/$defs/__schema77"
         },
         "default": {
-          "$ref": "#/$defs/__schema71"
+          "$ref": "#/$defs/__schema78"
         },
         "schema": {
-          "$ref": "#/$defs/__schema72"
+          "$ref": "#/$defs/__schema79"
         }
       },
       "required": [
@@ -1849,7 +1981,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema127": {
+    "__schema139": {
       "type": "object",
       "properties": {
         "exclude": {
@@ -1878,11 +2010,11 @@
       },
       "additionalProperties": false
     },
-    "__schema128": {
+    "__schema140": {
       "type": "string",
       "const": "database"
     },
-    "__schema129": {
+    "__schema141": {
       "type": "string",
       "enum": [
         "postgres",
@@ -1891,7 +2023,7 @@
         "sqlite"
       ]
     },
-    "__schema130": {
+    "__schema142": {
       "default": {
         "ssl": "disable"
       },
@@ -1926,28 +2058,37 @@
         },
         "file": {
           "type": "string"
+        },
+        "ca": {
+          "type": "string"
+        },
+        "cert": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
         }
       },
       "additionalProperties": false
     },
-    "__schema131": {
+    "__schema143": {
       "default": 200,
       "type": "integer",
       "minimum": 1,
       "maximum": 10000
     },
-    "__schema132": {
+    "__schema144": {
       "minItems": 1,
       "type": "array",
       "items": {
-        "$ref": "#/$defs/__schema133"
+        "$ref": "#/$defs/__schema145"
       }
     },
-    "__schema133": {
+    "__schema145": {
       "type": "object",
       "properties": {
         "name": {
-          "$ref": "#/$defs/__schema41"
+          "$ref": "#/$defs/__schema44"
         },
         "title": {
           "$ref": "#/$defs/__schema18"
@@ -1962,7 +2103,7 @@
           "type": "boolean"
         },
         "outputSchema": {
-          "$ref": "#/$defs/__schema47"
+          "$ref": "#/$defs/__schema50"
         },
         "level": {
           "type": "string",
@@ -1980,10 +2121,10 @@
           "default": {},
           "type": "object",
           "propertyNames": {
-            "$ref": "#/$defs/__schema134"
+            "$ref": "#/$defs/__schema146"
           },
           "additionalProperties": {
-            "$ref": "#/$defs/__schema135"
+            "$ref": "#/$defs/__schema147"
           }
         },
         "maxRows": {
@@ -1992,7 +2133,7 @@
           "maximum": 10000
         },
         "transform": {
-          "$ref": "#/$defs/__schema127"
+          "$ref": "#/$defs/__schema139"
         },
         "cacheTtlSeconds": {
           "type": "integer",
@@ -2008,10 +2149,10 @@
           "type": "boolean"
         },
         "audience": {
-          "$ref": "#/$defs/__schema75"
+          "$ref": "#/$defs/__schema82"
         },
         "privacy": {
-          "$ref": "#/$defs/__schema77"
+          "$ref": "#/$defs/__schema84"
         }
       },
       "required": [
@@ -2022,10 +2163,10 @@
       ],
       "additionalProperties": false
     },
-    "__schema134": {
+    "__schema146": {
       "type": "string"
     },
-    "__schema135": {
+    "__schema147": {
       "type": "object",
       "properties": {
         "in": {
@@ -2039,30 +2180,30 @@
           ]
         },
         "type": {
-          "$ref": "#/$defs/__schema65"
+          "$ref": "#/$defs/__schema72"
         },
         "required": {
-          "$ref": "#/$defs/__schema66"
+          "$ref": "#/$defs/__schema73"
         },
         "description": {
-          "$ref": "#/$defs/__schema67"
+          "$ref": "#/$defs/__schema74"
         },
         "enum": {
-          "$ref": "#/$defs/__schema69"
+          "$ref": "#/$defs/__schema76"
         },
         "apiName": {
-          "$ref": "#/$defs/__schema70"
+          "$ref": "#/$defs/__schema77"
         },
         "default": {
-          "$ref": "#/$defs/__schema71"
+          "$ref": "#/$defs/__schema78"
         },
         "schema": {
-          "$ref": "#/$defs/__schema72"
+          "$ref": "#/$defs/__schema79"
         }
       },
       "additionalProperties": false
     },
-    "__schema136": {
+    "__schema148": {
       "type": "string",
       "const": "composite"
     }
