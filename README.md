@@ -40,7 +40,7 @@ Tailr Core is in English; the Dutch translation is [translations/nl.json](transl
 ## Make your own
 
 - Start from an existing connector or plugin, and keep the `"$schema"` line: your editor then completes and checks `connector.json` and `plugin.json`.
-- Check before you open a pull request or upload: `npx tailr check <folder>`. It runs the same check Tailr Core runs when installing (schema, references, placeholders, plugin API version).
+- Check before you open a pull request or upload: `pnpm exec tailr check <folder>`, inside a checkout of Tailr Core (not `npx tailr`: on npm that is an unrelated package). It runs the same check Tailr Core runs when installing (schema, references, placeholders, plugin API version).
 - Mark personal data in a connector (`privacy`, `sensitivity`, `audience`). The connector sets the minimum protection; an administrator can only make it stricter.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
