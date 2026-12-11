@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "list_orders_with_fields gives orders with the shop's own fields and the lines in one call, for a planning or a report. Order lists now also show the completion date (afgerond).",
-      "nl": "list_orders_with_fields geeft bestellingen met de eigen velden van de shop en de regels in één aanroep, voor een planning of rapport. Lijsten met bestellingen tonen nu ook de datum van afronden (afgerond)."
+      "en": "list_order_notes shows the notes on an order, such as status changes and what a shipping plugin wrote down. list_orders_with_fields now also gives the shipping method per order and a product image per line.",
+      "nl": "list_order_notes toont de notities bij een bestelling, zoals statuswijzigingen en wat een verzendplugin heeft genoteerd. list_orders_with_fields geeft nu ook de verzendmethode per bestelling en een productfoto per regel."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -1310,6 +1310,66 @@
       }
     },
     {
+      "name": "list_order_notes",
+      "title": {
+        "nl": "Notities van een bestelling",
+        "en": "Order notes"
+      },
+      "summary": {
+        "nl": "De notities bij één bestelling: statuswijzigingen, notities van plugins en van medewerkers.",
+        "en": "The notes on one order: status changes, notes from plugins and from staff."
+      },
+      "description": "De notities bij één bestelling, nieuwste eerst (hooguit 50): datum, tekst en of de klant de notitie ook kreeg (voor_klant). WooCommerce en plugins zetten hier statuswijzigingen, betalingen en vaak het zendingnummer of de track-en-trace-link; medewerkers zetten er eigen notities. Met type kies je alleen notities voor de klant (customer) of alleen interne (internal). De tekst is vrije tekst en kan gegevens van de klant bevatten. Zonder de naam van wie de notitie schreef.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_order_notes.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/orders/*/notes"
+        }
+      ],
+      "params": {
+        "order_id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "De bestelling (id)."
+        },
+        "type": {
+          "in": "body",
+          "type": "string",
+          "description": "Welke notities: any (standaard), customer (die de klant ook kreeg) of internal."
+        }
+      },
+      "privacy": {
+        "records": "notities",
+        "subject": "bestelling",
+        "maxRecords": 50,
+        "sensitivity": {
+          "bestelling": "none",
+          "notitie_id": "none",
+          "datum": "none",
+          "voor_klant": "none",
+          "tekst": "personal"
+        },
+        "lookup": [
+          "order_id"
+        ],
+        "label": "Klant",
+        "chat": {
+          "allowReal": [
+            "tekst"
+          ]
+        }
+      },
+      "limits": {
+        "maxCalls": 3,
+        "timeoutSeconds": 60
+      }
+    },
+    {
       "name": "get_order_fields",
       "title": {
         "nl": "Eigen velden van een bestelling",
@@ -1353,8 +1413,8 @@
         "nl": "Bestellingen met de eigen velden van de shop en de regels, zonder klantgegevens.",
         "en": "Orders with the shop's own fields and the lines, without customer details."
       },
-      "description": "Bestellingen, nieuwste eerst, met per bestelling de eigen velden van de shop die de beheerder heeft ingesteld (velden) en de regels (regel_id, product, aantal, totaal, btw en de eigen velden van de regel), plus nummer, status, datum, betaald, afgerond, totaal, btw, valuta, betaalmethode, herkomst en land. Dit is de functie voor een planning of rapport over meerdere bestellingen: gebruik hem in plaats van get_order_fields of get_order per bestelling. Filter op status (meerdere met komma's, ook een eigen status van de shop, zie list_order_statuses), periode (after/before, ISO-datum) of zoekterm. meer = true betekent dat er een volgende pagina is (page). beschikbare_velden zegt welke velden er zijn en welke je kunt zetten. Geen gegevens van de klant. Zetten: set_order_fields.",
-      "version": "0.1.0",
+      "description": "Bestellingen, nieuwste eerst, met per bestelling de eigen velden van de shop die de beheerder heeft ingesteld (velden) en de regels (regel_id, product, aantal, totaal, btw, afbeelding en de eigen velden van de regel), de verzending (methode en titel, bijv. local_pickup voor afhalen), plus nummer, status, datum, betaald, afgerond, totaal, btw, valuta, betaalmethode, herkomst en land. Dit is de functie voor een planning of rapport over meerdere bestellingen: gebruik hem in plaats van get_order_fields of get_order per bestelling. Filter op status (meerdere met komma's, ook een eigen status van de shop, zie list_order_statuses), periode (after/before, ISO-datum) of zoekterm. meer = true betekent dat er een volgende pagina is (page). beschikbare_velden zegt welke velden er zijn en welke je kunt zetten. Geen gegevens van de klant. Zetten: set_order_fields.",
+      "version": "0.2.0",
       "level": "read",
       "file": "tools/list_orders_with_fields.ts",
       "uses": [],
