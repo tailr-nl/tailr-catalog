@@ -4,7 +4,7 @@ Thanks for helping. Connectors, plugins and translations are all welcome.
 
 1. **Fork** this repository and make your change in `connectors/`, `plugins/` or `translations/`.
 2. **Keep the `"$schema"` line** at the top of `connector.json` or `plugin.json`, so your editor checks it.
-3. **Check it:** `npx tailr check <folder or file>`. It must pass.
+3. **Check it:** `pnpm exec tailr check <folder or file>`, run inside a checkout of Tailr Core (the command is the package `@tailr/cli` there; it is not on npm yet). It must pass. Do not use `npx tailr`: on npm, `tailr` is an unrelated package from someone else.
 4. **Test it** in your own Tailr Core: add your fork as a source in *Settings → Sources* (*Add connector source*, or *Add plugin source*, which goes through the Danger zone with an authenticator app), install it from *Connections → Available* or *Plugins → Available* and try it.
 5. **Bump the version** of what you changed, and the version in `connectors/index.json` for a connector.
 6. **Open a pull request** with what it does, how you tested it, and which systems or versions it supports.

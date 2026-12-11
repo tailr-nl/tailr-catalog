@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "list_order_refunds shows the refunds of an order: date, amount, reason and which items, for example to prepare a credit note in your accounting.",
-      "nl": "list_order_refunds toont de terugbetalingen van een bestelling: datum, bedrag, reden en welke artikelen, bijvoorbeeld om een creditnota in je boekhouding klaar te zetten."
+      "en": "list_orders_with_fields gives orders with the shop's own fields and the lines in one call, for a planning or a report. Order lists now also show the completion date (afgerond).",
+      "nl": "list_orders_with_fields geeft bestellingen met de eigen velden van de shop en de regels in één aanroep, voor een planning of rapport. Lijsten met bestellingen tonen nu ook de datum van afronden (afgerond)."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -163,7 +163,7 @@
         "nl": "Bestellingen, nieuwste eerst, eventueel per status of periode, zonder klantgegevens.",
         "en": "Orders, newest first, optionally by status or period, without customer details."
       },
-      "description": "Bestellingen, nieuwste eerst, met nummer, status, datum, bedrag, betaalmethode, herkomst (bijv. checkout, admin, rest-api of een marktplaats), land en producten. Filter op status (ook een eigen status van de shop, zie list_order_statuses), periode (after/before, ISO-datum) of zoekterm. Naam, e-mail, telefoon en adres van de klant zitten er niet in: zoek één klant met list_customers, of bekijk één bestelling met get_order.",
+      "description": "Bestellingen, nieuwste eerst, met nummer, status, datum, datum van afronden (afgerond), bedrag, betaalmethode, herkomst (bijv. checkout, admin, rest-api of een marktplaats), land en producten. Filter op status (ook een eigen status van de shop, zie list_order_statuses), periode (after/before, ISO-datum) of zoekterm. Naam, e-mail, telefoon en adres van de klant zitten er niet in: zoek één klant met list_customers, of bekijk één bestelling met get_order. Heb je van meerdere bestellingen ook de eigen velden van de shop of de regels met bedragen nodig: list_orders_with_fields.",
       "level": "read",
       "method": "GET",
       "path": "/orders",
@@ -205,6 +205,7 @@
           "nummer": "number",
           "status": "status",
           "datum": "date_created",
+          "afgerond": "date_completed",
           "totaal": "total",
           "valuta": "currency",
           "betaalmethode": "payment_method_title",
@@ -269,6 +270,7 @@
           "nummer": "number",
           "status": "status",
           "datum": "date_created",
+          "afgerond": "date_completed",
           "totaal": "total",
           "valuta": "currency",
           "betaalmethode": "payment_method_title",
@@ -1334,6 +1336,64 @@
           "type": "integer",
           "required": true,
           "description": "De bestelling (id)."
+        }
+      },
+      "limits": {
+        "maxCalls": 3,
+        "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "list_orders_with_fields",
+      "title": {
+        "nl": "Bestellingen met eigen velden",
+        "en": "Orders with extra fields"
+      },
+      "summary": {
+        "nl": "Bestellingen met de eigen velden van de shop en de regels, zonder klantgegevens.",
+        "en": "Orders with the shop's own fields and the lines, without customer details."
+      },
+      "description": "Bestellingen, nieuwste eerst, met per bestelling de eigen velden van de shop die de beheerder heeft ingesteld (velden) en de regels (regel_id, product, aantal, totaal, btw en de eigen velden van de regel), plus nummer, status, datum, betaald, afgerond, totaal, btw, valuta, betaalmethode, herkomst en land. Dit is de functie voor een planning of rapport over meerdere bestellingen: gebruik hem in plaats van get_order_fields of get_order per bestelling. Filter op status (meerdere met komma's, ook een eigen status van de shop, zie list_order_statuses), periode (after/before, ISO-datum) of zoekterm. meer = true betekent dat er een volgende pagina is (page). beschikbare_velden zegt welke velden er zijn en welke je kunt zetten. Geen gegevens van de klant. Zetten: set_order_fields.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_orders_with_fields.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/orders"
+        }
+      ],
+      "params": {
+        "status": {
+          "in": "body",
+          "type": "string",
+          "description": "Status van de bestelling: pending, processing, on-hold, completed, cancelled, refunded, failed, of een eigen status van de shop (zie list_order_statuses)."
+        },
+        "after": {
+          "in": "body",
+          "type": "string",
+          "description": "Vanaf datum, bijv. 2026-11-01T00:00:00"
+        },
+        "before": {
+          "in": "body",
+          "type": "string",
+          "description": "Tot datum"
+        },
+        "search": {
+          "in": "body",
+          "type": "string",
+          "description": "Zoekterm"
+        },
+        "per_page": {
+          "in": "body",
+          "type": "integer",
+          "description": "Aantal per pagina (max 100, standaard 20)"
+        },
+        "page": {
+          "in": "body",
+          "type": "integer",
+          "description": "Pagina"
         }
       },
       "limits": {
