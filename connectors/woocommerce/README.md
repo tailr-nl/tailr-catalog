@@ -17,7 +17,7 @@ Gebaseerd op de openbare REST API van WooCommerce; beschrijvingen zijn eigen tek
 | Niveau | Functies |
 | --- | --- |
 | `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, en voor Apps (API) `list_orders_with_names` |
-| `write` | `create_order`, `update_order`, `set_order_fields`, `update_order_status`, `add_order_note`, `update_product` |
+| `write` | `create_order`, `update_order`, `set_order_fields`, `set_order_maker`, `update_order_status`, `add_order_note`, `update_product` |
 | `admin` | `delete_product` (met bevestiging) |
 
 ## Een bestelling klaarzetten
@@ -81,6 +81,7 @@ Plugins zetten eigen gegevens op een bestelling of op een regel: wie het product
 - `get_order_fields` toont de velden van één bestelling en haar regels, en welke velden er zijn.
 - `list_orders_with_fields` geeft hetzelfde voor een hele lijst bestellingen in één aanroep per pagina: de eigen velden, de regels met bedragen, btw en productfoto (`afbeelding`), de verzendmethode (`verzending`, bijv. `local_pickup` voor afhalen), en de datums van betalen en afronden (`betaald`, `afgerond`), zonder klantgegevens. Dezelfde filters als `list_orders` (`status` mag meerdere statussen met komma's bevatten); `meer` zegt of er een volgende pagina is. Bedoeld voor een planning of rapport, in plaats van `get_order_fields` of `get_order` per bestelling.
 - `set_order_fields` zet schrijfbare velden, bij elke status. Bedragen en aantallen veranderen niet. WooCommerce rekent de bestelling wel opnieuw door als er velden op regels worden gezet, en een plugin kan op de nieuwe waarde reageren; verandert daardoor het totaal of de status, dan staat dat in het antwoord.
+- `set_order_maker` zet alleen het veld `maker` (op de bestelling en/of op regels), verder hetzelfde als `set_order_fields`. Bedoeld voor een app of rol die alleen de maker mag zetten: geef die het niveau *read* op de koppeling en een *altijd wel* op `set_order_maker` (vanaf Tailr Core met #476). De functie werkt de bestelling bij met `POST /orders/<id>`, niet met `PUT`: `PUT /orders/<id>` is het verzoek van `update_order_status`, en dan zou ook dat recht nodig zijn.
 - `create_order` kan de velden meteen meegeven (`fields`, en `fields` per regel). Ze worden gezet nadat de bestelling is aangemaakt, zodat een plugin die bij een nieuwe bestelling zelf een standaardwaarde zet, ze niet overschrijft.
 - **Zet hier geen velden met persoonsgegevens in.** Wat je instelt gaat ongefilterd naar de AI.
 - Een fout in de JSON geeft bij deze functies `connection_misconfigured`, met wat er niet klopt.
@@ -106,5 +107,6 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 | `get_order_fields` | `GET /orders/*` |
 | `list_orders_with_fields` | `GET /orders` |
 | `set_order_fields` | `GET /orders/*`, `PUT /orders/*` |
+| `set_order_maker` | `GET /orders/*`, `POST /orders/*` |
 
 De code ziet de sleutel niet: Tailr Core voegt de login toe. Bedragen worden met exacte decimalen gerekend.
