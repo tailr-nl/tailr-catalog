@@ -44,7 +44,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -1533,6 +1533,65 @@
       },
       "limits": {
         "maxCalls": 3,
+        "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "set_order_maker",
+      "title": {
+        "nl": "Maker zetten",
+        "en": "Set maker"
+      },
+      "summary": {
+        "nl": "Zet alleen het veld maker op een bestelling of op regels.",
+        "en": "Sets only the maker field on an order or its lines."
+      },
+      "description": "Zet alleen het eigen veld maker van de shop: op de bestelling, of op regels (line_ids; regel_id uit get_order_fields). Zonder line_ids op de bestelling; met line_ids alleen op die regels, tenzij order: true. Alleen als de beheerder maker schrijfbaar heeft gemaakt (EXTRA_FIELDS), met een waarde uit beschikbare_velden; \"\" maakt het veld leeg. Kan bij elke status. Verder verandert er niets; een plugin van de shop kan wel op de nieuwe waarde reageren: het antwoord meldt het in waarschuwingen als het totaal of de status is veranderd. Voor andere velden: set_order_fields.",
+      "version": "0.1.0",
+      "level": "write",
+      "file": "tools/set_order_maker.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/orders/*"
+        },
+        {
+          "method": "POST",
+          "path": "/orders/*"
+        }
+      ],
+      "params": {
+        "order_id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "De bestelling (id)."
+        },
+        "maker": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "De maker, een van de waarden uit beschikbare_velden (get_order_fields); \"\" maakt het veld leeg."
+        },
+        "line_ids": {
+          "in": "body",
+          "type": "array",
+          "description": "Regels waarop de maker komt (regel_id uit get_order_fields). Weglaten = op de bestelling.",
+          "schema": {
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "order": {
+          "in": "body",
+          "type": "boolean",
+          "description": "Ook op de bestelling zetten. Standaard: alleen als line_ids ontbreekt."
+        }
+      },
+      "limits": {
+        "maxCalls": 2,
         "timeoutSeconds": 60
       }
     }
