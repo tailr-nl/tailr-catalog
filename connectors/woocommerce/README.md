@@ -16,8 +16,8 @@ Gebaseerd op de openbare REST API van WooCommerce; beschrijvingen zijn eigen tek
 
 | Niveau | Functies |
 | --- | --- |
-| `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, en voor Apps (API) `list_orders_with_names` |
-| `write` | `create_order`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `update_order_status`, `add_order_note`, `update_product` |
+| `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, `get_dispatch_plan`, `list_maker_fees`, en voor Apps (API) `list_orders_with_names` |
+| `write` | `create_order`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `set_dispatch_date`, `update_order_status`, `add_order_note`, `update_product` |
 | `admin` | `delete_product` (met bevestiging) |
 
 ## Een bestelling klaarzetten
@@ -96,6 +96,16 @@ Plugins zetten eigen gegevens op een bestelling of op een regel: wie het product
 
 `list_custom_requests` neemt alleen deze velden over, ook als de route meer zou geven. `set_seo` zet de tekst meteen live; laat de gebruiker hem eerst zien.
 
+## Verzenddag en makersvergoeding (plug-in van de shop)
+
+`get_dispatch_plan`, `set_dispatch_date` en `list_maker_fees` gebruiken, net als de functies hierboven, routes van een plug-in van de shop onder `wc/v3/kph/` (bij Krabpalenvanhout.nl: KPH Werkplek-API 0.1.0, bovenop de verzendplanning en de makersvergoeding van de shop). Zonder die plug-in geven ze `not_found`.
+
+- `GET /kph/planning?order_id=N`: `{ order_id, status, eligible, revision, units: [{ key, item, unit, name, maker, date, slot, mismatch }] }`. Eén regel per stuk; `date` en `slot` zijn leeg zolang het stuk niet is ingepland. Rechten: `edit_shop_orders` voor die bestelling.
+- `POST /kph/planning` met `{ order_id, date, revision }`: alle stukken op die dag, elk bij zijn eigen maker. De verzendplanning van de shop controleert de rest (status, revisie, datum niet in het verleden, maker per stuk) en geeft bij een weigering 400 met de reden. Antwoord: hetzelfde als `GET`.
+- `GET /kph/vergoeding?from=&to=[&maker=]`: `{ from, to, maker, rijen: [{ order_id, afgerond, besteld, maker, product, aantal, prijs, vergoeding, vergoeding_totaal }], totaal }`, met dezelfde regels als het rapport van de shop. Hooguit 366 dagen. Rechten: `edit_shop_orders`.
+
+De functies nemen alleen deze velden over. `set_dispatch_date` stuurt de klant niets; de shop zet de status op *Ingepland* (`kph-planned`) als alle stukken een dag hebben.
+
 ## Persoonsgegevens
 
 De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens: de beheerder kan per installatie alleen strenger maken.
@@ -122,5 +132,8 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 | `get_seo` | `GET /kph/seo` |
 | `set_seo` | `POST /kph/seo` |
 | `list_custom_requests` | `GET /kph/maatwerk` |
+| `get_dispatch_plan` | `GET /kph/planning` |
+| `set_dispatch_date` | `POST /kph/planning` |
+| `list_maker_fees` | `GET /kph/vergoeding` |
 
 De code ziet de sleutel niet: Tailr Core voegt de login toe. Bedragen worden met exacte decimalen gerekend.

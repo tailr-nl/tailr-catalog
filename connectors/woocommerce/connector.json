@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "get_seo and set_seo read and set the title and description for Google of a page, product or category, and list_custom_requests lists custom-made requests from the site without contact details. These need a small plugin in the shop; see the README.",
-      "nl": "get_seo en set_seo lezen en zetten de titel en omschrijving voor Google van een pagina, product of categorie, en list_custom_requests toont maatwerkaanvragen van de site zonder contactgegevens. Hiervoor is een kleine plug-in in de shop nodig; zie de README."
+      "en": "get_dispatch_plan and set_dispatch_date read and set the dispatch date of an order in the shop's shipping planner, and list_maker_fees gives the fee per maker over a period. These need a small plugin in the shop; see the README.",
+      "nl": "get_dispatch_plan en set_dispatch_date lezen en zetten de verzenddag van een bestelling in de verzendplanning van de shop, en list_maker_fees geeft de vergoeding per maker over een periode. Hiervoor is een kleine plug-in in de shop nodig; zie de README."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -1745,6 +1745,131 @@
       "limits": {
         "maxCalls": 1,
         "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "get_dispatch_plan",
+      "title": {
+        "nl": "Verzendplanning van een bestelling",
+        "en": "Dispatch plan of an order"
+      },
+      "summary": {
+        "nl": "Per stuk van een bestelling de maker en de geplande verzenddag.",
+        "en": "Per unit of an order the maker and the planned dispatch date."
+      },
+      "description": "De verzendplanning van één bestelling, uit de verzendplanning van de shop: per stuk (units, key) de naam, de maker, de geplande verzenddag (date, leeg = nog niet ingepland) en of de planning niet meer bij de maker past (mismatch). eligible: alleen bestellingen in behandeling (processing) of ingepland (kph-planned) kunnen worden ingepland. revision is nodig voor set_dispatch_date. Geen gegevens van de klant. Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/planning geeft (zie README).",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_dispatch_plan.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/kph/planning"
+        }
+      ],
+      "params": {
+        "order_id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "De bestelling (id)."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "set_dispatch_date",
+      "title": {
+        "nl": "Verzenddag inplannen",
+        "en": "Set dispatch date"
+      },
+      "summary": {
+        "nl": "Plant alle stukken van een bestelling op één verzenddag, elk bij zijn eigen maker.",
+        "en": "Plans all units of an order on one dispatch date, each with its own maker."
+      },
+      "description": "Plant alle stukken van één bestelling op één verzenddag (date, vandaag of later), elk bij zijn eigen maker. revision komt uit get_dispatch_plan; is de bestelling intussen veranderd, dan weigert de shop en haal je de planning opnieuw op. Alleen bij status processing of kph-planned, en alleen als elk stuk een maker heeft. De shop maakt zo nodig een verzendmoment per maker en dag, zet de bestelling op kph-planned als alles is ingepland en schrijft een interne notitie; de klant krijgt geen bericht. Het antwoord is de nieuwe planning. Werkt alleen met de plug-in die de route wc/v3/kph/planning geeft (zie README).",
+      "version": "0.1.0",
+      "level": "write",
+      "file": "tools/set_dispatch_date.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/kph/planning"
+        }
+      ],
+      "params": {
+        "order_id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "De bestelling (id)."
+        },
+        "date": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "De verzenddag, YYYY-MM-DD, vandaag of later."
+        },
+        "revision": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "revision uit get_dispatch_plan."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "list_maker_fees",
+      "title": {
+        "nl": "Makersvergoeding",
+        "en": "Maker fees"
+      },
+      "summary": {
+        "nl": "Vergoeding per maker en bestelregel over een periode, zoals het rapport van de shop.",
+        "en": "Fee per maker and order line over a period, as in the shop's report."
+      },
+      "description": "De makersvergoeding per bestelregel van bestellingen die in de periode zijn afgerond (from en to, YYYY-MM-DD, hooguit 366 dagen), met dezelfde rekenregels als het rapport Makersvergoeding van de shop: bestelling, datum afgerond en besteld, maker ((niet gekoppeld) als er geen is), product, netto aantal na retouren, prijs per stuk zonder btw, vergoeding per stuk en vergoeding_totaal (aantal × vergoeding). totaal is de som. Met maker alleen de regels van die maker. Geen gegevens van de klant. Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/vergoeding geeft (zie README).",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_maker_fees.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/kph/vergoeding"
+        }
+      ],
+      "params": {
+        "from": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Eerste dag, YYYY-MM-DD."
+        },
+        "to": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Laatste dag, YYYY-MM-DD (hooguit 366 dagen na from)."
+        },
+        "maker": {
+          "in": "body",
+          "type": "string",
+          "description": "Alleen deze maker. Weglaten = alle makers."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 120
       }
     }
   ]
