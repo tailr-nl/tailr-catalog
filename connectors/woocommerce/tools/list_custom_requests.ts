@@ -44,6 +44,9 @@ export default async function listCustomRequests(args: Row, ctx: any) {
       bestanden: num(r.bestanden) ?? 0,
       mail_verstuurd: typeof r.mail_verstuurd === "boolean" ? r.mail_verstuurd : null,
       beheer_url: short(r.beheer_url, 500),
+      herkomst: r.herkomst && typeof r.herkomst === "object"
+        ? { type: short(r.herkomst.type, 40), bron: short(r.herkomst.bron, 100), medium: short(r.herkomst.medium, 100) }
+        : null,
     })),
     totaal: total,
     pagina: page,
