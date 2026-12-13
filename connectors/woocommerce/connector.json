@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "list_order_notes shows the notes on an order, such as status changes and what a shipping plugin wrote down. list_orders_with_fields now also gives the shipping method per order and a product image per line.",
-      "nl": "list_order_notes toont de notities bij een bestelling, zoals statuswijzigingen en wat een verzendplugin heeft genoteerd. list_orders_with_fields geeft nu ook de verzendmethode per bestelling en een productfoto per regel."
+      "en": "get_seo and set_seo read and set the title and description for Google of a page, product or category, and list_custom_requests lists custom-made requests from the site without contact details. These need a small plugin in the shop; see the README.",
+      "nl": "get_seo en set_seo lezen en zetten de titel en omschrijving voor Google van een pagina, product of categorie, en list_custom_requests toont maatwerkaanvragen van de site zonder contactgegevens. Hiervoor is een kleine plug-in in de shop nodig; zie de README."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -1593,6 +1593,158 @@
       "limits": {
         "maxCalls": 2,
         "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "get_seo",
+      "title": {
+        "nl": "Titel en omschrijving voor Google",
+        "en": "Title and description for Google"
+      },
+      "summary": {
+        "nl": "De titel en omschrijving die Google van een pagina, product of categorie ziet, en waar ze vandaan komen.",
+        "en": "The title and description Google sees for a page, product or category, and where they come from."
+      },
+      "description": "De titel en omschrijving voor Google (SEO) van één pagina, bericht, product of categorie, aan te wijzen met path of met type en id. titel_nu en omschrijving_nu zijn wat de site nu toont. titel en omschrijving geven de eigen waarde van de shop (eigen, leeg = niet ingevuld) en de bron van wat er nu staat: eigen, rank_math (oude waarde uit Rank Math) of sjabloon. advies: Google toont ongeveer 60 tekens titel en 155 tekens omschrijving. Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/seo geeft (zie README); anders not_found. Zetten: set_seo.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_seo.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/kph/seo"
+        }
+      ],
+      "params": {
+        "type": {
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "post",
+            "term"
+          ],
+          "description": "post = pagina, bericht of product; term = categorie. Samen met id; of geef path."
+        },
+        "id": {
+          "in": "body",
+          "type": "integer",
+          "description": "Id van de pagina, het product (zoals in list_products) of de categorie. Samen met type."
+        },
+        "path": {
+          "in": "body",
+          "type": "string",
+          "description": "In plaats van type en id: het pad op de shop, bijv. /product/naam/ of /categorie/naam/. / is de homepagina."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "set_seo",
+      "title": {
+        "nl": "Titel en omschrijving zetten",
+        "en": "Set title and description"
+      },
+      "summary": {
+        "nl": "Zet de titel en omschrijving voor Google van een pagina, product of categorie.",
+        "en": "Sets the title and description for Google of a page, product or category."
+      },
+      "description": "Zet de eigen titel en/of omschrijving voor Google (SEO) van één pagina, bericht, product of categorie, aan te wijzen met path of met type en id (zie get_seo). Alleen wat je meegeeft verandert; \"\" haalt de eigen waarde weg, dan toont de site weer de oude waarde of het sjabloon. Hooguit 180 tekens titel en 500 omschrijving; Google toont ongeveer 60 en 155. Variabelen zoals %sep% en %sitename% werken. Het antwoord geeft wat de site nu toont (titel_nu, omschrijving_nu) en wat hij eerst toonde (was). Laat de gebruiker de nieuwe tekst eerst zien: de wijziging staat meteen live. Werkt alleen met de plug-in die de route wc/v3/kph/seo geeft (zie README).",
+      "version": "0.1.0",
+      "level": "write",
+      "file": "tools/set_seo.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/kph/seo"
+        }
+      ],
+      "params": {
+        "type": {
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "post",
+            "term"
+          ],
+          "description": "post = pagina, bericht of product; term = categorie. Samen met id; of geef path."
+        },
+        "id": {
+          "in": "body",
+          "type": "integer",
+          "description": "Id van de pagina, het product (zoals in list_products) of de categorie. Samen met type."
+        },
+        "path": {
+          "in": "body",
+          "type": "string",
+          "description": "In plaats van type en id: het pad op de shop, bijv. /product/naam/ of /categorie/naam/. / is de homepagina."
+        },
+        "title": {
+          "in": "body",
+          "type": "string",
+          "description": "Nieuwe titel voor Google (hooguit 180 tekens, liefst 60); \"\" = eigen titel weghalen. Weglaten = niet veranderen."
+        },
+        "description": {
+          "in": "body",
+          "type": "string",
+          "description": "Nieuwe omschrijving voor Google (hooguit 500 tekens, liefst 155); \"\" = eigen omschrijving weghalen. Weglaten = niet veranderen."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "list_custom_requests",
+      "title": {
+        "nl": "Maatwerkaanvragen",
+        "en": "Custom requests"
+      },
+      "summary": {
+        "nl": "Aanvragen voor maatwerk die klanten via de site insturen, zonder contactgegevens.",
+        "en": "Custom-made requests that customers send through the site, without contact details."
+      },
+      "description": "Maatwerkaanvragen die klanten via het formulier op de site insturen, nieuwste eerst: datum, status (publish = binnengekomen, trash = weggegooid), model als uitgangspunt (leeg = eigen ontwerp), plaatsing, levering, maten in cm, aantal katten, gewicht van de zwaarste kat, de wensen in vrije tekst, het aantal meegestuurde bestanden en een link naar de aanvraag in het beheer. Zonder naam, e-mail, telefoon of adres; in de wensen zijn e-mailadressen, telefoonnummers en postcodes vervangen. Antwoorden doet de winkel zelf vanuit het beheer. meer = true: er is een volgende pagina (page). Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/maatwerk geeft (zie README).",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_custom_requests.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/kph/maatwerk"
+        }
+      ],
+      "params": {
+        "status": {
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "publish",
+            "trash",
+            "any"
+          ],
+          "description": "publish (standaard), trash of any."
+        },
+        "page": {
+          "in": "body",
+          "type": "integer",
+          "description": "Pagina, vanaf 1."
+        },
+        "per_page": {
+          "in": "body",
+          "type": "integer",
+          "description": "Aantal per pagina, 1 tot 100 (standaard 20)."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
       }
     }
   ]
