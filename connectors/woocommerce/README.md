@@ -16,8 +16,8 @@ Gebaseerd op de openbare REST API van WooCommerce; beschrijvingen zijn eigen tek
 
 | Niveau | Functies |
 | --- | --- |
-| `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, en voor Apps (API) `list_orders_with_names` |
-| `write` | `create_order`, `update_order`, `set_order_fields`, `set_order_maker`, `update_order_status`, `add_order_note`, `update_product` |
+| `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, en voor Apps (API) `list_orders_with_names` |
+| `write` | `create_order`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `update_order_status`, `add_order_note`, `update_product` |
 | `admin` | `delete_product` (met bevestiging) |
 
 ## Een bestelling klaarzetten
@@ -86,11 +86,22 @@ Plugins zetten eigen gegevens op een bestelling of op een regel: wie het product
 - **Zet hier geen velden met persoonsgegevens in.** Wat je instelt gaat ongefilterd naar de AI.
 - Een fout in de JSON geeft bij deze functies `connection_misconfigured`, met wat er niet klopt.
 
+## Titel en omschrijving voor Google, en maatwerkaanvragen (plug-in van de shop)
+
+`get_seo`, `set_seo` en `list_custom_requests` gebruiken geen route van WooCommerce zelf, maar twee routes die een plug-in van de shop toevoegt onder `wc/v3/kph/`. Alleen onder `wc/` meldt WooCommerce een verzoek met de REST-sleutel aan als de gebruiker van die sleutel; een sleutel met alleen leesrecht kan daar dus ook niet schrijven. Zonder die plug-in geven de functies `not_found`. De eerste shop met deze plug-in is Krabpalenvanhout.nl (KPH SEO 0.2.0); een andere shop kan dezelfde routes bouwen:
+
+- `GET /kph/seo?path=/product/naam/` of `?type=post|term&id=N`: `{ type, id, soort, naam, url, pad, nu: { titel, omschrijving }, velden: { titel: { eigen, bron, rank_math }, omschrijving: { … } } }`. `bron` is `eigen`, `rank_math` of `sjabloon`. Rechten: `edit_post` of `edit_term` voor die pagina.
+- `POST /kph/seo` met dezelfde aanwijzing en `title` en/of `description` (`""` haalt de eigen waarde weg; hooguit 180 en 500 tekens). Geeft hetzelfde, plus `was` (wat de site eerst toonde) en `gewijzigd`.
+- `GET /kph/maatwerk?page=&per_page=&status=publish|trash|any`: `{ aanvragen: [{ id, datum, status, basis, plaatsing, levering, afmetingen: { lengte, breedte, hoogte }, katten, gewicht_kg, wensen, bestanden, mail_verstuurd, beheer_url }], totaal, paginas }`. Rechten: `edit_others_posts`. Zonder naam, e-mail, telefoon en adres; in `wensen` vervangt de route e-mailadressen, telefoonnummers en postcodes.
+
+`list_custom_requests` neemt alleen deze velden over, ook als de route meer zou geven. `set_seo` zet de tekst meteen live; laat de gebruiker hem eerst zien.
+
 ## Persoonsgegevens
 
 De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens: de beheerder kan per installatie alleen strenger maken.
 
 - **Lijsten geven geen persoonsgegevens**: `list_orders` en `list_orders_with_fields` laten naam, e-mail, telefoon en adres weg.
+- **Maatwerkaanvragen** (`list_custom_requests`) komen zonder contactgegevens; de vrije tekst `wensen` is opgeschoond, maar niet gegarandeerd vrij van persoonsgegevens.
 - **Opzoeken gaat één tegelijk**, met schuilnamen: `list_customers` (zoeken is verplicht, hooguit tien), `get_order` en `list_order_notes` (de tekst van een notitie).
 - **Een overzicht met namen** is er alleen voor Apps (API): `list_orders_with_names`.
 - **De bestelfuncties** lezen het klantrecord (`GET /customers/{id}`) in de zandbak om het adres op de bestelling te zetten, en geven het niet terug.
@@ -108,5 +119,8 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 | `list_orders_with_fields` | `GET /orders` |
 | `set_order_fields` | `GET /orders/*`, `PUT /orders/*` |
 | `set_order_maker` | `GET /orders/*`, `POST /orders/*` |
+| `get_seo` | `GET /kph/seo` |
+| `set_seo` | `POST /kph/seo` |
+| `list_custom_requests` | `GET /kph/maatwerk` |
 
 De code ziet de sleutel niet: Tailr Core voegt de login toe. Bedragen worden met exacte decimalen gerekend.
