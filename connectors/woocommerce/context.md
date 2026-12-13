@@ -31,3 +31,4 @@ Google-titels en maatwerk (alleen als de shop de plug-in daarvoor heeft; anders 
 Verzenddag en makersvergoeding (alleen als de shop de plug-in daarvoor heeft):
 - get_dispatch_plan toont per stuk van een bestelling de maker en de verzenddag, met revision. set_dispatch_date plant alle stukken op één dag: haal eerst get_dispatch_plan op, noem de dag en wacht op een ja. Weigert de shop omdat de bestelling veranderd is, haal de planning opnieuw op en vraag het opnieuw.
 - list_maker_fees geeft de vergoeding per maker en bestelregel over een periode, zoals het rapport van de shop. Tel zelf niet anders dan totaal en vergoeding_totaal.
+- list_order_sources geeft per bestelling hoe de klant in de winkel kwam (type, bron, medium) en via (webshop, bol-com, admin). Groepeer zelf naar kanaal; type null betekent: niet bekend, niet rechtstreeks.

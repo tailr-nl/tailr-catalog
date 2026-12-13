@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "get_dispatch_plan and set_dispatch_date read and set the dispatch date of an order in the shop's shipping planner, and list_maker_fees gives the fee per maker over a period. These need a small plugin in the shop; see the README.",
-      "nl": "get_dispatch_plan en set_dispatch_date lezen en zetten de verzenddag van een bestelling in de verzendplanning van de shop, en list_maker_fees geeft de vergoeding per maker over een periode. Hiervoor is een kleine plug-in in de shop nodig; zie de README."
+      "en": "list_order_sources shows per order how the customer reached the shop (search engine, direct, another site, campaign), as WooCommerce stores it at checkout, and list_custom_requests now includes that origin for each request. These need a small plugin in the shop; see the README.",
+      "nl": "list_order_sources toont per bestelling hoe de klant in de winkel kwam (zoekmachine, rechtstreeks, andere website, campagne), zoals WooCommerce dat bij het afrekenen bewaart, en list_custom_requests geeft die herkomst nu ook per aanvraag. Hiervoor is een kleine plug-in in de shop nodig; zie de README."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -1709,8 +1709,8 @@
         "nl": "Aanvragen voor maatwerk die klanten via de site insturen, zonder contactgegevens.",
         "en": "Custom-made requests that customers send through the site, without contact details."
       },
-      "description": "Maatwerkaanvragen die klanten via het formulier op de site insturen, nieuwste eerst: datum, status (publish = binnengekomen, trash = weggegooid), model als uitgangspunt (leeg = eigen ontwerp), plaatsing, levering, maten in cm, aantal katten, gewicht van de zwaarste kat, de wensen in vrije tekst, het aantal meegestuurde bestanden en een link naar de aanvraag in het beheer. Zonder naam, e-mail, telefoon of adres; in de wensen zijn e-mailadressen, telefoonnummers en postcodes vervangen. Antwoorden doet de winkel zelf vanuit het beheer. meer = true: er is een volgende pagina (page). Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/maatwerk geeft (zie README).",
-      "version": "0.1.0",
+      "description": "Maatwerkaanvragen die klanten via het formulier op de site insturen, nieuwste eerst: datum, status (publish = binnengekomen, trash = weggegooid), model als uitgangspunt (leeg = eigen ontwerp), plaatsing, levering, maten in cm, aantal katten, gewicht van de zwaarste kat, de wensen in vrije tekst, het aantal meegestuurde bestanden, een link naar de aanvraag in het beheer en de herkomst (hoe de bezoeker op de site kwam: type, bron, medium; null bij oudere aanvragen). Zonder naam, e-mail, telefoon of adres; in de wensen zijn e-mailadressen, telefoonnummers en postcodes vervangen. Antwoorden doet de winkel zelf vanuit het beheer. meer = true: er is een volgende pagina (page). Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/maatwerk geeft (zie README).",
+      "version": "0.2.0",
       "level": "read",
       "file": "tools/list_custom_requests.ts",
       "uses": [],
@@ -1870,6 +1870,46 @@
       "limits": {
         "maxCalls": 1,
         "timeoutSeconds": 120
+      }
+    },
+    {
+      "name": "list_order_sources",
+      "title": {
+        "nl": "Herkomst van bestellingen",
+        "en": "Order sources"
+      },
+      "summary": {
+        "nl": "Per bestelling hoe de klant in de winkel kwam, zonder klantgegevens.",
+        "en": "How the customer reached the shop, per order, without customer details."
+      },
+      "description": "Per bestelling die in de periode is aangemaakt (from en to, YYYY-MM-DD, hooguit 366 dagen) hoe de klant op de site kwam, zoals WooCommerce dat bij het afrekenen bewaart (Order Attribution): type (organic = zoekmachine, referral = andere website of app, typein = rechtstreeks, utm = campagnelink, admin = handmatig), bron (bijv. google, bing.com, (direct), chatgpt.com) en medium. Daarnaast via (waar de bestelling is aangemaakt: checkout of store-api = webshop, bol-com, admin, rest-api), status en totaal inclusief btw en verzending. Oudere bestellingen hebben vaak geen herkomst (type null). Geen gegevens van de klant. Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/herkomst geeft (zie README).",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_order_sources.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/kph/herkomst"
+        }
+      ],
+      "params": {
+        "from": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Eerste dag, YYYY-MM-DD."
+        },
+        "to": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Laatste dag, YYYY-MM-DD (hooguit 366 dagen na from)."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 60
       }
     }
   ]
