@@ -44,7 +44,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.19.0",
+  "version": "0.19.1",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -1962,8 +1962,8 @@
         "nl": "Per bestelling hoe de klant in de winkel kwam, zonder klantgegevens.",
         "en": "How the customer reached the shop, per order, without customer details."
       },
-      "description": "Per bestelling die in de periode is aangemaakt (from en to, YYYY-MM-DD, hooguit 366 dagen) hoe de klant op de site kwam, zoals WooCommerce dat bij het afrekenen bewaart (Order Attribution): type (organic = zoekmachine, referral = andere website of app, typein = rechtstreeks, utm = campagnelink, admin = handmatig), bron (bijv. google, bing.com, (direct), chatgpt.com) en medium. Daarnaast via (waar de bestelling is aangemaakt: checkout of store-api = webshop, bol-com, admin, rest-api), status en totaal inclusief btw en verzending. Oudere bestellingen hebben vaak geen herkomst (type null). Geen gegevens van de klant. Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/herkomst geeft (zie README).",
-      "version": "0.1.0",
+      "description": "Per bestelling die in de periode is aangemaakt (from en to, YYYY-MM-DD, hooguit 366 dagen) hoe de klant op de site kwam, zoals WooCommerce dat bij het afrekenen bewaart (Order Attribution): type (organic = zoekmachine, referral = andere website of app, typein = rechtstreeks, utm = campagnelink, admin = handmatig), bron (bijv. google, bing.com, (direct), chatgpt.com), medium en campagne (utm_campaign, bijv. bericht-12 voor een bericht uit de werkplek; vanaf kph-werkplek-api 0.3.1). Daarnaast via (waar de bestelling is aangemaakt: checkout of store-api = webshop, bol-com, admin, rest-api), status en totaal inclusief btw en verzending. Oudere bestellingen hebben vaak geen herkomst (type null). Geen gegevens van de klant. Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/herkomst geeft (zie README).",
+      "version": "0.1.1",
       "level": "read",
       "file": "tools/list_order_sources.ts",
       "uses": [],
