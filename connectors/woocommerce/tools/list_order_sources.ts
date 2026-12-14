@@ -38,6 +38,7 @@ export default async function listOrderSources(args: Row, ctx: any) {
       type: short(r.type, 40),
       bron: short(r.bron, 100),
       medium: short(r.medium, 100),
+      campagne: short(r.campagne, 100),
     })),
     ...(all.length > MAX_ROWS ? { afgekapt: true } : {}),
   };
