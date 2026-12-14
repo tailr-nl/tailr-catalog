@@ -13,6 +13,7 @@ plugins/        Plugins: new capabilities in Tailr Core itself (trusted code, no
                 One folder per plugin; recommended.json lists the ones the setup wizard suggests.
 translations/   Translations of the admin environment: index.json and one file per language.
                 English is built into Tailr Core; Dutch (nl.json) and other languages come from here.
+tests/          Tests of connector code against mocked APIs: node tests/run.mjs [connector].
 schemas/        JSON schemas for connector.json, plugin.json, translation files and translations/index.json.
 ```
 
@@ -21,9 +22,11 @@ schemas/        JSON schemas for connector.json, plugin.json, translation files 
 | [Exact Online](connectors/exact-online) | General ledger, entries, matching status, bank lines (OAuth2, code functions) |
 | [GitHub](connectors/github.json) | Repositories, files, issues and pull requests |
 | [Google Analytics 4](connectors/google-analytics) | Reports, realtime visitors, pivot tables, funnels and a search through all dimensions and metrics (Data API), the setup of the property such as key events and custom dimensions (Admin API), annotations and quota (alpha APIs); read only (service account, code functions; [signing in with your own Google account](connectors/google-analytics-signin) as a variant) |
+| [Google Merchant Center](connectors/google-merchant-center/) | Products and their status, disapprovals with reasons, a summary per status, and clicks and impressions from the free listings (Merchant API v1, service account, code functions) |
 | [Google Search Console](connectors/google-search-console/) | Search performance (also Discover and Google News), sitemaps and URL inspection, read only (service account; [signing in with your own Google account](connectors/google-search-console-signin/) as a variant) |
 | [Matomo](connectors/matomo.json) | Website statistics, read only |
 | [Mollie](connectors/mollie) | Payments, refunds, customers, mandates, subscriptions, settlements and more: the full API v2 (126 functions, code functions for settlements) |
+| [Pinterest](connectors/pinterest/) | Boards, your own pins, placing a pin after confirmation, and analytics per pin or account (API v5, OAuth2, code functions) |
 | [WooCommerce](connectors/woocommerce/) | Orders, products and customers (REST API v3) |
 
 | Plugin | What |
