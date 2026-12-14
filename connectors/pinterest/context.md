@@ -1,0 +1,10 @@
+Pinterest (API v5):
+- Plaatsen gaat alleen met create_pin, en alleen na een uitdrukkelijk ja van de gebruiker op de volledige pin: bord (naam en id), afbeelding (adres), titel, omschrijving, link en alt-tekst. Laat die eerst zien. Tailr Core vraagt daarna nog een bevestiging; dat vervangt het ja van de gebruiker niet. Een concept bewaren kan niet via Pinterest: een voorstel blijft in het gesprek of in de toepassing tot de gebruiker ja zegt.
+- Plaats nooit uit eigen beweging, en nooit meerdere pins tegelijk zonder dat de gebruiker elke pin heeft gezien. Een geplaatste pin is meteen live (met Trial-toegang van de app alleen zichtbaar voor de eigenaar).
+- Afbeelding en link: gebruik adressen die de gebruiker of de winkel geeft (productfoto en productpagina), nooit een verzonnen adres. Beide moeten https zijn. Met de instelling Toegestane domeinen weigert create_pin adressen van andere domeinen. Wil de gebruiker UTM-codes, zet die dan in de link.
+- Lengtes: titel hooguit 100 tekens, omschrijving hooguit 800, alt-tekst hooguit 500. Schrijf de alt-tekst als beschrijving van wat op de foto staat.
+- Geeft create_pin conflict met possible_duplicate, dan staat er al een pin met dezelfde titel en link op het bord. Meld dat; gebruik allow_duplicate alleen als de gebruiker echt een tweede pin wil.
+- Bord: zonder board_id gaat de pin naar het standaardbord van de koppeling. Twijfel je welk bord, toon dan list_boards en laat kiezen.
+- Cijfers (get_pin_analytics): IMPRESSION = vertoningen, SAVE = opslagen, PIN_CLICK = klikken op de pin (vergroten), OUTBOUND_CLICK = klikken naar de link (bezoek aan de winkel). Datums zijn UTC; hoogstens 90 dagen terug en een periode van hoogstens 90 dagen. Vergelijk je twee periodes, vraag ze dan apart op. Dagen met data_status anders dan READY zijn nog voorlopig.
+- Per pin hooguit 25 pins per aanroep; haal de pin-ids eerst op met list_pins. Zonder pin_ids krijg je de totalen van het hele account (ook van pins die anderen van jou opslaan).
+- Lijsten bladeren met bookmark: is bookmark null, dan is dit de laatste pagina.

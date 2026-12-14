@@ -1,0 +1,411 @@
+{
+  "presentation": {
+    "intro": {
+      "en": "See your boards and pins, place a pin with a product photo after your confirmation, and see impressions, saves and clicks.",
+      "nl": "Bekijk je borden en pins, plaats na je bevestiging een pin met een productfoto en zie vertoningen, opslagen en klikken."
+    },
+    "examples": [
+      {
+        "prompt": {
+          "en": "Which of my pins from the last month were saved and clicked most? Show impressions, saves and outbound clicks per pin.",
+          "nl": "Welke van mijn pins van de afgelopen maand werden het vaakst opgeslagen en aangeklikt? Toon vertoningen, opslagen en uitgaande klikken per pin."
+        },
+        "requires": [
+          "list_pins",
+          "get_pin_analytics"
+        ]
+      },
+      {
+        "prompt": {
+          "en": "How did our Pinterest account do over the last 30 days compared with the 30 days before?",
+          "nl": "Hoe deed ons Pinterest-account het de afgelopen 30 dagen vergeleken met de 30 dagen daarvoor?"
+        },
+        "requires": [
+          "get_pin_analytics"
+        ]
+      },
+      {
+        "prompt": {
+          "en": "Write a pin for this product page with a title, description and alt text, show it to me, and place it on the right board after I say yes.",
+          "nl": "Schrijf een pin voor deze productpagina met titel, omschrijving en alt-tekst, laat hem zien en plaats hem na mijn ja op het juiste bord."
+        },
+        "requires": [
+          "list_boards",
+          "create_pin"
+        ]
+      }
+    ],
+    "whatsNew": {
+      "en": "Pinterest: boards, your own pins, placing a pin after confirmation, and analytics per pin or for the account.",
+      "nl": "Pinterest: borden, je eigen pins, een pin plaatsen na bevestiging, en cijfers per pin of voor het account."
+    }
+  },
+  "$schema": "../../schemas/connector.json",
+  "id": "pinterest",
+  "name": "Pinterest",
+  "version": "0.1.0",
+  "maturity": "beta",
+  "description": {
+    "en": "Pinterest (API v5): boards, your own pins, placing a pin with an image from your shop after confirmation, and impressions, saves and clicks per pin or for the account.",
+    "nl": "Pinterest (API v5): borden, je eigen pins, een pin met een afbeelding uit je winkel plaatsen na bevestiging, en vertoningen, opslagen en klikken per pin of voor het account."
+  },
+  "homepage": "https://developers.pinterest.com/docs/api/v5/",
+  "category": "Marketing",
+  "vars": [
+    {
+      "name": "CLIENT_ID",
+      "label": {
+        "en": "App ID",
+        "nl": "App-id"
+      },
+      "description": {
+        "en": "The App ID of your app on developers.pinterest.com (My apps → your app → Manage).",
+        "nl": "De App-id van je app op developers.pinterest.com (My apps → je app → Manage)."
+      },
+      "secret": false,
+      "required": true,
+      "pattern": "^[0-9]+$",
+      "patternHint": "Only the digits of the App ID, e.g. 1234567"
+    },
+    {
+      "name": "CLIENT_SECRET",
+      "label": {
+        "en": "App secret key",
+        "nl": "Geheime sleutel van de app"
+      },
+      "description": {
+        "en": "The App secret key from the same page (click Show key).",
+        "nl": "De App secret key van dezelfde pagina (klik op Show key)."
+      },
+      "required": true
+    },
+    {
+      "name": "DEFAULT_BOARD_ID",
+      "label": {
+        "en": "Default board",
+        "nl": "Standaardbord"
+      },
+      "description": {
+        "en": "The board a new pin goes to when no board is given. Choose it from the list after connecting.",
+        "nl": "Het bord waar een nieuwe pin op komt als er geen bord wordt genoemd. Kies het na het verbinden uit de lijst."
+      },
+      "secret": false,
+      "required": false,
+      "pattern": "^[0-9]+$",
+      "patternHint": "The id of a board (digits), chosen from list_boards",
+      "chooseWith": "list_boards"
+    },
+    {
+      "name": "ALLOWED_DOMAINS",
+      "label": {
+        "en": "Allowed domains",
+        "nl": "Toegestane domeinen"
+      },
+      "description": {
+        "en": "Optional. Domains that images and links of a new pin must come from, separated by commas, e.g. example.com (subdomains count too). Empty: any https address.",
+        "nl": "Optioneel. Domeinen waar afbeelding en link van een nieuwe pin vandaan moeten komen, gescheiden door komma's, bijv. voorbeeld.nl (subdomeinen tellen mee). Leeg: elk https-adres."
+      },
+      "secret": false,
+      "required": false,
+      "pattern": "^[a-z0-9.-]+(\\s*,\\s*[a-z0-9.-]+)*$",
+      "patternHint": "Domains in lower case, separated by commas, e.g. example.com,cdn.example.com"
+    }
+  ],
+  "setup": {
+    "minutes": 15,
+    "testWith": "get_user_account",
+    "prerequisites": [
+      "Een zakelijk Pinterest-account (gratis; een persoonlijk account zet je om via Instellingen → Accountbeheer)",
+      "Een app op developers.pinterest.com; een nieuwe app begint met Trial-toegang"
+    ],
+    "steps": [
+      {
+        "id": "create-app",
+        "title": "App maken op developers.pinterest.com",
+        "instruction": "Log in met het zakelijke Pinterest-account, open My apps en klik op Connect app. Vul de naam in (bijv. Tailr Core), de website van je organisatie en een korte omschrijving, accepteer de voorwaarden en dien de aanvraag in. Pinterest beoordeelt de aanvraag; de app begint met Trial-toegang.",
+        "url": "https://developers.pinterest.com/apps/",
+        "note": "Met Trial-toegang zijn pins die via de API worden geplaatst alleen voor jezelf zichtbaar: zo test je veilig. Voor openbare pins vraag je op de pagina van de app Standard-toegang aan; Pinterest vraagt dan een korte video waarin de app een pin plaatst."
+      },
+      {
+        "id": "redirect-uri",
+        "title": "Terugkeeradres toevoegen",
+        "instruction": "Open de app (Manage), voeg het adres hieronder toe bij Redirect URIs en sla op. Kopieer de App-id; de App secret key plak je straks op de invulpagina in Tailr Core.",
+        "url": "https://developers.pinterest.com/apps/",
+        "copy": {
+          "Redirect URI": "{{redirectUri}}"
+        }
+      },
+      {
+        "id": "default-board",
+        "title": "Standaardbord kiezen",
+        "instruction": "Kies na het inloggen bij Pinterest het bord waar nieuwe pins standaard op komen. De AI kan per pin een ander bord kiezen.",
+        "afterConnect": true
+      }
+    ]
+  },
+  "limits": {
+    "perMinute": 100,
+    "concurrency": 2,
+    "cacheTtlSeconds": 300,
+    "note": "Pinterest API v5 per user and app: org_read 1,000 per minute, org_write (placing pins) 100 per minute, org_analytics 60 per minute, and at most 100 requests per second. With Trial access these are per day instead: 1,000 reads, 300 writes and 1,000 analytics requests, and 1,000 requests per day in total. Check the current limits at developers.pinterest.com/docs/reference/rate-limits."
+  },
+  "type": "rest",
+  "baseUrl": "https://api.pinterest.com/v5",
+  "hosts": [
+    "www.pinterest.com"
+  ],
+  "auth": {
+    "type": "oauth2",
+    "authorizeUrl": "https://www.pinterest.com/oauth/",
+    "tokenUrl": "https://api.pinterest.com/v5/oauth/token",
+    "scopes": [
+      "boards:read",
+      "boards:write",
+      "pins:read",
+      "pins:write",
+      "user_accounts:read"
+    ],
+    "scopeSeparator": ",",
+    "tokenAuth": "basic",
+    "pkce": false
+  },
+  "tools": [
+    {
+      "name": "get_user_account",
+      "title": {
+        "nl": "Pinterest-account",
+        "en": "Pinterest account"
+      },
+      "summary": {
+        "nl": "Laat zien met welk Pinterest-account de koppeling is verbonden.",
+        "en": "Shows which Pinterest account the connection uses."
+      },
+      "description": "Het gekoppelde Pinterest-account: account_type (BUSINESS of PINNER), business_name, website_url, aantallen (pin_count, board_count, follower_count, monthly_views). Gebruik dit om te controleren met welk account de koppeling werkt.",
+      "level": "read",
+      "method": "GET",
+      "path": "/user_account",
+      "params": {},
+      "transform": {
+        "select": {
+          "account_type": "account_type",
+          "business_name": "business_name",
+          "website_url": "website_url",
+          "pin_count": "pin_count",
+          "board_count": "board_count",
+          "follower_count": "follower_count",
+          "monthly_views": "monthly_views"
+        }
+      },
+      "cacheTtlSeconds": 3600
+    },
+    {
+      "name": "list_boards",
+      "title": {
+        "nl": "Borden",
+        "en": "Boards"
+      },
+      "summary": {
+        "nl": "De borden van het Pinterest-account, met het aantal pins per bord.",
+        "en": "The boards of the Pinterest account, with the number of pins per board."
+      },
+      "description": "Borden van het gekoppelde account. Antwoord: items (per bord id, name, description, privacy PUBLIC/PROTECTED/SECRET, pin_count, follower_count, created_at) en bookmark. Is bookmark niet leeg, dan zijn er meer borden: vraag de volgende pagina op met die bookmark. Gebruik id als board_id bij create_pin en list_pins. Geheime borden staan er alleen in als de app daar het recht voor heeft (boards:read_secret, niet gevraagd).",
+      "level": "read",
+      "method": "GET",
+      "path": "/boards",
+      "params": {
+        "page_size": {
+          "in": "query",
+          "type": "integer",
+          "description": "Aantal borden per pagina, 1 tot 250 (standaard 25)"
+        },
+        "bookmark": {
+          "in": "query",
+          "description": "bookmark uit het vorige antwoord, voor de volgende pagina"
+        }
+      },
+      "cacheTtlSeconds": 600
+    }
+  ],
+  "scripts": [
+    {
+      "name": "list_pins",
+      "title": {
+        "nl": "Eigen pins",
+        "en": "Own pins"
+      },
+      "summary": {
+        "nl": "De nieuwste eigen pins, van het hele account of van één bord.",
+        "en": "The latest own pins, of the whole account or of one board."
+      },
+      "description": "Eigen pins, nieuwste eerst: van het hele account (zonder opgeslagen pins van anderen) of van één bord (board_id). Antwoord: pins (per pin id, url, created_at, title, description, link, alt_text, board_id, media_type, image_url, creative_type), count en bookmark. Is bookmark niet null, dan zijn er meer: geef hem mee voor de volgende pagina. include_metrics = true geeft per pin ook pin_metrics (cijfers van de laatste 90 dagen en sinds het begin) zoals Pinterest die levert; voor een periode naar keuze: get_pin_analytics.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_pins.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/pins"
+        },
+        {
+          "method": "GET",
+          "path": "/boards/*/pins"
+        }
+      ],
+      "params": {
+        "board_id": {
+          "in": "body",
+          "type": "string",
+          "description": "Alleen de pins van dit bord (id uit list_boards)"
+        },
+        "page_size": {
+          "in": "body",
+          "type": "integer",
+          "description": "Aantal pins, 1 tot 100 (standaard 25)"
+        },
+        "bookmark": {
+          "in": "body",
+          "type": "string",
+          "description": "bookmark uit het vorige antwoord, voor de volgende pagina"
+        },
+        "include_metrics": {
+          "in": "body",
+          "type": "boolean",
+          "description": "Ook pin_metrics per pin (laatste 90 dagen en sinds het begin)"
+        }
+      },
+      "limits": {
+        "maxCalls": 2,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "create_pin",
+      "title": {
+        "nl": "Pin plaatsen",
+        "en": "Place a pin"
+      },
+      "summary": {
+        "nl": "Plaatst een pin met een afbeelding, titel, omschrijving en link op een bord, na bevestiging.",
+        "en": "Places a pin with an image, title, description and link on a board, after confirmation."
+      },
+      "description": "Plaatst één pin op een eigen bord, met een afbeelding van een https-adres (bijv. de productfoto uit de winkel), een titel (hooguit 100 tekens), een omschrijving (hooguit 800), een link (https, hooguit 2048) en een alt-tekst (hooguit 500). De pin staat meteen live (met Trial-toegang van de app alleen zichtbaar voor de eigenaar). Laat de gebruiker eerst de volledige pin zien (bord, afbeelding, titel, omschrijving, link, alt-tekst) en plaats hem pas na een uitdrukkelijk ja; elke aanroep vraagt ook nog bevestiging in Tailr Core. Zonder board_id gaat de pin naar het standaardbord van de koppeling. Met de instelling Toegestane domeinen moeten afbeelding en link op die domeinen staan. Weigert met conflict (possible_duplicate) als de nieuwste pins van het bord al een pin met dezelfde titel en link hebben; allow_duplicate = true alleen als de gebruiker echt een tweede pin wil. Antwoord: created en pin (id, url, ...).",
+      "version": "0.1.0",
+      "level": "write",
+      "confirmationRequired": true,
+      "file": "tools/create_pin.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/boards/*/pins"
+        },
+        {
+          "method": "POST",
+          "path": "/pins"
+        }
+      ],
+      "params": {
+        "board_id": {
+          "in": "body",
+          "type": "string",
+          "description": "Bord (id uit list_boards); standaard het ingestelde standaardbord"
+        },
+        "image_url": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "https-adres van de afbeelding, bijv. de productfoto uit de winkel"
+        },
+        "title": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Titel, hooguit 100 tekens"
+        },
+        "description": {
+          "in": "body",
+          "type": "string",
+          "description": "Omschrijving, hooguit 800 tekens"
+        },
+        "link": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "https-adres waar de pin naartoe linkt, bijv. de productpagina (met UTM-codes als de gebruiker die wil)"
+        },
+        "alt_text": {
+          "in": "body",
+          "type": "string",
+          "description": "Beschrijving van de afbeelding voor wie hem niet ziet, hooguit 500 tekens"
+        },
+        "allow_duplicate": {
+          "in": "body",
+          "type": "boolean",
+          "description": "true: ook plaatsen als het bord al een pin met dezelfde titel en link heeft"
+        }
+      },
+      "limits": {
+        "maxCalls": 2,
+        "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "get_pin_analytics",
+      "title": {
+        "nl": "Pinterest-cijfers",
+        "en": "Pinterest analytics"
+      },
+      "summary": {
+        "nl": "Vertoningen, opslagen en klikken over een periode, per pin of voor het hele account.",
+        "en": "Impressions, saves and clicks over a period, per pin or for the whole account."
+      },
+      "description": "Cijfers van Pinterest over een periode. Met pin_ids (hooguit 25 eigen pins): per pin totals (som over de periode) en, als Pinterest het geeft, lifetime. Zonder pin_ids: totals van het hele account. Standaard IMPRESSION (vertoningen), SAVE (opslagen), PIN_CLICK (klikken op de pin) en OUTBOUND_CLICK (klikken naar de link). Andere metric_types per pin: SAVE_RATE, TOTAL_COMMENTS, TOTAL_REACTIONS, USER_FOLLOW, PROFILE_VISIT en video (VIDEO_START, VIDEO_MRC_VIEW, ...); voor het account: ENGAGEMENT, ENGAGEMENT_RATE, OUTBOUND_CLICK_RATE, PIN_CLICK_RATE, SAVE_RATE. Datums JJJJ-MM-DD in UTC; start_date hoogstens 90 dagen terug en een periode van hoogstens 90 dagen. Zonder datums: de laatste 30 dagen tot en met gisteren. include_daily = true geeft ook per dag (date, data_status, metrics); data_status anders dan READY betekent dat de cijfers van die dag nog niet vaststaan. Een pin die niet (meer) van het account is, staat in pins met error not_found of not_allowed.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_pin_analytics.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/pins/*/analytics"
+        },
+        {
+          "method": "GET",
+          "path": "/user_account/analytics"
+        }
+      ],
+      "params": {
+        "pin_ids": {
+          "in": "body",
+          "type": "array",
+          "description": "Ids van eigen pins (uit list_pins), hooguit 25. Leeg: het hele account"
+        },
+        "start_date": {
+          "in": "body",
+          "type": "string",
+          "description": "Eerste dag, JJJJ-MM-DD (UTC), hoogstens 90 dagen geleden"
+        },
+        "end_date": {
+          "in": "body",
+          "type": "string",
+          "description": "Laatste dag, JJJJ-MM-DD (UTC); standaard gisteren"
+        },
+        "metric_types": {
+          "in": "body",
+          "type": "array",
+          "description": "Welke cijfers; standaard [\"IMPRESSION\",\"SAVE\",\"PIN_CLICK\",\"OUTBOUND_CLICK\"]"
+        },
+        "include_daily": {
+          "in": "body",
+          "type": "boolean",
+          "description": "Ook de cijfers per dag"
+        }
+      },
+      "limits": {
+        "maxCalls": 26,
+        "timeoutSeconds": 90
+      }
+    }
+  ]
+}
