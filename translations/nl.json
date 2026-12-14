@@ -9,8 +9,8 @@
       "nl": "Tailr Core is beschikbaar in het Nederlands. Kies je taal in het accountmenu."
     },
     "whatsNew": {
-      "en": "Texts for the permissions overview: an exception on a code function that needs more than the level gives.",
-      "nl": "Teksten voor het rechtenoverzicht: een uitzondering op een code-functie die meer nodig heeft dan het niveau geeft."
+      "en": "Text for testing an API-only function: the AI only gets the outcome of the test.",
+      "nl": "Tekst voor het testen van een functie die alleen voor de API is: de AI krijgt alleen de uitkomst van de test."
     }
   },
   "messages": {
@@ -2280,6 +2280,7 @@
     "What happens": "Wat er gebeurt",
     "Runs this function once, outside the roles.": "Voert deze functie één keer uit, buiten de rollen om.",
     "Runs this function once, outside the roles. A function that writes really changes something at the source.": "Voert deze functie één keer uit, buiten de rollen om. Een functie die schrijft, wijzigt echt iets bij de bron.",
+    "You see the full result here after confirming. The AI only gets the outcome: ok or error, the error code, the status of the source, the duration and the number of records.": "Na bevestigen zie je hier het volledige resultaat. De AI krijgt alleen de uitkomst: gelukt of fout, de foutcode, de status van de bron, de duur en het aantal records.",
     "Deletes the connection, its settings and all permissions on it.": "Verwijdert de koppeling, de instellingen ervan en alle rechten erop.",
     "Replaces the previous adjustment. Limits left out follow the connector or the global rule.": "Vervangt de vorige aanpassing. Limieten die je weglaat, volgen de connector of de algemene regel.",
     "No longer adjusted": "Niet meer aangepast",
