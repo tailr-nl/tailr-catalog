@@ -44,7 +44,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -378,6 +378,57 @@
           }
         },
         "additionalProperties": true
+      }
+    },
+    {
+      "name": "get_order_contact",
+      "title": {
+        "nl": "Contact bij een bestelling",
+        "en": "Order contact"
+      },
+      "summary": {
+        "nl": "E-mailadres en voornaam van de klant bij één bestelling, alleen voor apps.",
+        "en": "Customer email and first name for one order, for apps only."
+      },
+      "description": "E-mailadres, voornaam en taal van de klant bij één bestelling, zodat een app (bijvoorbeeld een werkplek die klantmails klaarzet) de klant kan mailen. Alleen voor apps en tools (API), nooit voor de AI. Zonder telefoon, adres en IP-adres.",
+      "level": "read",
+      "audience": "api",
+      "method": "GET",
+      "path": "/orders/{id}",
+      "params": {
+        "id": {
+          "in": "path",
+          "type": "integer",
+          "required": true,
+          "description": "Bestelnummer (id)"
+        }
+      },
+      "transform": {
+        "select": {
+          "id": "id",
+          "nummer": "number",
+          "status": "status",
+          "afgerond": "date_completed",
+          "email": "billing.email",
+          "voornaam": "billing.first_name",
+          "land": "billing.country"
+        },
+        "onError": "fail"
+      },
+      "privacy": {
+        "sensitivity": {
+          "id": "none",
+          "nummer": "none",
+          "status": "none",
+          "afgerond": "none",
+          "email": "personal",
+          "voornaam": "personal",
+          "land": "none"
+        },
+        "lookup": [
+          "id"
+        ],
+        "label": "Klant"
       }
     },
     {

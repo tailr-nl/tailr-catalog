@@ -183,3 +183,5 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 | `list_ai_visits` | `GET /kph/ai-bezoek` |
 
 De code ziet de sleutel niet: Tailr Core voegt de login toe. Bedragen worden met exacte decimalen gerekend.
+
+Sinds 0.19.0 geeft `get_order_contact` het e-mailadres en de voornaam van de klant bij één bestelling, alleen voor apps en tools (API), nooit voor de AI. Bedoeld voor een app die klantmails klaarzet (zoals de reviewvraag of een herinnering), die de gebruiker zelf verstuurt.
