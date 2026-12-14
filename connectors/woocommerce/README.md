@@ -16,8 +16,8 @@ Gebaseerd op de openbare REST API van WooCommerce; beschrijvingen zijn eigen tek
 
 | Niveau | Functies |
 | --- | --- |
-| `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, `get_dispatch_plan`, `list_maker_fees`, `list_order_sources`, en voor Apps (API) `list_orders_with_names` |
-| `write` | `create_order`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `set_dispatch_date`, `update_order_status`, `add_order_note`, `update_product` |
+| `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, `get_dispatch_plan`, `list_maker_fees`, `list_order_sources`, `get_quote`, en voor Apps (API) `list_orders_with_names` |
+| `write` | `create_order`, `create_quote`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `set_dispatch_date`, `update_order_status`, `add_order_note`, `update_product` |
 | `admin` | `delete_product` (met bevestiging) |
 
 ## Een bestelling klaarzetten
@@ -108,6 +108,16 @@ Plugins zetten eigen gegevens op een bestelling of op een regel: wie het product
 
 De functies nemen alleen deze velden over. `set_dispatch_date` stuurt de klant niets; de shop zet de status op *Ingepland* (`kph-planned`) als alle stukken een dag hebben.
 
+## Offertes op maat (plug-in van de shop)
+
+`create_quote` en `get_quote` gebruiken de route `wc/v3/kph/offerte` van dezelfde plug-in (bij Krabpalenvanhout.nl: KPH Werkplek-API 0.3.0, bovenop de offerteplugin KPH Quotes). Zonder die plug-in geven ze `not_found`.
+
+- `POST /kph/offerte` met `{ email, description, total, delivery, operation_id }`: een onbetaalde bestelling van het maatwerkproduct van de shop, met de omschrijving op de regel, precies dit totaal inclusief btw, een verzendregel van 0 euro voor ophalen (`pickup`) of bezorgen (`delivery`), de offertestatus van de shop en de markering waardoor de klant op de betaalpagina zelf zijn adres invult. Er gaat geen e-mail uit. Dezelfde `operation_id` geeft altijd dezelfde offerte terug (`bestaand: true`); komen twee verzoeken tegelijk, dan geeft het tweede 409. Rechten: `edit_shop_orders`.
+- `GET /kph/offerte?order_id=N` of `?operation_id=X`: dezelfde gegevens, alleen voor bestellingen die als offerte zijn gemaakt. Rechten: `edit_shop_orders` voor die bestelling.
+- Antwoord: `{ order_id, nummer, status, totaal, btw, valuta, levering, omschrijving, aangemaakt, betaald, betaalbaar, betaallink }`; `betaallink` alleen zolang er betaald kan worden. Geen e-mailadres of andere klantgegevens.
+
+`create_quote` geeft het e-mailadres van de klant door aan de shop, maar niet terug. Tailr Core weigert precies dezelfde aanroep een tweede keer (`duplicate_run`); ging het antwoord verloren, zoek de offerte dan met `get_quote` en dezelfde `operation_id`.
+
 ## Persoonsgegevens
 
 De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens: de beheerder kan per installatie alleen strenger maken.
@@ -138,5 +148,7 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 | `set_dispatch_date` | `POST /kph/planning` |
 | `list_maker_fees` | `GET /kph/vergoeding` |
 | `list_order_sources` | `GET /kph/herkomst` |
+| `create_quote` | `POST /kph/offerte` |
+| `get_quote` | `GET /kph/offerte` |
 
 De code ziet de sleutel niet: Tailr Core voegt de login toe. Bedragen worden met exacte decimalen gerekend.

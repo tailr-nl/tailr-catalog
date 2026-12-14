@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "list_order_sources shows per order how the customer reached the shop (search engine, direct, another site, campaign), as WooCommerce stores it at checkout, and list_custom_requests now includes that origin for each request. These need a small plugin in the shop; see the README.",
-      "nl": "list_order_sources toont per bestelling hoe de klant in de winkel kwam (zoekmachine, rechtstreeks, andere website, campagne), zoals WooCommerce dat bij het afrekenen bewaart, en list_custom_requests geeft die herkomst nu ook per aanvraag. Hiervoor is een kleine plug-in in de shop nodig; zie de README."
+      "en": "create_quote makes a custom quote as an unpaid order with a payment link, without e-mailing the customer, and get_quote reads it back (also by operation_id). These need a small plugin in the shop; see the README.",
+      "nl": "create_quote maakt een offerte op maat als onbetaalde bestelling met een betaallink, zonder de klant te mailen, en get_quote leest hem terug (ook op operation_id). Hiervoor is een kleine plug-in in de shop nodig; zie de README."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -1910,6 +1910,106 @@
       "limits": {
         "maxCalls": 1,
         "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "create_quote",
+      "title": {
+        "nl": "Offerte maken",
+        "en": "Create quote"
+      },
+      "summary": {
+        "nl": "Maakt een offerte op maat met een betaallink; de klant krijgt nog niets.",
+        "en": "Creates a custom quote with a payment link; the customer receives nothing yet."
+      },
+      "description": "Maakt een offerte op maat: een onbetaalde bestelling van het maatwerkproduct van de shop, in de offertestatus van de shop, met de omschrijving (description) en precies het totaal inclusief btw (total_incl_vat, EUR). delivery: pickup (ophalen) of delivery (bezorgen); verzendkosten zitten in het totaal. email is het e-mailadres van de klant, alleen zoals de gebruiker het noemt. operation_id: een unieke code per offerte die jij kiest (8 tot 100 letters, cijfers, - of _). Er gaat niets naar de klant: het antwoord geeft order_id, nummer, status, totaal, valuta en de betaallink, die de gebruiker zelf doorstuurt. Op de betaalpagina vult de klant zelf het adres in. Laat omschrijving, totaal en levering eerst aan de gebruiker zien en wacht op een ja. Ging het antwoord verloren (time-out, duplicate_run): zoek de offerte met get_quote en dezelfde operation_id; maak hem niet opnieuw. Aanpassen kan in het beheer van de shop. Werkt alleen met de plug-in die de route wc/v3/kph/offerte geeft (zie README).",
+      "version": "0.1.0",
+      "level": "write",
+      "file": "tools/create_quote.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/kph/offerte"
+        }
+      ],
+      "params": {
+        "email": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "E-mailadres van de klant."
+        },
+        "description": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Omschrijving van het maatwerk, zoals de klant hem op de betaalpagina en in de bestelling ziet (hooguit 2000 tekens)."
+        },
+        "total_incl_vat": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Totaalprijs in EUR inclusief btw, bijv. \"1250.00\". Dit is het eindbedrag."
+        },
+        "delivery": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "pickup",
+            "delivery"
+          ],
+          "description": "pickup = ophalen, delivery = bezorgen."
+        },
+        "operation_id": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Unieke code voor deze offerte; dezelfde code geeft altijd dezelfde offerte."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "get_quote",
+      "title": {
+        "nl": "Offerte bekijken",
+        "en": "View quote"
+      },
+      "summary": {
+        "nl": "Status, totaal en betaallink van een offerte.",
+        "en": "Status, total and payment link of a quote."
+      },
+      "description": "Eén offerte uit create_quote, op order_id of op de operation_id die je aan create_quote gaf (niet allebei): nummer, status, totaal inclusief btw, btw, valuta, levering, omschrijving, of er betaald is, en de betaallink zolang de klant nog kan betalen (anders null). Geen gegevens van de klant. Werkt alleen met de plug-in die de route wc/v3/kph/offerte geeft (zie README).",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_quote.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/kph/offerte"
+        }
+      ],
+      "params": {
+        "order_id": {
+          "in": "body",
+          "type": "integer",
+          "description": "De offerte (id uit create_quote)."
+        },
+        "operation_id": {
+          "in": "body",
+          "type": "string",
+          "description": "De operation_id die je aan create_quote gaf."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
       }
     }
   ]
