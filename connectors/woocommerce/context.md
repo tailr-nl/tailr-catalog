@@ -32,3 +32,8 @@ Verzenddag en makersvergoeding (alleen als de shop de plug-in daarvoor heeft):
 - get_dispatch_plan toont per stuk van een bestelling de maker en de verzenddag, met revision. set_dispatch_date plant alle stukken op één dag: haal eerst get_dispatch_plan op, noem de dag en wacht op een ja. Weigert de shop omdat de bestelling veranderd is, haal de planning opnieuw op en vraag het opnieuw.
 - list_maker_fees geeft de vergoeding per maker en bestelregel over een periode, zoals het rapport van de shop. Tel zelf niet anders dan totaal en vergoeding_totaal.
 - list_order_sources geeft per bestelling hoe de klant in de winkel kwam (type, bron, medium) en via (webshop, bol-com, admin). Groepeer zelf naar kanaal; type null betekent: niet bekend, niet rechtstreeks.
+
+Offertes op maat (alleen als de shop de plug-in daarvoor heeft; anders not_found):
+- create_quote maakt een offerte: een onbetaalde bestelling met de omschrijving, precies het totaal inclusief btw en ophalen of bezorgen. De klant krijgt niets; de betaallink staat in het antwoord en de gebruiker stuurt hem zelf. Laat omschrijving, totaal en levering eerst zien en wacht op een ja. Het e-mailadres alleen zoals de gebruiker het noemt.
+- Kies per offerte een nieuwe operation_id en bewaar die. Ging het antwoord verloren of meldt Tailr Core duplicate_run: get_quote met dezelfde operation_id. Maak de offerte niet opnieuw.
+- get_quote toont status, totaal en de betaallink zolang de klant nog kan betalen.
