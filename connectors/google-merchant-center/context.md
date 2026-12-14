@@ -1,0 +1,12 @@
+Google Merchant Center (Merchant API v1, alleen lezen):
+- Zonder account gebruikt elke functie het ingestelde Merchant Center-account. Een ander account geef je als het nummer (accountId uit list_accounts).
+- Een product heeft een offer_id (het id uit de feed, meestal de SKU of het product-id van de winkel) en een id (de sleutel bij Google, met taal en feedlabel). Noem de gebruiker het offer_id en de titel, niet het id.
+- Bestemmingen (reporting_context): FREE_LISTINGS = gratis vermeldingen in Google Shopping, SHOPPING_ADS = Shopping-advertenties, en meer. Een product kan voor de ene bestemming of het ene land goedgekeurd zijn en voor de andere afgekeurd. Vraagt de gebruiker naar de gratis vermeldingen, filter dan op FREE_LISTINGS.
+- Ernst van een melding: DISAPPROVED = afgekeurd, het product wordt niet getoond; DEMOTED = wordt minder getoond; NOT_IMPACTED = alleen een advies. Vat per product samen: wat is er mis (detail), welk veld in de feed (attribute) en wat de gebruiker moet doen (resolution, documentation). Verzin geen oorzaak die niet in de melding staat.
+- Voor aantallen ("hoeveel producten zijn afgekeurd?") gebruik je product_status_summary; voor de producten zelf list_product_issues. Geeft list_product_issues complete = false, zeg dan dat niet alle producten zijn bekeken.
+- Klikken en vertoningen van de gratis vermeldingen: free_listing_performance. ctr is een fractie (0,034 = 3,4%) en wordt uit de totalen berekend: tel ctr nooit op over rijen. Datums zijn in de tijdzone van het account; de laatste dag of twee kan nog onvolledig zijn.
+- search_reports is voor andere rapportvragen. Een voorwaarde op date is verplicht, voorwaarden alleen met AND, geen SELECT *. impressions en clicks komen als tekst.
+- Gewijzigde producten zijn pas na enkele minuten in de status zichtbaar.
+- Meldt Google 'not registered', dan is de koppeling nog niet af: de beheerder moet het project eenmalig registreren (register_gcp_project, zie de README). Gebruik register_gcp_project nooit zelf in een gewoon gesprek.
+- Meldt Google dat toegang ontbreekt bij een rapport, dan heeft het serviceaccount in Merchant Center de toegang Prestaties en inzichten nodig.
+- Deze koppeling wijzigt niets in Merchant Center: geen producten, geen feed, geen instellingen.

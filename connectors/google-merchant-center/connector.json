@@ -1,0 +1,286 @@
+{
+  "presentation": {
+    "intro": {
+      "en": "See which products Google rejected and why, and how many clicks and impressions the free listings bring.",
+      "nl": "Zie welke producten Google afkeurt en waarom, en hoeveel klikken en vertoningen de gratis vermeldingen opleveren."
+    },
+    "examples": [
+      {
+        "prompt": {
+          "en": "Which products are disapproved in Merchant Center, and what do I need to change for each?",
+          "nl": "Welke producten zijn afgekeurd in Merchant Center, en wat moet ik per product aanpassen?"
+        },
+        "requires": ["list_product_issues"]
+      },
+      {
+        "prompt": {
+          "en": "How many products are active, pending and disapproved in the free listings, and which issues affect the most products?",
+          "nl": "Hoeveel producten zijn actief, in behandeling en afgekeurd in de gratis vermeldingen, en welke meldingen raken de meeste producten?"
+        },
+        "requires": ["product_status_summary"]
+      },
+      {
+        "prompt": {
+          "en": "Which products got the most clicks from the free listings last month? Show impressions, clicks and click-through rate.",
+          "nl": "Welke producten kregen vorige maand de meeste klikken uit de gratis vermeldingen? Toon vertoningen, klikken en doorklikratio."
+        },
+        "requires": ["free_listing_performance"]
+      }
+    ],
+    "whatsNew": {
+      "en": "Google Merchant Center: products and their status, disapprovals with reasons, a summary per status, and clicks and impressions from the free listings.",
+      "nl": "Google Merchant Center: producten en hun status, afkeuringen met reden, een samenvatting per status, en klikken en vertoningen uit de gratis vermeldingen."
+    }
+  },
+  "$schema": "../../schemas/connector.json",
+  "id": "google-merchant-center",
+  "name": "Google Merchant Center",
+  "version": "0.1.0",
+  "maturity": "beta",
+  "description": {
+    "en": "Google Merchant Center (Merchant API v1), read only: products with their status per destination, disapprovals with the reason and fix, a summary per status and country, and clicks and impressions from the free listings per product or per day.",
+    "nl": "Google Merchant Center (Merchant API v1), alleen lezen: producten met hun status per bestemming, afkeuringen met reden en oplossing, een samenvatting per status en land, en klikken en vertoningen uit de gratis vermeldingen per product of per dag."
+  },
+  "homepage": "https://developers.google.com/merchant/api",
+  "category": "Marketing",
+  "vars": [
+    {
+      "name": "SERVICE_ACCOUNT_KEY",
+      "label": { "en": "Service account key", "nl": "Sleutel van het serviceaccount" },
+      "description": {
+        "en": "The JSON key file you downloaded for the service account (step 2, or with the Cloud Shell command). Paste the whole file, including the braces, or drop the file on the field.",
+        "nl": "Het JSON-sleutelbestand dat je voor het serviceaccount downloadde (stap 2, of met het commando in Cloud Shell). Plak het hele bestand, inclusief de accolades, of sleep het bestand op het veld."
+      },
+      "secret": true,
+      "required": true,
+      "multiline": true,
+      "pattern": "\"type\"\\s*:\\s*\"service_account\"",
+      "patternHint": "Plak het complete JSON-sleutelbestand van een serviceaccount (het bevat \"type\": \"service_account\"). Een OAuth-clientbestand (client_secret_….json) is iets anders."
+    },
+    {
+      "name": "MERCHANT_ID",
+      "label": { "en": "Merchant Center account", "nl": "Merchant Center-account" },
+      "description": {
+        "en": "The numeric Merchant Center ID, shown at the top right in Merchant Center. Choose it from the list after connecting.",
+        "nl": "Het nummer van het Merchant Center-account, rechtsboven in Merchant Center. Kies het na het verbinden uit de lijst."
+      },
+      "secret": false,
+      "required": false,
+      "pattern": "^[0-9]+$",
+      "patternHint": "Alleen het nummer van het account, bijv. 123456789",
+      "chooseWith": "list_accounts"
+    }
+  ],
+  "setup": {
+    "minutes": 12,
+    "testWith": "list_accounts",
+    "prerequisites": [
+      "Toegang tot Google Cloud Console (een nieuw project mag; gebruik je al een serviceaccount voor Google Analytics of Search Console, dan kun je dat hergebruiken)",
+      "Beheerder (Admin) van het Merchant Center-account, met een geverifieerde website"
+    ],
+    "steps": [
+      {
+        "id": "enable-apis",
+        "title": "Merchant API inschakelen",
+        "instruction": "Open de link, kies je project (of maak er een) en klik op Inschakelen.",
+        "url": "https://console.cloud.google.com/flows/enableapi?apiid=merchantapi.googleapis.com",
+        "shortcut": {
+          "title": "Sneller: alles in één keer in Cloud Shell",
+          "instruction": "Open de link, kies bovenaan je project (of maak er een) en klik rechtsboven op Cloud Shell activeren (het pictogram >_). Plak het commando in Cloud Shell en druk op Enter. Het schakelt de Merchant API in, maakt het serviceaccount Tailr Core (of gebruikt het als het er al is), maakt een JSON-sleutel en downloadt het sleutelbestand tailr-core-key.json naar je computer. Bevestig de download als je browser erom vraagt. Hiermee is ook de stap voor het serviceaccount klaar.",
+          "url": "https://console.cloud.google.com/?cloudshell=true",
+          "copy": {
+            "Commando voor Cloud Shell": "P=$(gcloud config get-value project) && gcloud services enable merchantapi.googleapis.com && (gcloud iam service-accounts describe tailr-core@$P.iam.gserviceaccount.com >/dev/null 2>&1 || gcloud iam service-accounts create tailr-core --display-name=\"Tailr Core\") && gcloud iam service-accounts keys create tailr-core-key.json --iam-account=tailr-core@$P.iam.gserviceaccount.com && cloudshell download tailr-core-key.json"
+          },
+          "note": "Verwijder het sleutelbestand daarna ook in Cloud Shell met rm tailr-core-key.json. Meldt Google dat sleutels maken niet mag (iam.disableServiceAccountKeyCreation), dan blokkeert een organisatiebeleid het; dat geldt ook voor de stap met de hand.",
+          "skips": ["service-account"]
+        }
+      },
+      {
+        "id": "service-account",
+        "title": "Serviceaccount maken en JSON-sleutel downloaden",
+        "instruction": "Open de link in hetzelfde project (IAM en beheer → Serviceaccounts → Serviceaccount maken). Geef het serviceaccount een naam (bijv. Tailr Core) en klik op Gereed; rollen in het project zijn niet nodig. Open daarna het account, kies het tabblad Sleutels → Sleutel toevoegen → Nieuwe sleutel maken, kies JSON en klik op Maken. Bewaar het bestand tot je het op de invulpagina plakt.",
+        "url": "https://console.cloud.google.com/iam-admin/serviceaccounts/create",
+        "note": "Het sleutelbestand bevat de privésleutel van het serviceaccount: behandel het als een wachtwoord en verwijder het na het plakken."
+      },
+      {
+        "id": "grant-access",
+        "title": "Serviceaccount toegang geven in Merchant Center",
+        "instruction": "Open Merchant Center, ga naar Instellingen (tandwiel) → Mensen en toegang → Persoon toevoegen. Plak het e-mailadres van het serviceaccount ({{serviceAccountEmail}}) en geef het voorlopig de toegang Beheerder (Admin): die is nodig voor de eenmalige registratie in de volgende stap. Daarna zet je het terug naar Alleen lezen plus Prestaties en inzichten.",
+        "url": "https://merchants.google.com/mc/users",
+        "copy": { "E-mailadres van het serviceaccount": "{{serviceAccountEmail}}" },
+        "afterConnect": true
+      },
+      {
+        "id": "register-project",
+        "title": "Google Cloud-project eenmalig registreren",
+        "instruction": "Google laat de Merchant API pas toe als het Google Cloud-project eenmalig bij het Merchant Center-account is geregistreerd. Vul eerst bij de koppeling het Merchant Center-account in: kies het uit de lijst, of typ het nummer dat rechtsboven in Merchant Center staat als de lijst nog leeg is of de melding 'not registered' geeft. Open dan in Tailr Core de koppeling, ga naar de functie Project registreren (register_gcp_project) en voer die één keer uit met de testknop (vul eventueel je eigen Google-e-mailadres in als contactpersoon voor meldingen over de API). Tot die tijd geeft elke andere functie de melding dat het project niet geregistreerd is.",
+        "note": "Registreren kan alleen met de toegang Beheerder, bij een account met een geverifieerde website, en niet bij een testaccount. Het contactadres moet een gewoon Google-account zijn, geen serviceaccount.",
+        "afterConnect": true
+      },
+      {
+        "id": "reduce-access",
+        "title": "Toegang terugzetten naar alleen lezen",
+        "instruction": "Zet in Merchant Center (Instellingen → Mensen en toegang) de toegang van het serviceaccount terug: vink Alleen lezen en Prestaties en inzichten aan en haal Beheerder weg. Prestaties en inzichten is nodig voor de klikken en vertoningen (free_listing_performance). Zet daarna in Tailr Core de functie register_gcp_project uit; hij is niet meer nodig.",
+        "url": "https://merchants.google.com/mc/users",
+        "afterConnect": true
+      }
+    ]
+  },
+  "limits": {
+    "perMinute": 120,
+    "concurrency": 3,
+    "cacheTtlSeconds": 600,
+    "note": "Merchant API: Google publiceert geen vaste aantallen. Er is per groep van methoden een daglimiet en een limiet per minuut, die Google zelf instelt (voor producten ongeveer twee keer het aantal producten per dag); de daglimiet begint om 12:00 UTC opnieuw. Te veel geeft 429 RESOURCE_EXHAUSTED. De actuele limieten staan per account in de Quota-API van de Merchant API. Gewijzigde producten zijn na enkele minuten zichtbaar."
+  },
+  "type": "rest",
+  "baseUrl": "https://merchantapi.googleapis.com",
+  "hosts": ["oauth2.googleapis.com"],
+  "auth": {
+    "type": "oauth2",
+    "flow": "jwt_bearer",
+    "tokenUrl": "https://oauth2.googleapis.com/token",
+    "scopes": ["https://www.googleapis.com/auth/content"],
+    "assertion": { "fromJsonKey": "{{SERVICE_ACCOUNT_KEY}}" }
+  },
+  "tools": [
+    {
+      "name": "list_accounts",
+      "title": { "nl": "Merchant Center-accounts", "en": "Merchant Center accounts" },
+      "summary": {
+        "nl": "Laat zien bij welke Merchant Center-accounts het serviceaccount kan.",
+        "en": "Shows which Merchant Center accounts the service account can access."
+      },
+      "description": "Merchant Center-accounts waar het serviceaccount toegang toe heeft: per account name (accounts/123), accountId, accountName, timeZone, languageCode en testAccount. Gebruik accountId als account bij de andere functies. Een leeg antwoord {} betekent: er zijn er geen; het serviceaccount is dan nergens als gebruiker toegevoegd.",
+      "level": "read",
+      "method": "GET",
+      "path": "/accounts/v1/accounts",
+      "params": {
+        "pageSize": { "in": "query", "type": "integer", "description": "Aantal accounts per pagina, hooguit 500 (standaard 250)" },
+        "pageToken": { "in": "query", "description": "nextPageToken uit het vorige antwoord" }
+      },
+      "cacheTtlSeconds": 3600
+    },
+    {
+      "name": "product_status_summary",
+      "title": { "nl": "Samenvatting productstatus", "en": "Product status summary" },
+      "summary": {
+        "nl": "Hoeveel producten actief, in behandeling, afgekeurd of bijna verlopen zijn, per bestemming en land, met de meest voorkomende meldingen.",
+        "en": "How many products are active, pending, disapproved or expiring, per destination and country, with the most common issues."
+      },
+      "description": "Samenvatting van de productstatus per bestemming (reportingContext, bijv. FREE_LISTINGS of SHOPPING_ADS) en land: aggregateProductStatuses met per regel reportingContext, country, stats (activeCount, pendingCount, disapprovedCount, expiringCount; getallen als tekst) en itemLevelIssues (code, severity DISAPPROVED/DEMOTED/NOT_IMPACTED, resolution MERCHANT_ACTION of PENDING_PROCESSING, attribute, description, detail, documentationUri, productCount). Filter op bestemming en land met filter, bijv. reporting_context = \"FREE_LISTINGS\" AND country = \"NL\" (alleen deze twee velden, met AND). Bladeren met pageToken. Werkt niet op een geavanceerd account (MCA): vraag het dan per subaccount op. Voor de producten zelf: list_product_issues.",
+      "level": "read",
+      "method": "GET",
+      "path": "/issueresolution/v1/accounts/{account}/aggregateProductStatuses",
+      "params": {
+        "account": { "in": "path", "description": "Merchant Center-ID; standaard het ingestelde account", "default": "{{MERCHANT_ID}}" },
+        "filter": { "in": "query", "description": "Bijv. reporting_context = \"FREE_LISTINGS\" AND country = \"NL\"" },
+        "pageSize": { "in": "query", "type": "integer", "description": "Regels per pagina, hooguit 250 (standaard 25)" },
+        "pageToken": { "in": "query", "description": "nextPageToken uit het vorige antwoord" }
+      }
+    },
+    {
+      "name": "search_reports",
+      "title": { "nl": "Rapport opvragen", "en": "Search reports" },
+      "summary": {
+        "nl": "Vraagt een rapport op uit Merchant Center met een eigen query, bijvoorbeeld prestaties per product.",
+        "en": "Runs a Merchant Center report with a custom query, for example performance per product."
+      },
+      "description": "Rapport met de Merchant Center Query Language, bijv. SELECT offer_id, title, impressions, clicks, click_through_rate FROM product_performance_view WHERE date BETWEEN '2026-11-01' AND '2026-11-30' AND marketing_method = 'ORGANIC' ORDER BY clicks DESC LIMIT 50. Een voorwaarde op date is verplicht; voorwaarden alleen met AND; geen SELECT *; minstens één metric. marketing_method ORGANIC = gratis vermeldingen, ADS = advertenties. Antwoord: results (per rij bijv. productPerformanceView met offerId, title, impressions en clicks als tekst, clickThroughRate als getal, date als {year, month, day}) en nextPageToken. Gebruik voor klikken en vertoningen van de gratis vermeldingen liever free_listing_performance; dit is voor andere vragen. Vraagt de toegang Prestaties en inzichten voor het serviceaccount.",
+      "level": "read",
+      "method": "POST",
+      "readsWithPost": true,
+      "path": "/reports/v1/accounts/{account}/reports:search",
+      "params": {
+        "account": { "in": "path", "description": "Merchant Center-ID; standaard het ingestelde account", "default": "{{MERCHANT_ID}}" },
+        "query": { "in": "body", "required": true, "description": "De query in Merchant Center Query Language" },
+        "pageSize": { "in": "body", "type": "integer", "description": "Rijen per pagina (standaard 1.000)" },
+        "pageToken": { "in": "body", "description": "nextPageToken uit het vorige antwoord" }
+      }
+    },
+    {
+      "name": "register_gcp_project",
+      "title": { "nl": "Project registreren", "en": "Register project" },
+      "summary": {
+        "nl": "Registreert het Google Cloud-project eenmalig bij het Merchant Center-account; nodig voor de rest.",
+        "en": "Registers the Google Cloud project with the Merchant Center account once; needed for everything else."
+      },
+      "description": "Alleen voor het instellen van de koppeling: registreert het Google Cloud-project van het serviceaccount eenmalig bij het Merchant Center-account (developerRegistration:registerGcp). Zonder registratie geeft Google bij elke functie 401 'not registered'. Vraagt tijdelijk de toegang Beheerder voor het serviceaccount. developerEmail is een gewoon Google-account (geen serviceaccount) dat meldingen over de API krijgt. Gebruik dit niet in een gewoon gesprek: de beheerder doet het één keer en zet de functie daarna uit.",
+      "level": "admin",
+      "confirmationRequired": true,
+      "method": "POST",
+      "path": "/accounts/v1/accounts/{account}/developerRegistration:registerGcp",
+      "params": {
+        "account": { "in": "path", "description": "Merchant Center-ID; standaard het ingestelde account", "default": "{{MERCHANT_ID}}" },
+        "developerEmail": { "in": "body", "description": "Optioneel: e-mailadres van een Google-account dat meldingen over de API krijgt" }
+      }
+    }
+  ],
+  "scripts": [
+    {
+      "name": "list_products",
+      "title": { "nl": "Producten", "en": "Products" },
+      "summary": {
+        "nl": "Producten zoals Google ze kent, met prijs, beschikbaarheid en of ze goedgekeurd zijn.",
+        "en": "Products as Google knows them, with price, availability and whether they are approved."
+      },
+      "description": "Producten zoals Google ze verwerkt heeft, één pagina per aanroep (page_size, standaard 50, hooguit 250; volgende pagina met next_page_token). Per product: id (te gebruiken als sleutel), offer_id (het id uit de feed, meestal de SKU of het product-id van de winkel), content_language, feed_label, title, link, image_link, price en sale_price ({value, currency}), availability, brand, gtins, mpn, status (approved, pending of disapproved: afgekeurd voor minstens één bestemming of land), destinations (per reporting_context de landen in approved, pending en disapproved), issue_count, last_update en expires. Voor de meldingen en redenen: list_product_issues; voor aantallen: product_status_summary.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_products.ts",
+      "uses": [],
+      "requests": [{ "method": "GET", "path": "/products/v1/accounts/*/products" }],
+      "params": {
+        "account": { "in": "body", "type": "string", "description": "Merchant Center-ID; standaard het ingestelde account" },
+        "page_size": { "in": "body", "type": "integer", "description": "Aantal producten, 1 tot 250 (standaard 50)" },
+        "page_token": { "in": "body", "type": "string", "description": "next_page_token uit het vorige antwoord" }
+      },
+      "limits": { "maxCalls": 1, "timeoutSeconds": 30 }
+    },
+    {
+      "name": "list_product_issues",
+      "title": { "nl": "Afgekeurde producten", "en": "Product issues" },
+      "summary": {
+        "nl": "Welke producten Google afkeurt of minder toont, met per product de reden en wat je eraan doet.",
+        "en": "Which products Google disapproves or demotes, with the reason and fix per product."
+      },
+      "description": "Producten met meldingen van Google. severity: disapproved (alleen afkeuringen), impacted (standaard: afgekeurd of minder getoond, DEMOTED) of all (ook meldingen zonder gevolg). reporting_context beperkt tot één bestemming, bijv. FREE_LISTINGS (gratis vermeldingen) of SHOPPING_ADS. Bladert zelf door alle producten tot max_products (standaard 2.000, hooguit 10.000); complete = false als er meer zijn. Antwoord: scanned, complete, products_with_issues, by_issue (per code en ernst het aantal producten, meeste eerst) en products (hooguit limit, afgekeurd eerst): id, offer_id, title, link, status, destinations en issues met code, severity, reporting_context, attribute (het veld in de feed), description, detail (de reden), resolution, countries en documentation (link naar de uitleg van Google).",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_product_issues.ts",
+      "uses": [],
+      "requests": [{ "method": "GET", "path": "/products/v1/accounts/*/products" }],
+      "params": {
+        "account": { "in": "body", "type": "string", "description": "Merchant Center-ID; standaard het ingestelde account" },
+        "severity": { "in": "body", "type": "string", "enum": ["disapproved", "impacted", "all"], "description": "Welke meldingen: disapproved, impacted (standaard) of all" },
+        "reporting_context": { "in": "body", "type": "string", "description": "Alleen meldingen voor deze bestemming, bijv. FREE_LISTINGS of SHOPPING_ADS" },
+        "limit": { "in": "body", "type": "integer", "description": "Hoeveel producten in het antwoord, 1 tot 500 (standaard 100)" },
+        "max_products": { "in": "body", "type": "integer", "description": "Hoeveel producten hoogstens doorzoeken, 1 tot 10.000 (standaard 2.000)" }
+      },
+      "limits": { "maxCalls": 12, "timeoutSeconds": 120 }
+    },
+    {
+      "name": "free_listing_performance",
+      "title": { "nl": "Prestaties gratis vermeldingen", "en": "Free listing performance" },
+      "summary": {
+        "nl": "Klikken en vertoningen uit de gratis vermeldingen in Google over een periode, per product, per dag of in totaal.",
+        "en": "Clicks and impressions from the free listings in Google over a period, per product, per day or in total."
+      },
+      "description": "Vertoningen en klikken uit de gratis vermeldingen (marketing_method ORGANIC, dus geen advertenties) over een periode, met de doorklikratio (ctr = clicks / impressions, als fractie). group_by: product (standaard; per offer_id met title, meeste klikken eerst, hooguit limit rijen), date (per dag; dagen zonder vertoningen laat Google weg) of total (alleen totals). offer_ids beperkt tot bepaalde producten (offer_id uit list_products, hooguit 100). Datums JJJJ-MM-DD in de tijdzone van het account. Antwoord: totals {impressions, clicks, ctr}, rows, row_count, truncated en complete (false als max_rows eerder kwam dan het einde; de totalen zijn dan onvolledig). Vraagt de toegang Prestaties en inzichten voor het serviceaccount.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/free_listing_performance.ts",
+      "uses": ["search_reports"],
+      "requests": [],
+      "params": {
+        "account": { "in": "body", "type": "string", "description": "Merchant Center-ID; standaard het ingestelde account" },
+        "start_date": { "in": "body", "type": "string", "required": true, "description": "Eerste dag, JJJJ-MM-DD (inclusief)" },
+        "end_date": { "in": "body", "type": "string", "required": true, "description": "Laatste dag, JJJJ-MM-DD (inclusief)" },
+        "group_by": { "in": "body", "type": "string", "enum": ["product", "date", "total"], "description": "product (standaard), date of total" },
+        "offer_ids": { "in": "body", "type": "array", "description": "Alleen deze producten (offer_id), hooguit 100" },
+        "limit": { "in": "body", "type": "integer", "description": "Bij group_by product: hoeveel producten in het antwoord, 1 tot 1.000 (standaard 100)" },
+        "max_rows": { "in": "body", "type": "integer", "description": "Plafond voor het aantal rijen van Google, standaard 10.000 (hooguit 20.000)" }
+      },
+      "limits": { "maxCalls": 21, "timeoutSeconds": 120 }
+    }
+  ]
+}

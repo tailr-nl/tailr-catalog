@@ -22,6 +22,11 @@
       "version": "0.7.3"
     },
     {
+      "id": "google-merchant-center",
+      "file": "google-merchant-center/connector.json",
+      "version": "0.1.0"
+    },
+    {
       "id": "google-search-console",
       "file": "google-search-console/connector.json",
       "version": "0.5.3"
@@ -40,6 +45,11 @@
       "id": "mollie",
       "file": "mollie/connector.json",
       "version": "2.1.0"
+    },
+    {
+      "id": "pinterest",
+      "file": "pinterest/connector.json",
+      "version": "0.1.0"
     },
     {
       "id": "woocommerce",
