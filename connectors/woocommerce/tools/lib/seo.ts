@@ -1,4 +1,5 @@
 import type { Row } from "./orders";
+import { FAQ_MAX, shapeFaqItems } from "./posts";
 
 /**
  * Gedeeld door get_seo en set_seo. Beide spreken de route `kph/seo` aan (onder wc/v3, zodat de
@@ -57,6 +58,16 @@ export function shape(d: Row): Row {
     max: { titel: TITLE_MAX, omschrijving: DESCRIPTION_MAX },
     advies: { titel: 60, omschrijving: 155 },
   };
+  // FAQ (sinds 0.18.0, KPH SEO 0.5.0): null bij een categorie van de blog, waar geen FAQ kan.
+  out.faq = d.faq && typeof d.faq === "object"
+    ? {
+        vragen: shapeFaqItems(d.faq.vragen),
+        tonen: d.faq.tonen === true,
+        bron: ["eigen", "rank_math", "geen"].includes(d.faq.bron) ? d.faq.bron : null,
+        rank_math: shapeFaqItems(d.faq.rank_math),
+        max: FAQ_MAX,
+      }
+    : null;
   if (d.was && typeof d.was === "object") out.was = { titel: short(d.was.titel, 400) ?? "", omschrijving: short(d.was.omschrijving, 800) ?? "" };
   if (typeof d.gewijzigd === "boolean") out.gewijzigd = d.gewijzigd;
   return out;
@@ -66,6 +77,6 @@ export function shape(d: Row): Row {
 export function fail(ctx: any, e: any, what: Row): never {
   const where = what.path ?? `${what.type} ${what.id}`;
   if (e?.status === 404) ctx.fail("not_found", `Nothing found for ${where}, or the shop does not have the plugin that provides wc/v3/kph/seo`);
-  if (e?.status === 400) ctx.fail("invalid_input", `The shop refused ${where}: check type, id or path, and the length of the texts`);
+  if (e?.status === 400) ctx.fail("invalid_input", `The shop refused ${where}: ${String(e?.message ?? "check type, id or path, and the length of the texts").slice(0, 300)}`);
   throw e;
 }

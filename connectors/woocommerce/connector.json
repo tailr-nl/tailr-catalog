@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "create_quote makes a custom quote as an unpaid order with a payment link, without e-mailing the customer, and get_quote reads it back (also by operation_id). These need a small plugin in the shop; see the README.",
-      "nl": "create_quote maakt een offerte op maat als onbetaalde bestelling met een betaallink, zonder de klant te mailen, en get_quote leest hem terug (ook op operation_id). Hiervoor is een kleine plug-in in de shop nodig; zie de README."
+      "en": "Blog posts: list_posts, get_post, save_post (only as a draft or scheduled) and publish_post as a separate step. get_seo and set_seo now also handle a FAQ per page, product or category (FAQPage schema). list_ai_visits shows which pages AI assistants fetched, per day. These need a small plugin in the shop; see the README.",
+      "nl": "Blogberichten: list_posts, get_post, save_post (alleen als concept of ingepland) en publish_post als aparte stap. get_seo en set_seo doen nu ook een FAQ per pagina, product of categorie (FAQPage-schema). list_ai_visits toont per dag welke pagina's AI-assistenten ophaalden. Hiervoor is een kleine plug-in in de shop nodig; zie de README."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -1605,8 +1605,8 @@
         "nl": "De titel en omschrijving die Google van een pagina, product of categorie ziet, en waar ze vandaan komen.",
         "en": "The title and description Google sees for a page, product or category, and where they come from."
       },
-      "description": "De titel en omschrijving voor Google (SEO) van één pagina, bericht, product of categorie, aan te wijzen met path of met type en id. titel_nu en omschrijving_nu zijn wat de site nu toont. titel en omschrijving geven de eigen waarde van de shop (eigen, leeg = niet ingevuld) en de bron van wat er nu staat: eigen, rank_math (oude waarde uit Rank Math) of sjabloon. advies: Google toont ongeveer 60 tekens titel en 155 tekens omschrijving. Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/seo geeft (zie README); anders not_found. Zetten: set_seo.",
-      "version": "0.1.0",
+      "description": "De titel en omschrijving voor Google (SEO) van één pagina, bericht, product of categorie, aan te wijzen met path of met type en id. titel_nu en omschrijving_nu zijn wat de site nu toont. titel en omschrijving geven de eigen waarde van de shop (eigen, leeg = niet ingevuld) en de bron van wat er nu staat: eigen, rank_math (oude waarde uit Rank Math) of sjabloon. advies: Google toont ongeveer 60 tekens titel en 155 tekens omschrijving. Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/seo geeft (zie README); anders not_found. faq (bij pagina's, berichten, producten en productcategorieën, anders null): de eigen vragen met antwoord (vragen), of ze zichtbaar op de pagina staan (tonen), en waar het FAQPage-schema nu vandaan komt (bron: eigen, rank_math of geen; rank_math = de oude vragen uit Rank Math). Zetten: set_seo.",
+      "version": "0.2.0",
       "level": "read",
       "file": "tools/get_seo.ts",
       "uses": [],
@@ -1649,11 +1649,11 @@
         "en": "Set title and description"
       },
       "summary": {
-        "nl": "Zet de titel en omschrijving voor Google van een pagina, product of categorie.",
-        "en": "Sets the title and description for Google of a page, product or category."
+        "nl": "Zet de titel en omschrijving voor Google, en de FAQ, van een pagina, product of categorie.",
+        "en": "Sets the title and description for Google, and the FAQ, of a page, product or category."
       },
-      "description": "Zet de eigen titel en/of omschrijving voor Google (SEO) van één pagina, bericht, product of categorie, aan te wijzen met path of met type en id (zie get_seo). Alleen wat je meegeeft verandert; \"\" haalt de eigen waarde weg, dan toont de site weer de oude waarde of het sjabloon. Hooguit 180 tekens titel en 500 omschrijving; Google toont ongeveer 60 en 155. Variabelen zoals %sep% en %sitename% werken. Het antwoord geeft wat de site nu toont (titel_nu, omschrijving_nu) en wat hij eerst toonde (was). Laat de gebruiker de nieuwe tekst eerst zien: de wijziging staat meteen live. Werkt alleen met de plug-in die de route wc/v3/kph/seo geeft (zie README).",
-      "version": "0.1.0",
+      "description": "Zet de eigen titel en/of omschrijving voor Google (SEO) van één pagina, bericht, product of categorie, aan te wijzen met path of met type en id (zie get_seo), en/of de eigen FAQ. Alleen wat je meegeeft verandert; \"\" haalt de eigen waarde weg, dan toont de site weer de oude waarde of het sjabloon. Hooguit 180 tekens titel en 500 omschrijving; Google toont ongeveer 60 en 155. Variabelen zoals %sep% en %sitename% werken. faq vervangt de hele eigen FAQ (hooguit 20 vragen; [] haalt hem weg, dan geldt weer de oude FAQ uit Rank Math als die er is); alleen bij pagina's, berichten, producten en productcategorieën. De shop zet hem als FAQPage-schema op de pagina. faq_visible = true zet de vragen ook zichtbaar onder de inhoud; Google wil dat FAQ-schema op de pagina te lezen is, dus zet het aan tenzij de vragen al in de tekst staan. Verzin geen antwoorden: alleen feiten die de gebruiker of de site geeft. Het antwoord geeft wat de site nu toont (titel_nu, omschrijving_nu, faq) en wat hij eerst toonde (was). Laat de gebruiker de nieuwe tekst eerst zien: de wijziging staat meteen live. Werkt alleen met de plug-in die de route wc/v3/kph/seo geeft (zie README).",
+      "version": "0.2.0",
       "level": "write",
       "file": "tools/set_seo.ts",
       "uses": [],
@@ -1692,6 +1692,35 @@
           "in": "body",
           "type": "string",
           "description": "Nieuwe omschrijving voor Google (hooguit 500 tekens, liefst 155); \"\" = eigen omschrijving weghalen. Weglaten = niet veranderen."
+        },
+        "faq": {
+          "in": "body",
+          "type": "array",
+          "description": "De hele eigen FAQ: [{ question, answer }], hooguit 20. [] = eigen FAQ weghalen. Weglaten = niet veranderen.",
+          "schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "question": {
+                  "type": "string",
+                  "description": "De vraag, één regel (hooguit 300 tekens)."
+                },
+                "answer": {
+                  "type": "string",
+                  "description": "Het antwoord (hooguit 3000 tekens). Eenvoudige HTML mag: p, br, ul, ol, li, strong, em, a."
+                }
+              },
+              "required": [
+                "question",
+                "answer"
+              ]
+            }
+          }
+        },
+        "faq_visible": {
+          "in": "body",
+          "type": "boolean",
+          "description": "true = de FAQ zichtbaar onder de inhoud van de pagina (bij een categorie onder de producten); false = alleen in het schema. Weglaten = niet veranderen."
         }
       },
       "limits": {
@@ -2005,6 +2034,357 @@
           "in": "body",
           "type": "string",
           "description": "De operation_id die je aan create_quote gaf."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "list_posts",
+      "title": {
+        "nl": "Blogberichten",
+        "en": "Blog posts"
+      },
+      "summary": {
+        "nl": "Berichten van de blog van de shop, met status, datum, categorieën en afbeelding.",
+        "en": "Posts of the shop's blog, with status, date, categories and image."
+      },
+      "description": "Berichten van de blog van de shop (WordPress-berichten, bijv. de Kennisbank; geen pagina's of producten), nieuwste eerst, zonder de inhoud: id, titel, slug, status (publish, draft, future = ingepland, pending, private), datum (bij future: wanneer hij live gaat), link, samenvatting (samenvatting_eigen = false: automatisch uit de tekst), categorieen, afbeelding (uitgelichte afbeelding met id en url) en bron (naam werkplek en id als het bericht uit de werkplek komt, anders null). Filters: status, category (id), search, source = workplace (alleen berichten uit de werkplek). meer = true: er is een volgende pagina (page). De inhoud: get_post. Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/berichten geeft (zie README).",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_posts.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/kph/berichten"
+        }
+      ],
+      "params": {
+        "status": {
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "publish",
+            "draft",
+            "future",
+            "pending",
+            "private",
+            "any"
+          ],
+          "description": "any (standaard), publish, draft, future (ingepland), pending of private."
+        },
+        "category": {
+          "in": "body",
+          "type": "integer",
+          "description": "Alleen berichten in deze categorie (id uit categorieen), inclusief subcategorieën."
+        },
+        "search": {
+          "in": "body",
+          "type": "string",
+          "description": "Zoeken in titel en tekst."
+        },
+        "source": {
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "workplace"
+          ],
+          "description": "workplace = alleen berichten die uit de werkplek komen (save_post met workplace_id)."
+        },
+        "page": {
+          "in": "body",
+          "type": "integer",
+          "description": "Pagina, vanaf 1."
+        },
+        "per_page": {
+          "in": "body",
+          "type": "integer",
+          "description": "Aantal per pagina, 1 tot 100 (standaard 20)."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "get_post",
+      "title": {
+        "nl": "Blogbericht bekijken",
+        "en": "View blog post"
+      },
+      "summary": {
+        "nl": "Eén bericht van de blog, met de tekst, SEO-titel en -omschrijving en FAQ.",
+        "en": "One blog post, with its text, SEO title and description and FAQ."
+      },
+      "description": "Eén bericht van de blog van de shop: alles uit list_posts, plus inhoud (de tekst als HTML), seo (de eigen titel en omschrijving voor Google; leeg = het sjabloon van de site), faq (vragen en of ze zichtbaar zijn) en beheer_url (het bericht in WordPress). Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/berichten geeft (zie README).",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_post.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/kph/berichten/*"
+        }
+      ],
+      "params": {
+        "id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Het bericht (id uit list_posts)."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "save_post",
+      "title": {
+        "nl": "Blogbericht als concept bewaren",
+        "en": "Save blog post as draft"
+      },
+      "summary": {
+        "nl": "Maakt een blogbericht als concept of ingepland, of werkt een concept bij; publiceert nooit.",
+        "en": "Creates a blog post as a draft or scheduled, or updates a draft; never publishes."
+      },
+      "description": "Maakt een bericht op de blog van de shop, of werkt een bestaand concept of ingepland bericht bij (id). Altijd als concept (status draft, standaard) of ingepland (status future met date: WordPress publiceert het dan zelf op die datum; noem dat tegen de gebruiker en wacht op een ja). Publiceren kan hier niet: dat is publish_post. Een gepubliceerd bericht weigert de shop (conflict); dat pas je aan in WordPress. Nieuw: title is verplicht. Bijwerken: alleen wat je meegeeft verandert. content is gewone HTML (h2, p, ul, a, img; geen scripts, geen paginabouwer). featured_image_id of featured_image_url: een afbeelding uit de eigen mediabibliotheek van de shop (0 of \"\" = weghalen); uploaden kan niet. categories: ids van blogcategorieën (uit list_posts). seo_title en seo_description zijn de titel en omschrijving voor Google (zoals set_seo). faq en faq_visible: zoals bij set_seo. workplace_id: het id van dit bericht in de werkplek; bij een nieuw bericht met een workplace_id die al bestaat geeft de shop dat bericht terug (bestaand: true) en maakt hij geen tweede. Het antwoord is het bericht zoals get_post, met aangemaakt. Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/berichten geeft (zie README).",
+      "version": "0.1.0",
+      "level": "write",
+      "file": "tools/save_post.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/kph/berichten"
+        },
+        {
+          "method": "POST",
+          "path": "/kph/berichten/*"
+        }
+      ],
+      "params": {
+        "id": {
+          "in": "body",
+          "type": "integer",
+          "description": "Bestaand concept of ingepland bericht om bij te werken. Weglaten = nieuw bericht."
+        },
+        "title": {
+          "in": "body",
+          "type": "string",
+          "description": "Titel (hooguit 200 tekens). Verplicht bij een nieuw bericht."
+        },
+        "content": {
+          "in": "body",
+          "type": "string",
+          "description": "De tekst als HTML."
+        },
+        "excerpt": {
+          "in": "body",
+          "type": "string",
+          "description": "Samenvatting (hooguit 1000 tekens); \"\" = automatisch uit de tekst."
+        },
+        "slug": {
+          "in": "body",
+          "type": "string",
+          "description": "Laatste deel van het adres, kleine letters, cijfers en streepjes, bijv. krabpaal-kiezen. Weglaten = uit de titel."
+        },
+        "categories": {
+          "in": "body",
+          "type": "array",
+          "description": "Ids van blogcategorieën (hooguit 10); vervangt de huidige.",
+          "schema": {
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "featured_image_id": {
+          "in": "body",
+          "type": "integer",
+          "description": "Uitgelichte afbeelding: id uit de mediabibliotheek van de shop; 0 = weghalen."
+        },
+        "featured_image_url": {
+          "in": "body",
+          "type": "string",
+          "description": "In plaats van het id: het adres van een afbeelding in de mediabibliotheek van de shop (ook een verkleinde versie); \"\" = weghalen."
+        },
+        "status": {
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "draft",
+            "future"
+          ],
+          "description": "draft = concept (standaard bij een nieuw bericht); future = ingepland op date."
+        },
+        "date": {
+          "in": "body",
+          "type": "string",
+          "description": "Alleen bij status future: wanneer het bericht live gaat, ISO 8601, bijv. 2027-01-15T09:00:00+01:00 (zonder tijdzone: die van de shop)."
+        },
+        "seo_title": {
+          "in": "body",
+          "type": "string",
+          "description": "Titel voor Google (hooguit 180 tekens, liefst 60); \"\" = het sjabloon."
+        },
+        "seo_description": {
+          "in": "body",
+          "type": "string",
+          "description": "Omschrijving voor Google (hooguit 500 tekens, liefst 155); \"\" = het sjabloon."
+        },
+        "faq": {
+          "in": "body",
+          "type": "array",
+          "description": "De hele FAQ van het bericht: [{ question, answer }], hooguit 20; [] = weghalen.",
+          "schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "question": {
+                  "type": "string",
+                  "description": "De vraag, één regel (hooguit 300 tekens)."
+                },
+                "answer": {
+                  "type": "string",
+                  "description": "Het antwoord (hooguit 3000 tekens). Eenvoudige HTML mag: p, br, ul, ol, li, strong, em, a."
+                }
+              },
+              "required": [
+                "question",
+                "answer"
+              ]
+            }
+          }
+        },
+        "faq_visible": {
+          "in": "body",
+          "type": "boolean",
+          "description": "true = de FAQ zichtbaar onder de tekst."
+        },
+        "workplace_id": {
+          "in": "body",
+          "type": "string",
+          "description": "Id van het bericht in de werkplek (1 tot 100 letters, cijfers, ., :, - of _)."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "publish_post",
+      "title": {
+        "nl": "Blogbericht publiceren",
+        "en": "Publish blog post"
+      },
+      "summary": {
+        "nl": "Zet een concept of ingepland blogbericht nu live op de site.",
+        "en": "Puts a draft or scheduled blog post live on the site now."
+      },
+      "description": "Publiceert een concept of ingepland bericht van de blog van de shop nu: het staat daarna voor iedereen op de site, met de datum van nu. Alleen met confirm: true. Laat de gebruiker eerst titel en tekst zien (get_post) en wacht op een uitdrukkelijk ja; publiceer nooit op eigen initiatief. Een bericht dat al gepubliceerd is blijft zoals het is (al_gepubliceerd: true). De shop weigert een bericht zonder titel of tekst. Terugdraaien kan alleen in WordPress. Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/berichten geeft (zie README).",
+      "version": "0.1.0",
+      "level": "write",
+      "file": "tools/publish_post.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/kph/berichten/*/publiceren"
+        }
+      ],
+      "params": {
+        "id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Het bericht (id uit list_posts of save_post)."
+        },
+        "confirm": {
+          "in": "body",
+          "type": "boolean",
+          "required": true,
+          "description": "Moet true zijn: de gebruiker heeft gezegd dat het bericht live mag."
+        }
+      },
+      "idempotent": true,
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "list_ai_visits",
+      "title": {
+        "nl": "Opgevraagd door AI",
+        "en": "Fetched by AI"
+      },
+      "summary": {
+        "nl": "Welke pagina's AI-assistenten zoals ChatGPT, Claude en Perplexity ophaalden, per dag.",
+        "en": "Which pages AI assistants such as ChatGPT, Claude and Perplexity fetched, per day."
+      },
+      "description": "Hoe vaak AI-bezoekers pagina's van de shop ophaalden, over een periode (from tot en met to, hooguit 400 dagen; de shop bewaart 400 dagen). soort is de bezoeker: chatgpt-user, claude-user, perplexity-user, mistralai-user en duckassistbot halen een pagina op omdat iemand nu iets vraagt (doel gebruiker); oai-searchbot, claude-searchbot en perplexitybot bouwen de zoekindex van een AI-dienst (zoeken); gptbot en claudebot verzamelen tekst voor training. Gewone zoekmachines (Google, Bing) tellen niet mee. group: day_path (standaard, per dag, soort en pad), path (per pad en soort over de hele periode, met dagen en laatst) of day (per dag en soort, met paginas). Filters: agent, path. totaal en per_soort tellen over de hele periode; afgekapt = true: meer dan 5000 rijen, kies een kortere periode of een andere group. geteld_sinds: vanaf die dag telt de shop. Alleen datum, soort, pad en aantal: geen IP-adres, geen querystring. Wat een cache vóór de shop beantwoordt, telt niet mee. Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/ai-bezoek geeft (zie README).",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_ai_visits.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/kph/ai-bezoek"
+        }
+      ],
+      "params": {
+        "from": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Eerste dag, YYYY-MM-DD."
+        },
+        "to": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Laatste dag, YYYY-MM-DD."
+        },
+        "group": {
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "day_path",
+            "path",
+            "day"
+          ],
+          "description": "day_path (standaard), path of day."
+        },
+        "agent": {
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "chatgpt-user",
+            "oai-searchbot",
+            "gptbot",
+            "claude-user",
+            "claude-searchbot",
+            "claudebot",
+            "perplexity-user",
+            "perplexitybot",
+            "mistralai-user",
+            "duckassistbot"
+          ],
+          "description": "Alleen deze soort bezoeker."
+        },
+        "path": {
+          "in": "body",
+          "type": "string",
+          "description": "Alleen dit pad, bijv. /product/naam/."
         }
       },
       "limits": {

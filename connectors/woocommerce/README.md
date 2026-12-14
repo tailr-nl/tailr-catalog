@@ -16,8 +16,8 @@ Gebaseerd op de openbare REST API van WooCommerce; beschrijvingen zijn eigen tek
 
 | Niveau | Functies |
 | --- | --- |
-| `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, `get_dispatch_plan`, `list_maker_fees`, `list_order_sources`, `get_quote`, en voor Apps (API) `list_orders_with_names` |
-| `write` | `create_order`, `create_quote`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `set_dispatch_date`, `update_order_status`, `add_order_note`, `update_product` |
+| `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, `get_dispatch_plan`, `list_maker_fees`, `list_order_sources`, `get_quote`, `list_posts`, `get_post`, `list_ai_visits`, en voor Apps (API) `list_orders_with_names` |
+| `write` | `create_order`, `create_quote`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `set_dispatch_date`, `update_order_status`, `add_order_note`, `update_product`, `save_post`, `publish_post` |
 | `admin` | `delete_product` (met bevestiging) |
 
 ## Een bestelling klaarzetten
@@ -96,6 +96,32 @@ Plugins zetten eigen gegevens op een bestelling of op een regel: wie het product
 
 `list_custom_requests` geeft sinds 0.2.0 ook `herkomst` (`{ type, bron, medium }` of null), uit KPH SEO 0.4.1 en kph-maatwerk 1.2.0. Hij neemt alleen deze velden over, ook als de route meer zou geven. `set_seo` zet de tekst meteen live; laat de gebruiker hem eerst zien.
 
+## FAQ bij een pagina, product of categorie (plug-in van de shop)
+
+Sinds 0.18.0 (KPH SEO 0.5.0) doen `get_seo` en `set_seo` ook de eigen FAQ van een pagina, bericht, product of productcategorie. De shop zet die als `FAQPage`-schema op de pagina en, als `faq_tonen` aan staat, zichtbaar onder de inhoud (bij een categorie onder de producten). Een eigen FAQ gaat vóór een oude FAQ uit Rank Math.
+
+- `GET /kph/seo` geeft daarnaast `faq: { vragen: [{ vraag, antwoord }], tonen, bron, rank_math: [{ vraag, antwoord }], max }`, of `faq: null` bij een categorie van de blog. `bron` is `eigen`, `rank_math` of `geen`: waar het schema de vragen nu vandaan haalt.
+- `POST /kph/seo` neemt ook `faq` (de hele lijst, hooguit 20; `[]` haalt hem weg) en `faq_tonen` (true/false). Een antwoord mag eenvoudige HTML hebben (p, br, ul, ol, li, strong, em, a); de route filtert de rest weg. `set_seo` vraagt `faq` als `[{ question, answer }]` en zet die om.
+
+Google wil dat FAQ-schema ook op de pagina te lezen is: zet `faq_visible` aan, tenzij de vragen al in de tekst staan.
+
+## Blogberichten (plug-in van de shop)
+
+`list_posts`, `get_post`, `save_post` en `publish_post` gebruiken de route `wc/v3/kph/berichten` van dezelfde plug-in (bij Krabpalenvanhout.nl: KPH SEO 0.5.0). Zonder die plug-in geven ze `not_found`. Het gaat om berichten van WordPress (posttype `post`, de blog), niet om pagina's of producten.
+
+- `GET /kph/berichten?page=&per_page=&status=publish|draft|future|pending|private|any&categorie=&zoek=&bron=werkplek`: `{ berichten: [{ id, titel, slug, status, datum, datum_gmt, gewijzigd, link, samenvatting, samenvatting_eigen, categorieen: [{ id, naam, slug }], afbeelding: { id, url, alt } | null, bron: { naam, id } | null }], totaal, paginas }`. Rechten: `edit_posts`, per bericht `edit_post`.
+- `GET /kph/berichten/<id>`: hetzelfde, plus `inhoud` (HTML), `seo: { titel, omschrijving }` (de eigen waarden), `faq: { vragen, tonen }` en `beheer_url`.
+- `POST /kph/berichten` (nieuw) of `POST /kph/berichten/<id>` (bijwerken) met `titel`, `inhoud`, `samenvatting`, `slug`, `categorieen` (ids), `afbeelding_id` of `afbeelding_url` (uit de eigen mediabibliotheek; 0 of `""` = weg), `status` (`draft` of `future`), `datum` (ISO 8601, alleen bij `future`), `seo_titel`, `seo_omschrijving`, `faq`, `faq_tonen` en `werkplek_id`. Geeft het bericht zoals `GET`, plus `aangemaakt` en `bestaand`. De route publiceert nooit: `publish` kan hier niet, en een gepubliceerd bericht weigert hij (409). Een nieuw bericht met een `werkplek_id` die al bestaat geeft dat bericht terug (`bestaand: true`) zonder iets te wijzigen. Rechten: `edit_posts` (nieuw) of `edit_post` (bijwerken), en `publish_posts` voor `future`.
+- `POST /kph/berichten/<id>/publiceren` met `{ bevestigd: true }`: publiceert een concept of ingepland bericht nu (de datum wordt nu). Al gepubliceerd: `al_gepubliceerd: true`, niets veranderd. Rechten: `edit_post` en `publish_posts`.
+
+Publiceren is bewust een aparte functie (`publish_post`, niveau *write*, met `confirm: true`), zodat de beheerder er in Tailr Core een eigen recht en een bevestiging op kan zetten, los van `save_post`. Let op: een ingepland bericht (`future`) publiceert WordPress zelf op de datum; wie dat niet wil, geeft `save_post` met `status: "future"` dezelfde bevestiging of geen recht.
+
+## Opgevraagd door AI (plug-in van de shop)
+
+`list_ai_visits` gebruikt de route `GET /kph/ai-bezoek?from=&to=[&soort=][&pad=][&groep=dag_pad|pad|dag]` (KPH SEO 0.5.0). De plug-in telt per dag welke AI-bezoeker (herkend aan de user-agent: ChatGPT-User, OAI-SearchBot, GPTBot, Claude-User, Claude-SearchBot, ClaudeBot, Perplexity-User, PerplexityBot, MistralAI-User, DuckAssistBot) welke pagina ophaalde: alleen datum, soort, pad zonder querystring en aantal, geen IP-adres. Hij bewaart 400 dagen. Zoekmachines zoals Googlebot en Bingbot tellen niet mee; Google-Extended is geen eigen bezoeker en dus niet te zien. Wat een cache vóór WordPress beantwoordt, en bestanden die de webserver zelf geeft (robots.txt, llms.txt), tellen niet mee.
+
+Antwoord: `{ from, to, groep, rijen: [{ dag?, soort, pad?, aantal, dagen?, laatst?, paginas? }], afgekapt, totaal, per_soort, soorten: [{ soort, herkend_aan, dienst, doel }], sinds, bewaard_dagen }`. Hooguit 400 dagen en 5000 rijen. Rechten: `edit_others_posts`.
+
 ## Verzenddag, makersvergoeding en herkomst (plug-in van de shop)
 
 `get_dispatch_plan`, `set_dispatch_date`, `list_maker_fees` en `list_order_sources` gebruiken, net als de functies hierboven, routes van een plug-in van de shop onder `wc/v3/kph/` (bij Krabpalenvanhout.nl: KPH Werkplek-API 0.1.0, bovenop de verzendplanning en de makersvergoeding van de shop). Zonder die plug-in geven ze `not_found`.
@@ -150,5 +176,10 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 | `list_order_sources` | `GET /kph/herkomst` |
 | `create_quote` | `POST /kph/offerte` |
 | `get_quote` | `GET /kph/offerte` |
+| `list_posts` | `GET /kph/berichten` |
+| `get_post` | `GET /kph/berichten/*` |
+| `save_post` | `POST /kph/berichten`, `POST /kph/berichten/*` |
+| `publish_post` | `POST /kph/berichten/*/publiceren` |
+| `list_ai_visits` | `GET /kph/ai-bezoek` |
 
 De code ziet de sleutel niet: Tailr Core voegt de login toe. Bedragen worden met exacte decimalen gerekend.
