@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "update_product_content changes the texts of a product: name, description, short description and subtitle. Only the fields you give change; the answer shows the texts as they now are in the shop.",
-      "nl": "update_product_content past de teksten van een product aan: naam, beschrijving, korte beschrijving en ondertitel. Alleen de velden die je meegeeft veranderen; het antwoord toont de teksten zoals ze nu in de winkel staan."
+      "en": "set_product_identifiers sets the GTIN (EAN) and the brand of a product, so Google Shopping can read them; list_brands shows the shop's brands. The answer shows the GTIN and brands as they now are in the shop.",
+      "nl": "set_product_identifiers zet de GTIN (EAN) en het merk van een product, zodat Google Shopping ze kan lezen; list_brands toont de merken van de winkel. Het antwoord toont GTIN en merken zoals ze nu in de winkel staan."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -723,6 +723,100 @@
       },
       "limits": {
         "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "set_product_identifiers",
+      "title": {
+        "nl": "GTIN en merk van een product zetten",
+        "en": "Set product GTIN and brand"
+      },
+      "summary": {
+        "nl": "Zet de GTIN (EAN) en/of het merk van één product.",
+        "en": "Sets the GTIN (EAN) and/or the brand of one product."
+      },
+      "description": "Zet van één product de GTIN (global_unique_id, WooCommerce 9.2+, ook wat Google Shopping leest) en/of het merk (productmerken, WooCommerce 9.6+). gtin: 8, 12, 13 of 14 cijfers met geldig controlecijfer, als tekst; \"\" maakt hem leeg. brand: naam van een bestaand merk, of zijn id als cijfers; het product krijgt precies dat ene merk; \"\" haalt het merk weg. Een merk dat nog niet bestaat wordt alleen aangemaakt met create_brand: true; list_brands toont de bestaande merken. Weglaten = niet veranderen; geef minstens gtin of brand. Een GTIN die al bij een ander product staat weigert de winkel (conflict). Andere velden en meta blijven onaangeroerd. Antwoord: { id, gtin, brands: [{ id, name, slug }], date_modified } zoals ze daarna in de winkel staan; gtin null = geen GTIN. Laat de gebruiker de waarden eerst zien: de wijziging staat meteen live. Verzin geen GTIN: alleen een nummer van de gebruiker of de eigen administratie.",
+      "version": "0.1.0",
+      "level": "write",
+      "file": "tools/set_product_identifiers.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/products/*"
+        },
+        {
+          "method": "GET",
+          "path": "/products/brands"
+        },
+        {
+          "method": "GET",
+          "path": "/products/brands/*"
+        },
+        {
+          "method": "POST",
+          "path": "/products/brands"
+        }
+      ],
+      "params": {
+        "id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Het product (id, zoals in list_products)."
+        },
+        "gtin": {
+          "in": "body",
+          "type": "string",
+          "description": "GTIN/EAN als tekst: 8, 12, 13 of 14 cijfers met geldig controlecijfer, bijv. \"8712345678906\". \"\" = leegmaken, weglaten = niet veranderen."
+        },
+        "brand": {
+          "in": "body",
+          "type": "string",
+          "description": "Merknaam, of het merk-id als cijfers (bijv. \"12\", zoals in list_brands). Het product krijgt precies dit ene merk. \"\" = merk weghalen, weglaten = niet veranderen."
+        },
+        "create_brand": {
+          "in": "body",
+          "type": "boolean",
+          "description": "true = een merknaam die nog niet bestaat aanmaken. Zonder dit geeft een onbekende naam not_found."
+        }
+      },
+      "limits": {
+        "maxCalls": 7,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "list_brands",
+      "title": {
+        "nl": "Merken bekijken",
+        "en": "View brands"
+      },
+      "summary": {
+        "nl": "De productmerken van de winkel.",
+        "en": "The shop's product brands."
+      },
+      "description": "De productmerken van de winkel (WooCommerce 9.6+, Producten > Merken), op naam. search: alleen merken waarvan naam of slug die tekst bevat. Antwoord: { brands: [{ id, name, slug, count }], complete }; count = aantal producten met dat merk; complete false = lijst ingekort (meer dan 500). Gebruik de id of naam in set_product_identifiers.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_brands.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/products/brands"
+        }
+      ],
+      "params": {
+        "search": {
+          "in": "body",
+          "type": "string",
+          "description": "Zoektekst in naam of slug (optioneel)."
+        }
+      },
+      "limits": {
+        "maxCalls": 5,
         "timeoutSeconds": 30
       }
     },

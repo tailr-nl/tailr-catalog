@@ -241,3 +241,214 @@ function saved(req: any, before: Record<string, any> = {}) {
   await fails(updateProductContent({ id: 10, meta_data: [{ key: "bol_ean", value: "1" }] }, c2), "invalid_input", /Nothing to change/);
   assert.equal(requests.length, 0);
 }
+
+// ---- set_product_identifiers en list_brands ----
+const setIds = (await import(tools + "set_product_identifiers.ts")).default;
+const { validGtin } = await import(tools + "set_product_identifiers.ts");
+const listBrands = (await import(tools + "list_brands.ts")).default;
+
+const BRANDS = [
+  { id: 5, name: "Krabpalen van Hout", slug: "kph", count: 12 },
+  { id: 6, name: "Kat &amp; Co", slug: "kat-co", count: 0 },
+  { id: 7, name: "Eikenhof", slug: "eikenhof", count: 3 },
+];
+const brandSearch = (req: any) => {
+  const s = String(req.query?.search ?? "").toLowerCase();
+  return BRANDS.filter((b) => !s || b.name.toLowerCase().includes(s) || b.slug.includes(s));
+};
+function savedIds(req: any, extra: Record<string, any> = {}) {
+  const all = [...BRANDS, { id: 9, name: "Nieuw Merk", slug: "nieuw-merk" }];
+  return {
+    id: 10,
+    name: "Krabpaal Eik",
+    global_unique_id: "global_unique_id" in req.body ? req.body.global_unique_id : "4006381333931",
+    brands: ("brands" in req.body ? req.body.brands : [5]).map((id: number) => {
+      const b = all.find((x) => x.id === id)!;
+      return { id: b.id, name: b.name, slug: b.slug };
+    }),
+    date_modified: "2026-12-15T14:00:00",
+    meta_data: [{ id: 1, key: "bol_ean", value: "x" }],
+    ...extra,
+  };
+}
+
+// GS1-controlecijfer
+assert.equal(validGtin("4006381333931"), true); // EAN-13
+assert.equal(validGtin("96385074"), true); // EAN-8
+assert.equal(validGtin("036000291452"), true); // UPC-A
+assert.equal(validGtin("10614141000415"), true); // GTIN-14
+assert.equal(validGtin("4006381333932"), false);
+assert.equal(validGtin("400638133393"), false);
+
+// GTIN en merk op naam: merk opzoeken, dan één POST met alleen deze twee velden
+{
+  const { ctx, requests } = makeCtx({
+    routes: { "GET /products/brands": brandSearch, "POST /products/10": (req: any) => savedIds(req) },
+  });
+  const r = await setIds({ id: 10, gtin: " 4006381333931 ", brand: "krabpalen VAN hout" }, ctx);
+  assert.deepEqual(
+    requests.map((q) => `${q.method} ${q.path}`),
+    ["GET /products/brands", "POST /products/10"],
+  );
+  assert.equal(requests[0].query.search, "krabpalen VAN hout");
+  assert.deepEqual(requests[1].body, { global_unique_id: "4006381333931", brands: [5] });
+  assert.deepEqual(r, {
+    id: 10,
+    gtin: "4006381333931",
+    brands: [{ id: 5, name: "Krabpalen van Hout", slug: "kph" }],
+    date_modified: "2026-12-15T14:00:00",
+  });
+  assert.equal(JSON.stringify(r).includes("bol_"), false);
+}
+
+// Alleen GTIN: geen merkverzoek, merken blijven staan; "" maakt leeg en geeft gtin null
+{
+  const { ctx, requests } = makeCtx({ routes: { "POST /products/10": (req: any) => savedIds(req) } });
+  const r = await setIds({ id: 10, gtin: "96385074" }, ctx);
+  assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0].body, { global_unique_id: "96385074" });
+  assert.equal(r.gtin, "96385074");
+  assert.deepEqual(r.brands.map((b: any) => b.id), [5]);
+  const r2 = await setIds({ id: 10, gtin: "" }, ctx);
+  assert.deepEqual(requests[1].body, { global_unique_id: "" });
+  assert.equal(r2.gtin, null);
+}
+
+// Merk op id (getal of cijfers als tekst): eerst controleren dat het bestaat; HTML-entiteiten worden tekst
+{
+  const { ctx, requests } = makeCtx({
+    routes: {
+      "GET /products/brands/6": BRANDS[1],
+      "POST /products/10": (req: any) => savedIds(req),
+    },
+  });
+  const r = await setIds({ id: 10, brand: 6 }, ctx);
+  assert.deepEqual(requests.map((q) => `${q.method} ${q.path}`), ["GET /products/brands/6", "POST /products/10"]);
+  assert.deepEqual(requests[1].body, { brands: [6] });
+  assert.deepEqual(r.brands, [{ id: 6, name: "Kat & Co", slug: "kat-co" }]);
+  await setIds({ id: 10, brand: " 6 " }, ctx);
+  assert.deepEqual(requests[3].body, { brands: [6] });
+  await fails(setIds({ id: 10, brand: 8 }, ctx), "not_found", /No brand with id 8/);
+}
+
+// Merknaam met & en op slug
+{
+  const { ctx, requests } = makeCtx({
+    routes: { "GET /products/brands": brandSearch, "POST /products/10": (req: any) => savedIds(req) },
+  });
+  await setIds({ id: 10, brand: "Kat & Co" }, ctx);
+  assert.deepEqual(requests.at(-1)!.body, { brands: [6] });
+  await setIds({ id: 10, brand: "eikenhof" }, ctx);
+  assert.deepEqual(requests.at(-1)!.body, { brands: [7] });
+}
+
+// Merk weghalen
+{
+  const { ctx, requests } = makeCtx({ routes: { "POST /products/10": (req: any) => savedIds(req) } });
+  const r = await setIds({ id: 10, brand: "" }, ctx);
+  assert.deepEqual(requests[0].body, { brands: [] });
+  assert.deepEqual(r.brands, []);
+}
+
+// Onbekend merk: zonder create_brand not_found en niets geschreven; met create_brand eerst aanmaken
+{
+  const { ctx, requests } = makeCtx({
+    routes: {
+      "GET /products/brands": brandSearch,
+      "POST /products/brands": (req: any) => ({ id: 9, name: req.body.name, slug: "nieuw-merk" }),
+      "POST /products/10": (req: any) => savedIds(req),
+    },
+  });
+  await fails(setIds({ id: 10, gtin: "4006381333931", brand: "Nieuw Merk" }, ctx), "not_found", /create_brand: true/);
+  assert.equal(requests.some((q) => q.method === "POST"), false);
+  // Eerst zoeken op de naam, dan de hele lijst (WordPress bewaart & als &amp;)
+  assert.deepEqual(requests.map((q) => q.query?.search ?? null), ["Nieuw Merk", null]);
+  const r = await setIds({ id: 10, brand: "Nieuw Merk", create_brand: true }, ctx);
+  assert.deepEqual(
+    requests.slice(2).map((q) => `${q.method} ${q.path}`),
+    ["GET /products/brands", "GET /products/brands", "POST /products/brands", "POST /products/10"],
+  );
+  assert.deepEqual(requests[4].body, { name: "Nieuw Merk" });
+  assert.deepEqual(requests[5].body, { brands: [9] });
+  assert.deepEqual(r.brands, [{ id: 9, name: "Nieuw Merk", slug: "nieuw-merk" }]);
+}
+
+// Bestaand merk met create_brand: niet opnieuw aanmaken
+{
+  const { ctx, requests } = makeCtx({
+    routes: { "GET /products/brands": brandSearch, "POST /products/10": (req: any) => savedIds(req) },
+  });
+  await setIds({ id: 10, brand: "Eikenhof", create_brand: true }, ctx);
+  assert.equal(requests.some((q) => q.path === "/products/brands" && q.method === "POST"), false);
+}
+
+// Twee merken met dezelfde naam: vraag om het id
+{
+  const { ctx } = makeCtx({
+    routes: { "GET /products/brands": [{ id: 7, name: "Eikenhof", slug: "eikenhof" }, { id: 8, name: "Eikenhof", slug: "eikenhof-2" }] },
+  });
+  await fails(setIds({ id: 10, brand: "Eikenhof" }, ctx), "invalid_input", /id 7.*id 8/);
+}
+
+// De winkel weigert een dubbele GTIN; onbekend product; shop zonder merken; merk niet overgenomen
+{
+  const { ctx } = makeCtx({
+    routes: {
+      "POST /products/10": { __status: 400, body: { code: "product_invalid_global_unique_id", message: "Invalid or duplicated GTIN" } },
+      "POST /products/404": { __status: 400, body: { code: "woocommerce_rest_product_invalid_id", message: "Ongeldig ID." } },
+    },
+  });
+  await fails(setIds({ id: 10, gtin: "4006381333931" }, ctx), "conflict", /Nothing was changed/);
+  await fails(setIds({ id: 404, gtin: "4006381333931" }, ctx), "not_found");
+  await fails(setIds({ id: 10, brand: "Kph" }, ctx), "not_found", /no product brands/);
+
+  const { ctx: c2 } = makeCtx({
+    routes: { "GET /products/brands": brandSearch, "POST /products/10": (req: any) => savedIds({ body: {} }) },
+  });
+  await fails(setIds({ id: 10, brand: "Eikenhof" }, c2), "source_error", /did not apply the brand/);
+  const { ctx: c3 } = makeCtx({ routes: { "POST /products/10": { id: 10, name: "Oud" } } });
+  await fails(setIds({ id: 10, gtin: "4006381333931" }, c3), "source_error", /global_unique_id/);
+}
+
+// Foute invoer: niets naar de winkel
+{
+  const { ctx, requests } = makeCtx({ routes: {} });
+  await fails(setIds({ id: "10", gtin: "4006381333931" }, ctx), "invalid_input");
+  await fails(setIds({ id: 10 }, ctx), "invalid_input", /Nothing to change/);
+  await fails(setIds({ id: 10, gtin: 4006381333931 }, ctx), "invalid_input");
+  await fails(setIds({ id: 10, gtin: "4006381333932" }, ctx), "invalid_input", /check digit/);
+  await fails(setIds({ id: 10, gtin: "40063813339" }, ctx), "invalid_input", /8, 12, 13 or 14/);
+  await fails(setIds({ id: 10, gtin: "4006-381333931" }, ctx), "invalid_input", /only contain digits/);
+  await fails(setIds({ id: 10, brand: true }, ctx), "invalid_input");
+  await fails(setIds({ id: 10, brand: 5, create_brand: true }, ctx), "invalid_input", /create_brand/);
+  await fails(setIds({ id: 10, brand: "X", create_brand: "ja" }, ctx), "invalid_input");
+  await fails(setIds({ id: 10, global_unique_id: "4006381333931", name: "X" }, ctx), "invalid_input", /Nothing to change/);
+  assert.equal(requests.length, 0);
+}
+
+// list_brands: alle merken, bladzijden, zoeken; shop zonder merken
+{
+  const { ctx, requests } = makeCtx({ routes: { "GET /products/brands": brandSearch } });
+  const r = await listBrands({}, ctx);
+  assert.equal(r.complete, true);
+  assert.deepEqual(r.brands[0], { id: 5, name: "Krabpalen van Hout", slug: "kph", count: 12 });
+  assert.equal(r.brands.length, 3);
+  assert.equal(requests[0].query.per_page, 100);
+  assert.equal("search" in requests[0].query, false);
+  const r2 = await listBrands({ search: " eiken " }, ctx);
+  assert.equal(requests[1].query.search, "eiken");
+  assert.deepEqual(r2.brands.map((b: any) => b.id), [7]);
+
+  const many = Array.from({ length: 100 }, (_, i) => ({ id: i + 100, name: `M${i}`, slug: `m${i}`, count: 1 }));
+  const { ctx: c2, requests: q2 } = makeCtx({
+    routes: { "GET /products/brands": (req: any) => (req.query.page === 1 ? many : [{ id: 1, name: "Z", slug: "z", count: 0 }]) },
+  });
+  const r3 = await listBrands({}, c2);
+  assert.equal(q2.length, 2);
+  assert.equal(r3.brands.length, 101);
+  assert.equal(r3.complete, true);
+
+  const { ctx: c3 } = makeCtx({ routes: {} });
+  await fails(listBrands({}, c3), "not_found", /no product brands/);
+  await fails(listBrands({ search: 5 }, c3), "invalid_input");
+}
