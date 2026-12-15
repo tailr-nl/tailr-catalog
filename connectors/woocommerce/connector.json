@@ -876,6 +876,10 @@
         "hide_empty": {
           "in": "query",
           "type": "boolean"
+        },
+        "parent": {
+          "in": "query",
+          "type": "integer"
         }
       },
       "transform": {
@@ -887,7 +891,8 @@
           "description": "description",
           "display": "display",
           "count": "count",
-          "image": "image.src"
+          "image": "image.src",
+          "menu_order": "menu_order"
         },
         "onError": "fail"
       }
@@ -1018,7 +1023,8 @@
           "description": "description",
           "display": "display",
           "count": "count",
-          "image": "image.src"
+          "image": "image.src",
+          "menu_order": "menu_order"
         },
         "onError": "fail"
       }
@@ -1053,7 +1059,8 @@
           "description": "description",
           "display": "display",
           "count": "count",
-          "image": "image.src"
+          "image": "image.src",
+          "menu_order": "menu_order"
         },
         "onError": "fail"
       }
@@ -1068,7 +1075,7 @@
         "nl": "Wijzigt velden van een bestaande winkelcategorie.",
         "en": "Changes fields on an existing shop category."
       },
-      "description": "Wijzigt een bestaande WooCommerce-productcategorie op id. Laat velden weg om hun huidige waarde te behouden.",
+      "description": "Wijzigt een bestaande WooCommerce-productcategorie op id. Laat velden weg om hun huidige waarde te behouden. Gebruik menu_order voor de volgorde van de categorie in WooCommerce.",
       "audience": "api",
       "level": "write",
       "method": "PUT",
@@ -1104,6 +1111,10 @@
             "subcategories",
             "both"
           ]
+        },
+        "menu_order": {
+          "in": "body",
+          "type": "integer"
         }
       },
       "transform": {
@@ -1115,7 +1126,8 @@
           "description": "description",
           "display": "display",
           "count": "count",
-          "image": "image.src"
+          "image": "image.src",
+          "menu_order": "menu_order"
         },
         "onError": "fail"
       }
