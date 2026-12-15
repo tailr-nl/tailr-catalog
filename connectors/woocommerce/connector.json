@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Blog posts: list_posts, get_post, save_post (only as a draft or scheduled) and publish_post as a separate step. get_seo and set_seo now also handle a FAQ per page, product or category (FAQPage schema). list_ai_visits shows which pages AI assistants fetched, per day. These need a small plugin in the shop; see the README.",
-      "nl": "Blogberichten: list_posts, get_post, save_post (alleen als concept of ingepland) en publish_post als aparte stap. get_seo en set_seo doen nu ook een FAQ per pagina, product of categorie (FAQPage-schema). list_ai_visits toont per dag welke pagina's AI-assistenten ophaalden. Hiervoor is een kleine plug-in in de shop nodig; zie de README."
+      "en": "get_product now shows how a product links to others and its marketing data: upsells and cross-sells with names, GTIN (global_unique_id) and brands, and, when the shop has the plugin for it, the subtitle, the specifications table, Visual Upsells extras and alternatives, maker and maker fee, and the Google for WooCommerce attributes and channel visibility. list_products adds the upsell and cross-sell ids, GTIN and brands.",
+      "nl": "get_product laat nu zien hoe een product aan andere hangt en welke marketinggegevens er zijn: upsells en cross-sells met naam, GTIN (global_unique_id) en merken, en als de shop de plug-in ervoor heeft de ondertitel, de eigenschappentabel, extra's en alternatieven van Visual Upsells, maker en makersvergoeding, en de velden en kanaalzichtbaarheid van Google for WooCommerce. list_products geeft er de ids van upsells en cross-sells, de GTIN en de merken bij."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.19.1",
+  "version": "0.20.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -549,7 +549,7 @@
         "nl": "Producten met prijs en voorraad.",
         "en": "Products with price and stock."
       },
-      "description": "Producten met prijs en voorraad. Filter op zoekterm, SKU, status of voorraadstatus.",
+      "description": "Producten met prijs en voorraad. Filter op zoekterm, SKU, status of voorraadstatus. upsell_ids en cross_sell_ids zijn alleen ids; namen, ondertitel, eigenschappen en de Google-velden van één product geeft get_product. global_unique_id is de GTIN/EAN, merken de merken van WooCommerce.",
       "level": "read",
       "method": "GET",
       "path": "/products",
@@ -601,53 +601,13 @@
           "voorraad": "stock_quantity",
           "voorraadstatus": "stock_status",
           "status": "status",
-          "categorieen": "categories.name"
+          "categorieen": "categories.name",
+          "upsell_ids": "upsell_ids",
+          "cross_sell_ids": "cross_sell_ids",
+          "global_unique_id": "global_unique_id",
+          "merken": "brands.name"
         },
         "onError": "fail"
-      }
-    },
-    {
-      "name": "get_product",
-      "title": {
-        "nl": "Product bekijken",
-        "en": "View product"
-      },
-      "summary": {
-        "nl": "Alle gegevens van één product.",
-        "en": "All details of one product."
-      },
-      "description": "Alle gegevens van één product.",
-      "level": "read",
-      "method": "GET",
-      "path": "/products/{id}",
-      "params": {
-        "id": {
-          "in": "path",
-          "type": "integer",
-          "required": true
-        }
-      },
-      "transform": {
-        "exclude": [
-          "_links",
-          "meta_data",
-          "related_ids",
-          "upsell_ids",
-          "cross_sell_ids"
-        ],
-        "onError": "fail"
-      },
-      "outputSchema": {
-        "type": "object",
-        "required": [
-          "id"
-        ],
-        "properties": {
-          "id": {
-            "type": "integer"
-          }
-        },
-        "additionalProperties": true
       }
     },
     {
@@ -2441,6 +2401,44 @@
       "limits": {
         "maxCalls": 1,
         "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "get_product",
+      "title": {
+        "nl": "Product bekijken",
+        "en": "View product"
+      },
+      "summary": {
+        "nl": "Alle gegevens van één product.",
+        "en": "All details of one product."
+      },
+      "description": "Alle gegevens van één product, plus hoe het aan andere producten hangt en de marketinggegevens. upsell_ids en cross_sell_ids zijn lijsten van { id, name, status }. global_unique_id is de GTIN/EAN; brands de merken van WooCommerce. Alleen als de shop de plug-in ervoor heeft: subtitle (ondertitel), specs (eigenschappentabel: order, dimension_label, note), visual_upsells (extras en alternatives, met naam), maker (default_maker, fee_type, fee_value: maker en makersvergoeding), mapped_to_product (een verborgen plaatsvervanger, bijv. voor bol, wijst naar dit product) en google (Google for WooCommerce: attributes zoals brand, condition, material, gtin; visibility sync-and-show = naar Google, dont-sync-and-show = niet naar Google; sync_status en mc_status). Ontbreekt een veld, dan heeft de shop die plug-in of waarde niet. Ruwe meta van plug-ins komt niet mee.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_product.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/products/*"
+        },
+        {
+          "method": "GET",
+          "path": "/products"
+        }
+      ],
+      "params": {
+        "id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Het product (id)."
+        }
+      },
+      "limits": {
+        "maxCalls": 3,
+        "timeoutSeconds": 60
       }
     }
   ]
