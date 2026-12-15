@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Fix: update_product_content, set_product_identifiers and list_brands now really run their code. In 0.21.0 to 0.23.0 they were in the wrong place in the manifest, so Tailr Core treated them as plain read requests: they reported success but changed nothing in the shop.",
-      "nl": "Herstel: update_product_content, set_product_identifiers en list_brands voeren nu echt hun code uit. In 0.21.0 tot en met 0.23.0 stonden ze op de verkeerde plek in het manifest, waardoor Tailr Core ze als gewone leesaanvraag uitvoerde: ze meldden succes maar veranderden niets in de winkel."
+      "en": "Fix: set_product_identifiers sends the brand in the form WooCommerce expects ({ id }); the shop refused a bare brand id with 400.",
+      "nl": "Herstel: set_product_identifiers stuurt het merk in de vorm die WooCommerce verwacht ({ id }); de winkel weigerde een los merk-id met een 400."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.23.1",
+  "version": "0.23.2",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -2633,7 +2633,7 @@
         "en": "Sets the GTIN (EAN) and/or the brand of one product."
       },
       "description": "Zet van één product de GTIN (global_unique_id, WooCommerce 9.2+, ook wat Google Shopping leest) en/of het merk (productmerken, WooCommerce 9.6+). gtin: 8, 12, 13 of 14 cijfers met geldig controlecijfer, als tekst; \"\" maakt hem leeg. brand: naam van een bestaand merk, of zijn id als cijfers; het product krijgt precies dat ene merk; \"\" haalt het merk weg. Een merk dat nog niet bestaat wordt alleen aangemaakt met create_brand: true; list_brands toont de bestaande merken. Weglaten = niet veranderen; geef minstens gtin of brand. Een GTIN die al bij een ander product staat weigert de winkel (conflict). Andere velden en meta blijven onaangeroerd. Antwoord: { id, gtin, brands: [{ id, name, slug }], date_modified } zoals ze daarna in de winkel staan; gtin null = geen GTIN. Laat de gebruiker de waarden eerst zien: de wijziging staat meteen live. Verzin geen GTIN: alleen een nummer van de gebruiker of de eigen administratie.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "level": "write",
       "file": "tools/set_product_identifiers.ts",
       "uses": [],
