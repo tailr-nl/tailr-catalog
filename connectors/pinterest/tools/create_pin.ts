@@ -58,7 +58,7 @@ export default async function createPin(args: Row, ctx: any) {
     if (Number(e?.status ?? 0) === 403 && sandboxSetting(ctx) !== "api-sandbox") {
       ctx.fail(
         "source_auth_failed",
-        "Pinterest refused to create the pin (403). An app with Trial access cannot create pins on api.pinterest.com. Request Standard access for the app on developers.pinterest.com, or set the setting Pinterest API to api-sandbox to test in the sandbox (pins there are not on your real account).",
+        "Pinterest refused to create the pin (403). An app with Trial access cannot create pins on api.pinterest.com. Request Standard access for the app on developers.pinterest.com, or set the setting Pinterest environment to Sandbox to test there (pins there are not on your real account).",
       );
     }
     rethrow(ctx, e, `Board ${boardId}`);

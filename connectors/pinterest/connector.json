@@ -36,14 +36,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Pinterest: a clear message when an app with Trial access tries to place a pin, and a new setting to test in Pinterest's sandbox.",
-      "nl": "Pinterest: een duidelijke melding als een app met Trial-toegang een pin wil plaatsen, en een nieuwe instelling om te testen in de sandbox van Pinterest."
+      "en": "Pinterest: choose between your real account and the sandbox in a list. Switching keeps the secret key; connect again after switching. This update asks for the secret key once more.",
+      "nl": "Pinterest: kies in een lijst tussen je echte account en de sandbox. Wisselen houdt de geheime sleutel; verbind na het wisselen opnieuw. Deze update vraagt nog één keer om de geheime sleutel."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "pinterest",
   "name": "Pinterest",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "maturity": "beta",
   "description": {
     "en": "Pinterest (API v5): boards, your own pins, placing a pin with an image from your shop after confirmation, and impressions, saves and clicks per pin or for the account.",
@@ -113,18 +113,32 @@
     {
       "name": "PINTEREST_API",
       "label": {
-        "en": "Pinterest API",
-        "nl": "Pinterest-API"
+        "en": "Pinterest environment",
+        "nl": "Pinterest-omgeving"
       },
       "description": {
-        "en": "api (default): your real account. api-sandbox: Pinterest's test environment, for an app with Trial access; pins there are not on your real account. Changing it signs the connection out: paste the App secret key again and connect again.",
-        "nl": "api (standaard): je echte account. api-sandbox: de testomgeving van Pinterest, voor een app met Trial-toegang; pins komen daar niet op je echte account. Wijzigen meldt de koppeling af: plak de App secret key opnieuw en verbind opnieuw."
+        "en": "Real account: pins go to your Pinterest account. Sandbox: Pinterest's test environment, for an app with Trial access; pins there are not on your real account. The secret key stays when you switch, but Pinterest gives a separate sign-in per environment: click Connect with Pinterest after switching.",
+        "nl": "Echte account: pins komen op je Pinterest-account. Sandbox: de testomgeving van Pinterest, voor een app met Trial-toegang; pins komen daar niet op je echte account. De geheime sleutel blijft staan bij wisselen, maar Pinterest geeft per omgeving een eigen login: klik na het wisselen op Verbinden met Pinterest."
       },
       "secret": false,
       "required": true,
       "default": "api",
-      "pattern": "^(api|api-sandbox)$",
-      "patternHint": "api or api-sandbox"
+      "options": [
+        {
+          "value": "api",
+          "label": {
+            "en": "Real account",
+            "nl": "Echte account"
+          }
+        },
+        {
+          "value": "api-sandbox",
+          "label": {
+            "en": "Sandbox (testing)",
+            "nl": "Sandbox (testen)"
+          }
+        }
+      ]
     }
   ],
   "setup": {
@@ -168,7 +182,9 @@
   "type": "rest",
   "baseUrl": "https://{{PINTEREST_API}}.pinterest.com/v5",
   "hosts": [
-    "www.pinterest.com"
+    "www.pinterest.com",
+    "api.pinterest.com",
+    "api-sandbox.pinterest.com"
   ],
   "auth": {
     "type": "oauth2",
