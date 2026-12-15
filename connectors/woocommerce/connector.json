@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "View product categories and let connected apps add categories to the shop.",
-      "nl": "Bekijk productcategorieën en laat gekoppelde apps categorieën in de winkel toevoegen."
+      "en": "Read individual product categories and let connected apps edit them.",
+      "nl": "Lees afzonderlijke productcategorieën en laat gekoppelde apps ze bewerken."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -912,6 +912,103 @@
           "in": "body",
           "type": "string",
           "required": true
+        },
+        "slug": {
+          "in": "body",
+          "type": "string"
+        },
+        "parent": {
+          "in": "body",
+          "type": "integer"
+        },
+        "description": {
+          "in": "body",
+          "type": "string"
+        },
+        "display": {
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "default",
+            "products",
+            "subcategories",
+            "both"
+          ]
+        }
+      },
+      "transform": {
+        "select": {
+          "id": "id",
+          "name": "name",
+          "slug": "slug",
+          "parent": "parent",
+          "description": "description",
+          "display": "display",
+          "count": "count",
+          "image": "image.src"
+        },
+        "onError": "fail"
+      }
+    },
+    {
+      "name": "get_product_category",
+      "title": {
+        "nl": "Productcategorie opvragen",
+        "en": "Get a product category"
+      },
+      "summary": {
+        "nl": "Leest één winkelcategorie.",
+        "en": "Reads one shop category."
+      },
+      "description": "Lees één WooCommerce-productcategorie op id, met de originele beschrijving en de hoofdcategorie.",
+      "level": "read",
+      "method": "GET",
+      "path": "/products/categories/{id}",
+      "params": {
+        "id": {
+          "in": "path",
+          "type": "integer",
+          "required": true
+        }
+      },
+      "transform": {
+        "select": {
+          "id": "id",
+          "name": "name",
+          "slug": "slug",
+          "parent": "parent",
+          "description": "description",
+          "display": "display",
+          "count": "count",
+          "image": "image.src"
+        },
+        "onError": "fail"
+      }
+    },
+    {
+      "name": "update_product_category",
+      "title": {
+        "nl": "Productcategorie bewerken",
+        "en": "Edit a product category"
+      },
+      "summary": {
+        "nl": "Wijzigt velden van een bestaande winkelcategorie.",
+        "en": "Changes fields on an existing shop category."
+      },
+      "description": "Wijzigt een bestaande WooCommerce-productcategorie op id. Laat velden weg om hun huidige waarde te behouden.",
+      "audience": "api",
+      "level": "write",
+      "method": "PUT",
+      "path": "/products/categories/{id}",
+      "params": {
+        "id": {
+          "in": "path",
+          "type": "integer",
+          "required": true
+        },
+        "name": {
+          "in": "body",
+          "type": "string"
         },
         "slug": {
           "in": "body",
