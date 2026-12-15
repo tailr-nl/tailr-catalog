@@ -1,8 +1,8 @@
 {
   "presentation": {
     "intro": {
-      "en": "See your bol offers and why they are offline, the orders you still need to ship and by when, returns, invoices, commission and how your offers perform. Create offers and change price, stock and delivery time, after confirmation.",
-      "nl": "Zie je aanbiedingen bij bol en waarom ze offline staan, de bestellingen die nog weg moeten en uiterlijk wanneer, retouren, facturen, commissie en hoe je aanbiedingen het doen. Maak aanbiedingen aan en wijzig prijs, voorraad en levertijd, na bevestiging."
+      "en": "See your bol offers and why they are offline, the orders you still need to ship and by when, returns, invoices, commission and how your offers perform. Create offers and change price, stock and delivery time, and send product titles, descriptions, attributes and photos to bol, after confirmation.",
+      "nl": "Zie je aanbiedingen bij bol en waarom ze offline staan, de bestellingen die nog weg moeten en uiterlijk wanneer, retouren, facturen, commissie en hoe je aanbiedingen het doen. Maak aanbiedingen aan, wijzig prijs, voorraad en levertijd, en lever titels, omschrijvingen, eigenschappen en foto's aan bij bol, na bevestiging."
     },
     "examples": [
       {
@@ -65,18 +65,18 @@
       }
     ],
     "whatsNew": {
-      "en": "bol: create offers and change their price, stock, delivery time, economic operator and countries, after confirmation. With lists of your economic operators and delivery profiles.",
-      "nl": "bol: aanbiedingen aanmaken en prijs, voorraad, levertijd, economische operator en landen wijzigen, na bevestiging. Met de lijsten van je economische operatoren en leverprofielen."
+      "en": "bol: product content. Send the title, description, attributes and photos of a product to bol after confirmation, follow the processing and read per attribute whether bol accepted it. See what bol already has for an EAN and which product group bol suggests.",
+      "nl": "bol: productcontent. Lever titel, omschrijving, eigenschappen en foto's van een product aan bij bol na bevestiging, volg de verwerking en lees per eigenschap of bol het heeft overgenomen. Zie wat bol al van een EAN heeft en welke productgroep bol voorstelt."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "bol",
   "name": "bol",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "maturity": "beta",
   "description": {
-    "en": "bol (Retailer API v10 and Offer API v11): offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Creates offers and changes price, stock, delivery time and more, after confirmation. Without customer names or addresses in lists.",
-    "nl": "bol (Retailer API v10 en Offer API v11): aanbiedingen met prijs, voorraad, levertijd en waarom ze niet te koop zijn, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie per EAN en prijs, bezoekers en koopblok per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijsstergrenzen en de status van een verwerking. Maakt aanbiedingen aan en wijzigt prijs, voorraad, levertijd en meer, na bevestiging. Zonder namen of adressen van klanten in lijsten."
+    "en": "bol (Retailer API v10 and Offer API v11): offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Creates offers and changes price, stock, delivery time and more, and submits product content (title, description, attributes, images), after confirmation. Reads the catalog content of an EAN, the upload report of a content submission and bol's suggested product group. Without customer names or addresses in lists.",
+    "nl": "bol (Retailer API v10 en Offer API v11): aanbiedingen met prijs, voorraad, levertijd en waarom ze niet te koop zijn, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie per EAN en prijs, bezoekers en koopblok per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijsstergrenzen en de status van een verwerking. Maakt aanbiedingen aan en wijzigt prijs, voorraad, levertijd en meer, en levert productcontent aan (titel, omschrijving, eigenschappen, foto's), na bevestiging. Leest de catalogusgegevens van een EAN, het uploadrapport van aangeleverde content en de productgroep die bol voorstelt. Zonder namen of adressen van klanten in lijsten."
   },
   "homepage": "https://api.bol.com/retailer/public/Retailer-API/",
   "category": "E-commerce",
@@ -752,10 +752,10 @@
         "en": "Process status"
       },
       "summary": {
-        "nl": "Of een opdracht aan bol (bijv. een zending of prijswijziging) gelukt is.",
-        "en": "Whether a request to bol (such as a shipment or price change) succeeded."
+        "nl": "Of een opdracht aan bol (bijv. een zending, prijswijziging of productcontent) gelukt is.",
+        "en": "Whether a request to bol (such as a shipment, price change or product content) succeeded."
       },
-      "description": "De status van één verwerking op processStatusId: entityId, eventType (bijv. CREATE_SHIPMENT, UPDATE_OFFER_PRICE), description, status (PENDING, SUCCESS, FAILURE, TIMEOUT), errorMessage en createTimestamp. bol verwerkt veel opdrachten later: alleen SUCCESS betekent dat het gelukt is.",
+      "description": "De status van één verwerking op processStatusId: entityId, eventType (bijv. CREATE_SHIPMENT, UPDATE_OFFER_PRICE), description, status (PENDING, SUCCESS, FAILURE, TIMEOUT), errorMessage en createTimestamp. bol verwerkt veel opdrachten later: alleen SUCCESS betekent dat het gelukt is. Bij productcontent (eventType CREATE_PRODUCT_CONTENT, uit submit_product_content) is entityId bij SUCCESS de upload_id voor get_content_upload_report.",
       "level": "read",
       "method": "GET",
       "path": "/shared/process-status/{process-status-id}",
@@ -1173,6 +1173,221 @@
       },
       "limits": {
         "maxCalls": 2,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "submit_product_content",
+      "title": {
+        "nl": "Productcontent aanleveren",
+        "en": "Submit product content"
+      },
+      "summary": {
+        "nl": "Stuurt titel, omschrijving, eigenschappen en foto's van een of meer producten (EAN) naar bol, na bevestiging.",
+        "en": "Sends the title, description, attributes and photos of one or more products (EAN) to bol, after confirmation."
+      },
+      "description": "Levert productcontent aan bij bol (Product Content API v10, POST /retailer/content/products), één verzoek per product, hooguit 10 producten per aanroep. Per product: ean (verplicht), attributes en assets. attributes is een object met de attribuut-id's van het datamodel van bol (Engels, precieze schrijfwijze) als sleutel en de waarde in de taal van language: tekst, een getal, een lijst waarden, of { value, unit_id } voor een maat (bijv. { \"value\": \"120\", \"unit_id\": \"unece.unit.CMT\" }). Bijvoorbeeld { \"Name\": \"…\", \"Description\": \"…\", \"Brand\": \"…\", \"Product Classification\": \"80001983\", \"Manufacturer Name\": \"…\", \"Manufacturer Address\": \"…\", \"Manufacturer Email\": \"…\", \"Colour\": [\"Grijs\"] }. Merk (Brand) is een gewoon attribuut: alleen meesturen als de winkel dat wil. De bol-lijstvorm [{ id, values: [{ value, unitId }] }] mag ook. EAN voegt de connector zelf toe. Name: platte tekst, hooguit 250 tekens. Description: alleen de HTML-tags b, br, h3, li, ol, ul, p en strong blijven staan (zonder attributen), andere tags haalt de connector weg (de tekst blijft); daarna hooguit 3000 tekens, anders invalid_input. Lege waarden vallen weg (skipped_empty). assets: [{ url, labels }] met een openbare URL direct naar het bestand en één of twee labels uit het datamodel (bijv. FRONT, SIDE, DETAIL), hooguit 30. language: nl (standaard), nl-BE, fr of fr-BE. Voor een product dat bol nog niet kent zijn Name, Product Classification (de chunk_id, zie get_chunk_recommendations) en Manufacturer Name, Address en Email verplicht, en voor publicatie meestal Brand en Description; bestaat het product al, dan mag je alleen de attributen sturen die je wilt wijzigen. Alle invoer wordt eerst gecontroleerd; bij een fout gaat er niets naar bol. Laat de gebruiker eerst per product zien wat er naar bol gaat en verstuur pas na een uitdrukkelijk ja; elke aanroep van de AI vraagt ook nog bevestiging in Tailr Core. Antwoord: language, sent, failed en products: per product ean, sent, process_status_id, status (meestal PENDING), event_type, attributes (de id's die zijn verstuurd), assets (aantal), en waar van toepassing skipped_empty, description_removed_tags, missing_for_new_product, missing_for_level_1, of error { code, message } als dat product niet is aangekomen (bij rate_limited stopt de functie: de rest heeft not_sent). Eén product dat mislukt geeft gewoon de fout. bol verwerkt de content later: volg process_status_id met get_process_status; bij SUCCESS is entityId de upload_id voor get_content_upload_report (na ongeveer een uur).",
+      "version": "0.1.0",
+      "level": "write",
+      "confirmationRequired": "ai",
+      "file": "tools/submit_product_content.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/retailer/content/products"
+        }
+      ],
+      "params": {
+        "products": {
+          "in": "body",
+          "type": "array",
+          "required": true,
+          "description": "1 tot 10 producten: [{ ean, attributes, assets }]",
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "required": [
+                "ean"
+              ],
+              "properties": {
+                "ean": {
+                  "type": "string",
+                  "description": "EAN van het product (8 tot 14 cijfers)"
+                },
+                "attributes": {
+                  "type": "object",
+                  "description": "Attribuut-id uit het datamodel van bol → waarde, lijst waarden of { value, unit_id }",
+                  "additionalProperties": true
+                },
+                "assets": {
+                  "type": "array",
+                  "maxItems": 30,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "url",
+                      "labels"
+                    ],
+                    "properties": {
+                      "url": {
+                        "type": "string"
+                      },
+                      "labels": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 2,
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "language": {
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "nl",
+            "nl-BE",
+            "fr",
+            "fr-BE"
+          ],
+          "description": "Taal van de content; standaard nl (Nederland en Vlaanderen)"
+        }
+      },
+      "limits": {
+        "maxCalls": 10,
+        "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "get_content_upload_report",
+      "title": {
+        "nl": "Uploadrapport content",
+        "en": "Content upload report"
+      },
+      "summary": {
+        "nl": "Per eigenschap en foto of bol de aangeleverde productcontent heeft overgenomen, en zo niet waarom.",
+        "en": "Per attribute and photo whether bol accepted the submitted product content, and if not, why."
+      },
+      "description": "Het uploadrapport van aangeleverde productcontent (GET /retailer/content/upload-report/{upload-id}). upload_id is de entityId van get_process_status zodra die SUCCESS is (eventType CREATE_PRODUCT_CONTENT). bol maakt het rapport tijdens de verwerking: vraag het pas ongeveer een uur na het aanleveren op; bol bewaart het 28 dagen. Zonder rapport (nog niet klaar of te oud): not_found. Antwoord: upload_id, language, status (IN_PROGRESS of COMPLETED), complete (true bij COMPLETED), counts { published, declined, in_progress }, attributes: [{ id, values (tekst, met de eenheid erachter), status (PUBLISHED, DECLINED, IN_PROGRESS), sub_status (bijv. VALIDATION_FAILED_INVALID_LOV_VALUE, IDENTICAL_VALUE_AS_BEFORE, REJECTED), reason (de uitleg van bol) }] en assets: [{ url, labels, status, sub_status, reason }]. only_problems true laat alles weg wat PUBLISHED is (de tellingen blijven compleet). DECLINED met IDENTICAL_VALUE_AS_BEFORE of REJECTED (bol koos de content van een ander) is geen fout in de aanlevering.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_content_upload_report.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/retailer/content/upload-report/*"
+        }
+      ],
+      "params": {
+        "upload_id": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "entityId uit get_process_status (bij SUCCESS) van de aanlevering"
+        },
+        "only_problems": {
+          "in": "body",
+          "type": "boolean",
+          "description": "Alleen wat niet PUBLISHED is (standaard false)"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "get_catalog_product",
+      "title": {
+        "nl": "Product in catalogus",
+        "en": "Catalog product"
+      },
+      "summary": {
+        "nl": "Wat bol nu over een product (EAN) toont: productgroep, verrijkingsniveau, eigenschappen en merk.",
+        "en": "What bol currently shows for a product (EAN): product group, enrichment level, attributes and brand."
+      },
+      "description": "De huidige content van een product in de catalogus van bol (GET /retailer/content/catalog-products/{ean}). Die kan van meerdere verkopers komen, niet alleen van deze winkel. Gebruik dit vóór submit_product_content: om te zien of bol de EAN al kent (anders not_found: een nieuw product, waarvoor ook Name, Product Classification en Manufacturer Name, Address en Email nodig zijn), in welke productgroep hij staat en wat er al is ingevuld. Antwoord: ean, language, published (voldoet aan de minimumeisen voor de webwinkel), chunk_id (productgroep; gaat als Product Classification mee), enrichment_level (0 = niet gepubliceerd, verplichte attributen ontbreken; 1 = gepubliceerd, optionele ontbreken; 2 = volledig), brand, parties [{ name, role, type }], series (namen) en attributes [{ id, values: [{ value, unit_id, value_id }] }]. language: nl (standaard), nl-BE, fr, fr-BE.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_catalog_product.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/retailer/content/catalog-products/*"
+        }
+      ],
+      "params": {
+        "ean": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "EAN van het product (8 tot 14 cijfers)"
+        },
+        "language": {
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "nl",
+            "nl-BE",
+            "fr",
+            "fr-BE"
+          ],
+          "description": "Taal van de content; standaard nl"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "get_chunk_recommendations",
+      "title": {
+        "nl": "Productgroep voorstellen",
+        "en": "Suggest product group"
+      },
+      "summary": {
+        "nl": "De drie productgroepen (chunks) die volgens bol het best bij een titel en omschrijving passen.",
+        "en": "The three product groups (chunks) that bol thinks best fit a title and description."
+      },
+      "description": "Vraagt bol welke productgroep (chunk, ook GPC of Product Classification) past bij een product (POST /retailer/content/chunk-recommendations; bol gebruikt POST voor deze vraag, er verandert niets). Invoer: name (de titel, verplicht) en description (optioneel; HTML wordt opgeschoond zoals bij submit_product_content). Antwoord: name en recommendations [{ chunk_id, probability (0 tot 1) }], hoogste kans eerst, meestal drie. De keuze is niet verplicht: kies de chunk die echt past en geef die als Product Classification mee aan submit_product_content. Let op: Tailr Core telt een POST als schrijven, dus deze functie vraagt schrijfrechten op de koppeling.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_chunk_recommendations.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/retailer/content/chunk-recommendations"
+        }
+      ],
+      "params": {
+        "name": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Titel van het product, hooguit 250 tekens"
+        },
+        "description": {
+          "in": "body",
+          "type": "string",
+          "description": "Omschrijving van het product (optioneel)"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
         "timeoutSeconds": 30
       }
     },

@@ -1,12 +1,12 @@
 # bol
 
-Aanbiedingen en waarom ze offline staan, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie, inzichten per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijssterren en de status van een verwerking. **Schrijven alleen bij aanbiedingen:** een aanbieding aanmaken en prijs, voorraad, levertijd en meer wijzigen, steeds na bevestiging.
+Aanbiedingen en waarom ze offline staan, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie, inzichten per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijssterren en de status van een verwerking. **Schrijven alleen bij aanbiedingen en productcontent:** een aanbieding aanmaken en prijs, voorraad, levertijd en meer wijzigen, en titel, omschrijving, eigenschappen en foto's van een product aanleveren, steeds na bevestiging.
 
-Gebaseerd op de openbare documentatie van bol: de **Retailer API v10** (`api.bol.com/retailer`), de **Offer API v11** voor de aanbiedingen, de **Economic Operators API v1**, de **Delivery Promise API v1** en de gedeelde **Process Status API v10** (`api.bol.com/shared`). Alle beschrijvingen zijn eigen tekst; alleen de feiten (paden, parameters, veldnamen, toegestane waarden, limieten) komen uit de specificaties en de functionele documentatie van bol.
+Gebaseerd op de openbare documentatie van bol: de **Retailer API v10** (`api.bol.com/retailer`), de **Offer API v11** voor de aanbiedingen, de **Economic Operators API v1**, de **Delivery Promise API v1**, de **Product Content API v10** (`/retailer/content`) en de gedeelde **Process Status API v10** (`api.bol.com/shared`). Alle beschrijvingen zijn eigen tekst; alleen de feiten (paden, parameters, veldnamen, toegestane waarden, limieten) komen uit de specificaties en de functionele documentatie van bol.
 
 ## Versies
 
-bol kiest de versie met de `Accept`-header. De koppeling stuurt standaard `application/vnd.retailer.v10+json`. De aanbiedingen gebruiken de **Offer API v11** (algemeen beschikbaar; de aanbiedingen van v10 vervallen op 1 februari 2027): `list_offers`, `get_offer`, `get_not_for_sale_reasons`, `create_offer` en `update_offer` zijn daarom code-functies die per verzoek `application/vnd.retailer.v11+json` meegeven (bij schrijven ook als `Content-Type`). Een gewone functie kan dat niet: de vaste `headers` van een koppeling gaan voor een header-parameter. Om dezelfde reden zijn `list_economic_operators` (`application/vnd.economic-operator.v1+json`) en `list_delivery_profiles` (`application/vnd.delivery-promise.v1+json`) code-functies.
+bol kiest de versie met de `Accept`-header. De koppeling stuurt standaard `application/vnd.retailer.v10+json`. De aanbiedingen gebruiken de **Offer API v11** (algemeen beschikbaar; de aanbiedingen van v10 vervallen op 1 februari 2027): `list_offers`, `get_offer`, `get_not_for_sale_reasons`, `create_offer` en `update_offer` zijn daarom code-functies die per verzoek `application/vnd.retailer.v11+json` meegeven (bij schrijven ook als `Content-Type`). Een gewone functie kan dat niet: de vaste `headers` van een koppeling gaan voor een header-parameter. De functies voor productcontent zijn code-functies omdat ze de invoer controleren en het antwoord compact maken; ook zij geven `application/vnd.retailer.v10+json` per verzoek mee (bij `POST` ook als `Content-Type`, want een gewone functie stuurt `application/json`). Om dezelfde reden als bij de aanbiedingen zijn `list_economic_operators` (`application/vnd.economic-operator.v1+json`) en `list_delivery_profiles` (`application/vnd.delivery-promise.v1+json`) code-functies.
 
 ## Wat je moet aanmaken
 
@@ -18,7 +18,7 @@ bol kiest de versie met de `Accept`-header. De koppeling stuurt standaard `appli
 
 Tailr Core haalt zelf een token bij `https://login.bol.com/token` (OAuth2 client credentials, Basic-header) en gebruikt het tot het verloopt (ongeveer vijf minuten). bol blokkeert een IP-adres tijdelijk bij te veel tokenaanvragen; daarom vraagt Tailr Core niet per verzoek een nieuw token.
 
-**Rechten.** API-gegevens met client credentials kunnen bij bol alles, ook wijzigen: fijnmazige rechten (alleen lezen per onderdeel) bestaan bij bol alleen voor koppelpartners met de *code flow*. Dat deze koppeling verder alleen leest, komt doordat ze alleen leesfuncties (`GET`) heeft, op `create_offer` en `update_offer` na. Behandel het secret als een wachtwoord. bol heeft geen testomgeving; de demo-omgeving geeft vaste voorbeeldantwoorden.
+**Rechten.** API-gegevens met client credentials kunnen bij bol alles, ook wijzigen: fijnmazige rechten (alleen lezen per onderdeel) bestaan bij bol alleen voor koppelpartners met de *code flow*. Dat deze koppeling verder alleen leest, komt doordat ze alleen leesfuncties (`GET`) heeft, op `create_offer`, `update_offer` en `submit_product_content` na. Behandel het secret als een wachtwoord. bol heeft geen testomgeving; de demo-omgeving geeft vaste voorbeeldantwoorden.
 
 ## Functies
 
@@ -31,6 +31,10 @@ Tailr Core haalt zelf een token bij `https://login.bol.com/token` (OAuth2 client
 | `update_offer` (code) | **write**, bevestiging bij de AI | Prijs, voorraad, levertijd, economische operator, referentie, pauzeren of landen van een aanbieding wijzigen (`PATCH`). |
 | `list_economic_operators` (code) | read | Economische operatoren van de winkel (id, naam, status, land), voor de keuze bij een aanbieding. Zonder adres en contactgegevens. |
 | `list_delivery_profiles` (code) | read | Eigen leverprofielen (`profile_id`) met werkdagen en besteltijden. |
+| `submit_product_content` (code) | **write**, bevestiging bij de AI | Titel, omschrijving, eigenschappen (attributen) en foto's van 1 tot 10 producten aanleveren; geeft per product het `process_status_id`. Zie *Productcontent*. |
+| `get_content_upload_report` (code) | read | Uploadrapport: per attribuut en foto `PUBLISHED` of `DECLINED`, met de reden van bol. |
+| `get_catalog_product` (code) | read | Wat bol nu over een EAN toont: gepubliceerd, productgroep (`chunk_id`), verrijkingsniveau, merk en attributen. |
+| `get_chunk_recommendations` (code) | read (`POST`) | De drie productgroepen die volgens bol het best passen bij een titel en omschrijving. |
 | `list_orders` (code) | read | Bestellingen (standaard open en FBR), per bestelling met titel, prijs, commissie en uiterste leverdatum per regel; alleen het land van de klant. Eén extra verzoek per bestelling voor de details. |
 | `get_order` | read | Eén bestelling met regels; naam, postcode en plaats van de klant als schuilnaam (`privacy`). Geen e-mail, telefoon, straat of btw-/KvK-nummer. |
 | `list_shipments` | read | Zendingen, zonder klantgegevens. |
@@ -47,10 +51,10 @@ Tailr Core haalt zelf een token bij `https://login.bol.com/token` (OAuth2 client
 | `get_performance_indicators` | read | Score op de normen van bol per ISO-week. |
 | `list_competing_offers` | read | Alle aanbiedingen op bol voor een EAN, met prijs en koopblok. |
 | `get_price_star_boundaries` | read | Prijsgrenzen voor één tot vijf prijssterren. |
-| `get_process_status` | read | Status van één verwerking (`processStatusId`). |
+| `get_process_status` | read | Status van één verwerking (`processStatusId`); bij productcontent is `entityId` bij `SUCCESS` de `upload_id`. |
 | `find_process_status` | read | Verwerkingen voor een object en soort opdracht. |
 
-Niet opgenomen: een aanbieding verwijderen, staffelprijzen zetten, refurbished-aanbiedingen, content, zendingen en retouren afhandelen, economische operatoren of leverprofielen aanmaken, FBB-voorraad en -inzendingen, verzendlabels (PDF), advertenties en abonnementen op meldingen.
+Niet opgenomen: een aanbieding verwijderen, staffelprijzen zetten, refurbished-aanbiedingen, het datamodel van bol per productgroep (zie *Productcontent*), productfamilies, zendingen en retouren afhandelen, economische operatoren of leverprofielen aanmaken, FBB-voorraad en -inzendingen, verzendlabels (PDF), advertenties en abonnementen op meldingen.
 
 ## Schrijven
 
@@ -62,6 +66,32 @@ Niet opgenomen: een aanbieding verwijderen, staffelprijzen zetten, refurbished-a
 - **Staat.** `condition` is `NEW` (standaard) of voor tweedehands `AS_NEW`, `GOOD`, `REASONABLE` of `MODERATE`. EAN en staat zijn de sleutel van een aanbieding bij bol en kunnen niet gewijzigd worden.
 - **Antwoord.** bol verwerkt aanbiedingen in v11 meteen (`201` met `offerId`, `204` bij wijzigen). `create_offer` geeft `offer_id` en, als bol dat meestuurt, `process_status_id`; `update_offer` geeft `changed` met de gewijzigde velden. Of de aanbieding daarna te koop is, beslist bol apart: zie `get_offer`.
 - **Conflict.** `409` geeft `conflict`: bij `update_offer` verwerkt bol al een andere wijziging van dezelfde aanbieding (er is niets gewijzigd; lees opnieuw en probeer één keer opnieuw), bij `create_offer` bestaat er al een aanbieding voor die EAN en staat.
+
+## Productcontent
+
+De werkwijze bij bol: content aanleveren, de verwerking volgen, en na ongeveer een uur in het uploadrapport per attribuut zien wat bol ermee deed.
+
+1. **Voorbereiden (lezen).** `get_catalog_product` laat zien of bol de EAN al kent (anders `not_found`), in welke productgroep (`chunk_id`) het product staat en wat er al is ingevuld; die content kan van meerdere verkopers komen. Voor een nieuw product geeft `get_chunk_recommendations` (naam, eventueel omschrijving) de drie best passende productgroepen met hun kans; de keuze is aan de gebruiker.
+2. **Aanleveren (`submit_product_content`, write).** Per product `ean`, `attributes` en `assets`; `language` is `nl` (standaard), `nl-BE`, `fr` of `fr-BE`. bol neemt één product per verzoek; de functie stuurt er hooguit tien na elkaar, nadat alle invoer is gecontroleerd. Antwoord `202` met een `processStatusId` per product.
+3. **Volgen.** `get_process_status` met dat id: `PENDING` → `SUCCESS` betekent dat bol de content heeft opgeslagen en de verwerking is gestart; `entityId` is dan de `upload_id`.
+4. **Uploadrapport.** `get_content_upload_report` met de `upload_id`, op zijn vroegst ongeveer een uur later (bol bewaart het 28 dagen): per attribuut en foto `status`, `sub_status` en `reason`. `only_problems: true` toont alleen wat niet is gepubliceerd. `IDENTICAL_VALUE_AS_BEFORE` en `REJECTED` (bol koos de content van een ander) zijn geen fouten in de aanlevering.
+
+**Attributen.** De connector kent geen vaste lijst: elk attribuut gaat mee met de id uit het datamodel van bol (altijd Engels, precieze schrijfwijze, zoals `Name`, `Description`, `Brand`, `Product Classification`, `Manufacturer Name`), met de waarde in de gekozen taal. Een waarde is tekst, een getal, een lijst waarden of `{ value, unit_id }` voor een maat (`unece.unit.CMT`). Ook de lijstvorm van bol (`[{ id, values: [{ value, unitId }] }]`) mag. Lege waarden vallen weg (`skipped_empty`). Alleen deze krijgen een behandeling:
+
+- `EAN` zet de connector er zelf in, uit het veld `ean`.
+- `Name`: tags eruit, witruimte samengevoegd, hooguit 250 tekens (anders `invalid_input`).
+- `Description`: alleen `b`, `br`, `h3`, `li`, `ol`, `ul`, `p` en `strong` blijven staan, zonder attributen. Andere tags gaan eruit (de tekst blijft; `script`, `style` en dergelijke met inhoud en al) en staan in `description_removed_tags`; een losse `<` wordt `&lt;`. Daarna hooguit 3000 tekens inclusief tags (anders `invalid_input`, er wordt niets afgekapt).
+- **Merk en fabrikant** (`Brand`, `Manufacturer Name`, `Manufacturer Address`, `Manufacturer Email`) zijn gewone attributen: de connector vult nooit zelf een merk in. bol staat een merk alleen toe als het voor dat soort artikel bij het BOIP is geregistreerd; zonder geregistreerd merk vraagt het datamodel *merkloos*.
+
+**Verplicht.** Voor een product dat bol nog niet kent: `Name`, `Product Classification` (de `chunk_id`) en `Manufacturer Name`, `Address` en `Email` (GPSR), en voor publicatie (verrijkingsniveau 1) meestal ook `Brand` en `Description`. Wat ontbreekt staat per product in `missing_for_new_product` en `missing_for_level_1`; dat is een hint, geen fout, want voor een bestaand product mag je alleen de attributen sturen die je wilt wijzigen. Welke attributen een productgroep verder kent, welke waarden zijn toegestaan en welke fotolabels er zijn, staat in het datamodel.
+
+**Foto's.** `assets: [{ url, labels }]`, hooguit 30: een openbare `http(s)`-URL direct naar het bestand en één of twee labels uit het datamodel (bijv. `FRONT`, `SIDE`, `DETAIL`). Welke labels een productgroep kent, controleert de connector niet; een fout label staat in het uploadrapport.
+
+**Fouten bij meer producten.** Alle invoer wordt eerst gecontroleerd: is één product fout, dan gaat er niets naar bol. Gaat een verzoek bij bol mis nadat eerdere producten al zijn verstuurd, dan staat dat per product in het antwoord (`sent: false` met `error`); bij `rate_limited` stopt de functie en krijgt de rest `not_sent: true`. Eén product dat mislukt geeft gewoon de fout.
+
+**Het datamodel.** bol publiceert het datamodel (productgroepen, attributen, toegestane waarden, fotolabels) als één JSON-bestand per taal op `productdatamodel.s-bol.com` (v10, dagelijks bijgewerkt, ongeveer 40 MB). Een code-functie kan dat niet ophalen: `ctx.request` mag alleen naar de host van `baseUrl`, en Tailr Core weigert antwoorden boven ongeveer 32 MB (`response_too_large`). Er is daarom (nog) geen functie voor het datamodel per productgroep.
+
+**Rechten.** `get_chunk_recommendations` verandert niets, maar bol wil de vraag als `POST`. Tailr Core telt een `POST` uit een code-functie als schrijven (`readsWithPost` bestaat alleen voor gewone functies, en die sturen `application/json`, wat bol weigert). Wie de functie gebruikt, heeft dus schrijfrechten op de koppeling nodig.
 
 ## Limieten
 
@@ -76,9 +106,11 @@ bol stelt per endpoint een eigen limiet in, van 9 per minuut (factuurspecificati
 - `create_offer`: `POST /retailer/offers`, één verzoek.
 - `update_offer`: `PATCH /retailer/offers/*`, met daarvoor `GET /retailer/offers/*` als de prijs of levertijd verandert.
 - `list_economic_operators`: `GET /retailer/economic-operators`; `list_delivery_profiles`: `GET /retailer/delivery-promise/profiles`.
+- `submit_product_content`: hooguit 10 keer `POST /retailer/content/products`, één per product.
+- `get_content_upload_report`: `GET /retailer/content/upload-report/*`; `get_catalog_product`: `GET /retailer/content/catalog-products/*`; `get_chunk_recommendations`: `POST /retailer/content/chunk-recommendations`.
 - `list_orders`: `GET /retailer/orders` en hooguit 50 keer `GET /retailer/orders/*`.
 - `list_invoices`, `get_invoice`, `get_invoice_specification`: `GET /retailer/invoices`, `/retailer/invoices/*` en `/retailer/invoices/*/specification`.
-- Ids uit de invoer (offer-id, factuurnummer, EAN, economische operator, leverprofiel) worden gecontroleerd op een vast patroon, zodat het pad niet kan veranderen. De code ziet het secret en het token niet.
+- Ids uit de invoer (offer-id, factuurnummer, EAN, economische operator, leverprofiel, upload-id) worden gecontroleerd op een vast patroon, zodat het pad niet kan veranderen. De code ziet het secret en het token niet.
 
 ## Persoonsgegevens
 
@@ -90,8 +122,8 @@ bol stelt per endpoint een eigen limiet in, van 9 per minuut (factuurspecificati
 
 ## Testen
 
-`node tests/run.mjs bol` in de root van deze repository draait de code-functies tegen een nagebootste bol-API (`tests/bol.test.mts`), zonder account of netwerk: de juiste `Accept`-header per versie, de vorm van de antwoorden, de invoercontrole, aanmaken en wijzigen tegen een nagebootste Offer API die onthoudt wat er is aangemaakt (de toegestane levertijden, staffels die blijven staan, `409` als `conflict`, ongeldige invoer die bol niet bereikt), en de doorgifte van `429` met de `X-RateLimit`-headers en van `401`, `403` en `404`. bol heeft geen sandbox; test daarna met een eigen account en zet bij twijfel de winkel even op pauze.
+`node tests/run.mjs bol` in de root van deze repository draait de code-functies tegen een nagebootste bol-API (`tests/bol.test.mts`), zonder account of netwerk: de juiste `Accept`-header per versie, de vorm van de antwoorden, de invoercontrole, aanmaken en wijzigen tegen een nagebootste Offer API die onthoudt wat er is aangemaakt (de toegestane levertijden, staffels die blijven staan, `409` als `conflict`, ongeldige invoer die bol niet bereikt), productcontent (attributen en foto's in de vorm van bol, de opgeschoonde omschrijving, merk alleen als het is meegegeven, stoppen bij `429`, ongeldige invoer die bol niet bereikt, uploadrapport, catalogusproduct en productgroepen), en de doorgifte van `429` met de `X-RateLimit`-headers en van `401`, `403` en `404`. bol heeft geen sandbox; test daarna met een eigen account en zet bij twijfel de winkel even op pauze.
 
 ## Een functie toevoegen
 
-Neem uit de specificaties van bol (`https://api.bol.com/retailer/public/apispec/Retailer%20API%20-%20v10`, `https://api.bol.com/registry/api-definitions/offers/offers-v11.yaml`) alleen de feiten over en schrijf `title`, `summary` en `description` zelf. Een schrijffunctie krijgt `level: "write"` of `"admin"` en `confirmationRequired`. Verhoog `version` in `connector.json` en `connectors/index.json` en draai `tailr check`.
+Neem uit de specificaties van bol (`https://api.bol.com/retailer/public/apispec/Retailer%20API%20-%20v10`, `https://api.bol.com/registry/api-definitions/offers/offers-v11.yaml`, `https://api.bol.com/registry/api-definitions/product-content/product-content-v10.yaml`) alleen de feiten over en schrijf `title`, `summary` en `description` zelf. Een schrijffunctie krijgt `level: "write"` of `"admin"` en `confirmationRequired`. Verhoog `version` in `connector.json` en `connectors/index.json` en draai `tailr check`.

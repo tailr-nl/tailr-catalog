@@ -480,13 +480,224 @@ assert.deepEqual(r.profiles[0], {
   ],
 });
 
-// --- manifest: alleen create_offer en update_offer schrijven; al het andere is lezen met GET
+// --- productcontent (Product Content API v10)
+const submitContent = (await import(tools + "submit_product_content.ts")).default;
+const uploadReport = (await import(tools + "get_content_upload_report.ts")).default;
+const catalogProduct = (await import(tools + "get_catalog_product.ts")).default;
+const chunkRecs = (await import(tools + "get_chunk_recommendations.ts")).default;
+const UPLOAD_ID = "06488b79-e6c9-4cd7-888b-79e6c9bcd7db";
+const EAN_1 = "8712345678920";
+const EAN_2 = "8712345678937";
+let contentLimit = false; // true: bol geeft 429 op het tweede product
+const contentRoutes: Record<string, any> = {
+  "POST /retailer/content/products": (r: any) => {
+    const ean = r.body.attributes[0].values[0].value;
+    if (contentLimit && ean === EAN_2) return { __status: 429, body: { title: "Too Many Requests", status: 429 } };
+    if (ean === "8712345678944") return { __status: 400, body: { title: "Bad Request", status: 400, detail: "Bad request", violations: [{ name: "attributes[1].values[0].value", reason: "size must be between 1 and 10000" }] } };
+    return { processStatusId: ean === EAN_1 ? "1111" : "2222", entityId: null, eventType: "CREATE_PRODUCT_CONTENT", description: "Create content", status: "PENDING", createTimestamp: "2026-12-15T10:00:00+01:00", links: [] };
+  },
+  [`GET /retailer/content/upload-report/${UPLOAD_ID}`]: {
+    uploadId: UPLOAD_ID,
+    language: "nl",
+    status: "COMPLETED",
+    attributes: [
+      { id: "EAN", values: [{ value: EAN_1 }], status: "PUBLISHED", subStatus: "VALID_EAN", subStatusDescription: "EAN is valid." },
+      { id: "Product Height", values: [{ value: "120", unitId: "unece.unit.CMT" }], status: "PUBLISHED", subStatus: "SELECTED", subStatusDescription: "Selected." },
+      { id: "Type of Scratching Furniture", values: [{ value: "Kattenboom XL" }], status: "DECLINED", subStatus: "VALIDATION_FAILED_INVALID_LOV_VALUE", subStatusDescription: "The value is not in the list." },
+    ],
+    assets: [{ url: "https://example.invalid/front.jpg", labels: ["FRONT"], status: "DECLINED", subStatus: "DOWNLOAD_FAILED_404", subStatusDescription: "Failed to download." }],
+  },
+  [`GET /retailer/content/catalog-products/${EAN_1}`]: {
+    published: true,
+    gpc: { chunkId: "80001983" },
+    enrichment: { status: 1 },
+    attributes: [
+      { id: "Name", values: [{ value: "Krabpaal Test 120 cm" }] },
+      { id: "Product Height", values: [{ value: "120", unitId: "unece.unit.CMT" }] },
+      { id: "Type of Scratching Furniture", values: [{ value: "Krabpaal", valueId: "700012345" }] },
+    ],
+    parties: [{ name: "Testmerk", type: "Brand", role: "BRAND" }],
+    series: [{ name: "Testserie" }],
+  },
+  // De functionele documentatie toont een lijst products; de specificatie één product
+  [`GET /retailer/content/catalog-products/${EAN_2}`]: { products: [{ published: false, gpc: { chunkId: "80020009" }, enrichment: { status: 0 }, attributes: [], parties: [] }] },
+  "POST /retailer/content/chunk-recommendations": {
+    recommendations: [{ predictions: [{ chunkId: "80020009", probability: 0.104 }, { chunkId: "80001983", probability: 0.812 }, { chunkId: "30007020", probability: 0.02 }] }],
+  },
+};
+const cx = makeCtx({ routes: contentRoutes });
+const cLast = () => cx.requests.at(-1)! as any;
+
+// submit_product_content: attributen als object, merk en fabrikant als gewone attributen, foto's met labels
+const description =
+  '<h2 class="x">Stevig</h2><p style="color:red">Een <strong>krabpaal</strong> van <a href="https://example.invalid">sisal</a>.</p><script>alert(1)</script><ul><li>120 cm</li></ul><img src="x.jpg"><br/>Prijs < 100';
+r = await submitContent(
+  {
+    products: [
+      {
+        ean: EAN_1,
+        attributes: {
+          Name: "  Krabpaal <b>Test</b>   120 cm ",
+          Description: description,
+          Brand: "Testmerk",
+          "Product Classification": "80001983",
+          "Manufacturer Name": "Testfabrikant B.V.",
+          "Manufacturer Address": "Teststraat 1, 1234 AB Teststad",
+          "Manufacturer Email": "info@example.invalid",
+          "Product Height": { value: 120, unit_id: "unece.unit.CMT" },
+          Colour: ["Grijs", "Wit"],
+          "Family Key": "",
+        },
+        assets: [{ url: "https://example.invalid/front.jpg", labels: "front" }, { url: "https://example.invalid/side.jpg", labels: ["SIDE", "DETAIL"] }],
+      },
+      { ean: EAN_2, attributes: [{ id: "Colour", values: [{ value: "Zwart" }] }] },
+    ],
+  },
+  cx.ctx,
+);
+assert.equal(cx.requests.length, 2);
+const first = cx.requests[0] as any;
+assert.equal(first.method, "POST");
+assert.equal(first.path, "/retailer/content/products");
+assert.equal(first.headers.accept, V10);
+assert.equal(first.headers["content-type"], V10);
+assert.equal(first.body.language, "nl");
+const sentAttr = Object.fromEntries(first.body.attributes.map((a: any) => [a.id, a.values]));
+assert.deepEqual(first.body.attributes[0], { id: "EAN", values: [{ value: EAN_1 }] });
+assert.deepEqual(sentAttr.Name, [{ value: "Krabpaal Test 120 cm" }]);
+assert.deepEqual(sentAttr.Brand, [{ value: "Testmerk" }]);
+assert.deepEqual(sentAttr["Product Height"], [{ value: "120", unitId: "unece.unit.CMT" }]);
+assert.deepEqual(sentAttr.Colour, [{ value: "Grijs" }, { value: "Wit" }]);
+assert.equal(sentAttr["Family Key"], undefined);
+const cleaned = sentAttr.Description[0].value;
+assert.equal(cleaned, "Stevig <p>Een <strong>krabpaal</strong> van sisal.</p> <ul><li>120 cm</li></ul><br>Prijs &lt; 100");
+for (const bad of ["<h2", "<a ", "<script", "alert", "<img", "style=", "class="]) assert.ok(!cleaned.includes(bad), `description keeps ${bad}`);
+assert.deepEqual(first.body.assets, [{ url: "https://example.invalid/front.jpg", labels: ["FRONT"] }, { url: "https://example.invalid/side.jpg", labels: ["SIDE", "DETAIL"] }]);
+assert.deepEqual((cx.requests[1] as any).body, { language: "nl", attributes: [{ id: "EAN", values: [{ value: EAN_2 }] }, { id: "Colour", values: [{ value: "Zwart" }] }] });
+assert.equal(r.sent, 2);
+assert.equal(r.failed, 0);
+assert.deepEqual(r.products[0], {
+  ean: EAN_1,
+  attributes: ["EAN", "Name", "Description", "Brand", "Product Classification", "Manufacturer Name", "Manufacturer Address", "Manufacturer Email", "Product Height", "Colour"],
+  assets: 2,
+  skipped_empty: ["Family Key"],
+  description_removed_tags: ["a", "h2", "img", "script"],
+  sent: true,
+  process_status_id: "1111",
+  status: "PENDING",
+  event_type: "CREATE_PRODUCT_CONTENT",
+});
+assert.deepEqual(r.products[1].missing_for_new_product, ["Name", "Product Classification", "Manufacturer Name", "Manufacturer Address", "Manufacturer Email"]);
+assert.deepEqual(r.products[1].missing_for_level_1, ["Brand", "Description"]);
+assert.match(r.next, /get_process_status.*upload_id.*get_content_upload_report/);
+// Geen merk meegegeven: dan ook geen merk naar bol (geen vaste waarde in de connector)
+assert.ok(!(cx.requests[1] as any).body.attributes.some((a: any) => a.id === "Brand"));
+
+// Taal en één product als object; de bol-lijstvorm mag ook
+await submitContent({ language: "nl-be", products: { ean: EAN_1, attributes: { Colour: "Grijs" } } }, cx.ctx);
+assert.equal(cLast().body.language, "nl-BE");
+
+// bol 429 op het tweede product: het eerste is verstuurd, de rest niet
+contentLimit = true;
+n = cx.requests.length;
+r = await submitContent({ products: [{ ean: EAN_1, attributes: { Colour: "Grijs" } }, { ean: EAN_2, attributes: { Colour: "Grijs" } }, { ean: "8712345678951", attributes: { Colour: "Grijs" } }] }, cx.ctx);
+contentLimit = false;
+assert.equal(cx.requests.length, n + 2);
+assert.equal(r.sent, 1);
+assert.equal(r.failed, 2);
+assert.equal(r.products[1].error.code, "rate_limited");
+assert.equal(r.products[2].not_sent, true);
+// Eén product dat bol weigert: gewoon de fout, met de melding van bol
+await fails(submitContent({ products: [{ ean: "8712345678944", attributes: { Colour: "Grijs" } }] }, cx.ctx), "invalid_input", /size must be between/);
+
+// Foute invoer gaat niet de deur uit
+n = cx.requests.length;
+await fails(submitContent({}, cx.ctx), "invalid_input", /products/);
+await fails(submitContent({ products: Array.from({ length: 11 }, (_, i) => ({ ean: `87123456789${String(i).padStart(2, "0")}`, attributes: { Colour: "x" } })) }, cx.ctx), "invalid_input", /At most 10/);
+await fails(submitContent({ products: [{ ean: "abc", attributes: { Colour: "x" } }] }, cx.ctx), "invalid_input", /EAN/);
+await fails(submitContent({ products: [{ ean: EAN_1 }] }, cx.ctx), "invalid_input", /nothing to send/);
+await fails(submitContent({ products: [{ ean: EAN_1, attributes: { Colour: "x" } }, { ean: EAN_1, attributes: { Brand: "y" } }] }, cx.ctx), "invalid_input", /twice/);
+await fails(submitContent({ products: [{ ean: EAN_1, attributes: { Name: "x".repeat(251) } }] }, cx.ctx), "invalid_input", /251 characters.*250/);
+await fails(submitContent({ products: [{ ean: EAN_1, attributes: { Description: "<p>" + "x".repeat(3000) + "</p>" } }] }, cx.ctx), "invalid_input", /3007 characters.*3000/);
+await fails(submitContent({ products: [{ ean: EAN_1, attributes: { EAN: "8712345678999", Colour: "x" } }] }, cx.ctx), "invalid_input", /EAN differs/);
+await fails(submitContent({ products: [{ ean: EAN_1, attributes: { Colour: "x", colour: "y" } }] }, cx.ctx), "invalid_input", /twice/);
+await fails(submitContent({ products: [{ ean: EAN_1, attributes: { "Fan Merchandise": true } }] }, cx.ctx), "invalid_input", /"Y" or "N"/);
+await fails(submitContent({ products: [{ ean: EAN_1, attributes: "Brand=x" }] }, cx.ctx), "invalid_input", /attributes must be an object/);
+await fails(submitContent({ products: [{ ean: EAN_1, assets: [{ url: "ftp://x/y.jpg", labels: ["FRONT"] }] }] }, cx.ctx), "invalid_input", /url/);
+await fails(submitContent({ products: [{ ean: EAN_1, assets: [{ url: "https://example.invalid/a.jpg" }] }] }, cx.ctx), "invalid_input", /one or two labels/);
+await fails(submitContent({ products: [{ ean: EAN_1, assets: [{ url: "https://example.invalid/a.jpg", labels: ["A", "B", "C"] }] }] }, cx.ctx), "invalid_input", /one or two labels/);
+await fails(submitContent({ products: [{ ean: EAN_1, assets: Array.from({ length: 31 }, () => ({ url: "https://example.invalid/a.jpg", labels: ["FRONT"] })) }] }, cx.ctx), "invalid_input", /at most 30/);
+await fails(submitContent({ language: "de", products: [{ ean: EAN_1, attributes: { Colour: "x" } }] }, cx.ctx), "invalid_input", /language/);
+// Fout in het tweede product: ook het eerste gaat niet weg
+await fails(submitContent({ products: [{ ean: EAN_1, attributes: { Colour: "x" } }, { ean: EAN_2, attributes: { Name: "" } }] }, cx.ctx), "invalid_input", /nothing to send/);
+assert.equal(cx.requests.length, n, "invalid content must not reach bol");
+
+// get_content_upload_report: per attribuut status en reden
+r = await uploadReport({ upload_id: UPLOAD_ID }, cx.ctx);
+assert.equal(cLast().path, `/retailer/content/upload-report/${UPLOAD_ID}`);
+assert.equal(cLast().headers.accept, V10);
+assert.equal(r.complete, true);
+assert.deepEqual(r.counts, { published: 2, declined: 2, in_progress: 0 });
+assert.deepEqual(r.attributes[1], { id: "Product Height", values: ["120 unece.unit.CMT"], status: "PUBLISHED", sub_status: "SELECTED", reason: "Selected." });
+r = await uploadReport({ upload_id: UPLOAD_ID, only_problems: true }, cx.ctx);
+assert.deepEqual(r.attributes.map((a: any) => a.id), ["Type of Scratching Furniture"]);
+assert.equal(r.attributes[0].sub_status, "VALIDATION_FAILED_INVALID_LOV_VALUE");
+assert.deepEqual(r.assets, [{ url: "https://example.invalid/front.jpg", labels: ["FRONT"], status: "DECLINED", sub_status: "DOWNLOAD_FAILED_404", reason: "Failed to download." }]);
+assert.deepEqual(r.counts, { published: 2, declined: 2, in_progress: 0 });
+await fails(uploadReport({ upload_id: "00000000-0000-0000-0000-000000000000" }, cx.ctx), "not_found", /about an hour|within an hour.*28 days/);
+await fails(uploadReport({ upload_id: "../offers" }, cx.ctx), "invalid_input");
+
+// get_catalog_product: compact, met taal als header
+r = await catalogProduct({ ean: EAN_1 }, cx.ctx);
+assert.equal(cLast().path, `/retailer/content/catalog-products/${EAN_1}`);
+assert.equal(cLast().headers["accept-language"], "nl");
+assert.deepEqual(r, {
+  ean: EAN_1,
+  language: "nl",
+  published: true,
+  chunk_id: "80001983",
+  enrichment_level: 1,
+  brand: "Testmerk",
+  parties: [{ name: "Testmerk", role: "BRAND", type: "Brand" }],
+  series: ["Testserie"],
+  attributes: [
+    { id: "Name", values: [{ value: "Krabpaal Test 120 cm" }] },
+    { id: "Product Height", values: [{ value: "120", unit_id: "unece.unit.CMT" }] },
+    { id: "Type of Scratching Furniture", values: [{ value: "Krabpaal", value_id: "700012345" }] },
+  ],
+});
+r = await catalogProduct({ ean: EAN_2, language: "fr" }, cx.ctx);
+assert.equal(cLast().headers["accept-language"], "fr");
+assert.equal(r.published, false);
+assert.equal(r.chunk_id, "80020009");
+assert.equal(r.enrichment_level, 0);
+assert.equal(r.brand, null);
+await fails(catalogProduct({ ean: "8712345678999" }, cx.ctx), "not_found", /new product.*Product Classification/);
+
+// get_chunk_recommendations: naam en omschrijving, hoogste kans eerst
+r = await chunkRecs({ name: "Krabpaal <b>XL</b> grijs", description: "<div>Hoge krabpaal</div>" }, cx.ctx);
+assert.equal(cLast().method, "POST");
+assert.equal(cLast().headers["content-type"], V10);
+assert.deepEqual(cLast().body, { productContents: [{ attributes: [{ id: "Name", values: [{ value: "Krabpaal XL grijs" }] }, { id: "Description", values: [{ value: "Hoge krabpaal" }] }] }] });
+assert.deepEqual(r.recommendations.map((x: any) => x.chunk_id), ["80001983", "80020009", "30007020"]);
+assert.equal(r.recommendations[0].probability, 0.812);
+await chunkRecs({ name: "Krabpaal" }, cx.ctx);
+assert.deepEqual(cLast().body.productContents[0].attributes.map((a: any) => a.id), ["Name"]);
+await fails(chunkRecs({}, cx.ctx), "invalid_input", /name/);
+
+// --- manifest: alleen create_offer, update_offer en submit_product_content schrijven; al het andere is lezen met GET
+// (behalve get_chunk_recommendations: bol wil die vraag als POST, er verandert niets)
 const manifest = JSON.parse(readFileSync(new URL("connector.json", base), "utf8"));
 assert.equal(manifest.headers.Accept, V10);
 assert.equal(manifest.auth.flow, "client_credentials");
 // bol draait URL-codering niet terug: het ruwe id:geheim in de Basic-header (tailr-core #485)
 assert.equal(manifest.auth.tokenAuth, "basic_raw");
-const WRITES: Record<string, string[]> = { create_offer: ["POST /retailer/offers"], update_offer: ["GET /retailer/offers/*", "PATCH /retailer/offers/*"] };
+const WRITES: Record<string, string[]> = {
+  create_offer: ["POST /retailer/offers"],
+  update_offer: ["GET /retailer/offers/*", "PATCH /retailer/offers/*"],
+  submit_product_content: ["POST /retailer/content/products"],
+};
+const READS_WITH_POST: Record<string, string[]> = { get_chunk_recommendations: ["POST /retailer/content/chunk-recommendations"] };
 for (const t of [...manifest.tools, ...manifest.scripts]) {
   if (WRITES[t.name]) {
     assert.equal(t.level, "write", `${t.name} must be write`);
@@ -495,9 +706,13 @@ for (const t of [...manifest.tools, ...manifest.scripts]) {
     continue;
   }
   assert.equal(t.level, "read", `${t.name} must be read`);
+  if (READS_WITH_POST[t.name]) {
+    assert.deepEqual(t.requests.map((q: any) => `${q.method} ${q.path}`), READS_WITH_POST[t.name]);
+    continue;
+  }
   if (t.method) assert.equal(t.method, "GET", `${t.name} must use GET`);
   for (const q of t.requests ?? []) assert.equal(q.method, "GET", `${t.name} requests must be GET`);
 }
-for (const name of ["create_offer", "update_offer", "list_economic_operators", "list_delivery_profiles"]) assert.ok(manifest.scripts.some((t: any) => t.name === name), `${name} missing`);
+for (const name of ["create_offer", "update_offer", "list_economic_operators", "list_delivery_profiles", "submit_product_content", "get_content_upload_report", "get_catalog_product", "get_chunk_recommendations"]) assert.ok(manifest.scripts.some((t: any) => t.name === name), `${name} missing`);
 const index = JSON.parse(readFileSync(new URL("../index.json", base), "utf8"));
 assert.equal(index.adapters.find((a: any) => a.id === "bol")?.version, manifest.version);
