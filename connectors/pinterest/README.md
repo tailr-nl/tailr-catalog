@@ -25,7 +25,7 @@ Pinterest geeft een toegangstoken van 30 dagen en een refresh token van 60 dagen
 | `get_user_account` | read | Het gekoppelde account: soort, bedrijfsnaam, website, aantallen. Test van de verbinding. |
 | `list_boards` | read | Borden met id, naam, omschrijving, privacy en aantal pins; bladeren met `bookmark`. |
 | `list_pins` (code) | read | Eigen pins, nieuwste eerst, van het account of van één bord: compact (titel, omschrijving, link, bord, afbeelding), optioneel met `pin_metrics`. |
-| `create_pin` (code) | write | Eén pin met een afbeelding van een https-adres, titel (≤100), omschrijving (≤800), link (≤2048) en alt-tekst (≤500). Vraagt bij elke aanroep bevestiging (`confirmationRequired`). Weigert een pin met dezelfde titel en link als een van de nieuwste pins op het bord, tenzij `allow_duplicate`. |
+| `create_pin` (code) | write | Eén pin met een afbeelding van een https-adres, titel (≤100), omschrijving (≤800), link (≤2048) en alt-tekst (≤500). Een aanroep van de AI vraagt altijd bevestiging in Tailr Core (`confirmationRequired: "ai"`). Een app die de beheerder voor `create_pin` uitdrukkelijk op Toestaan zet, plaatst direct; de app zorgt zelf voor de menselijke stap. Weigert een pin met dezelfde titel en link als een van de nieuwste pins op het bord, tenzij `allow_duplicate`. |
 | `get_pin_analytics` (code) | read | Vertoningen, opslagen, pinklikken en uitgaande klikken (of andere metrics) over een periode van hoogstens 90 dagen, per pin (hooguit 25) of voor het account; optioneel per dag. |
 
 Een pin **als concept klaarzetten** zit niet in deze connector: Pinterest kent geen concepten via de API. Dat doet de toepassing die de connector gebruikt (bijv. de werkplek), die pas `create_pin` aanroept na de bevestiging van de gebruiker.

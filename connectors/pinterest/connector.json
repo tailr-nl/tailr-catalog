@@ -36,14 +36,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Pinterest: boards, your own pins, placing a pin after confirmation, and analytics per pin or for the account.",
-      "nl": "Pinterest: borden, je eigen pins, een pin plaatsen na bevestiging, en cijfers per pin of voor het account."
+      "en": "Placing a pin: an app you explicitly allow (such as your own workplace) can now place pins without a second confirmation. The AI still asks for confirmation for every pin.",
+      "nl": "Pin plaatsen: een app die je uitdrukkelijk toestaat (zoals je eigen werkplek) plaatst pins nu zonder tweede bevestiging. De AI vraagt voor elke pin nog steeds bevestiging."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "pinterest",
   "name": "Pinterest",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "maturity": "beta",
   "description": {
     "en": "Pinterest (API v5): boards, your own pins, placing a pin with an image from your shop after confirmation, and impressions, saves and clicks per pin or for the account.",
@@ -289,10 +289,10 @@
         "nl": "Plaatst een pin met een afbeelding, titel, omschrijving en link op een bord, na bevestiging.",
         "en": "Places a pin with an image, title, description and link on a board, after confirmation."
       },
-      "description": "Plaatst één pin op een eigen bord, met een afbeelding van een https-adres (bijv. de productfoto uit de winkel), een titel (hooguit 100 tekens), een omschrijving (hooguit 800), een link (https, hooguit 2048) en een alt-tekst (hooguit 500). De pin staat meteen live (met Trial-toegang van de app alleen zichtbaar voor de eigenaar). Laat de gebruiker eerst de volledige pin zien (bord, afbeelding, titel, omschrijving, link, alt-tekst) en plaats hem pas na een uitdrukkelijk ja; elke aanroep vraagt ook nog bevestiging in Tailr Core. Zonder board_id gaat de pin naar het standaardbord van de koppeling. Met de instelling Toegestane domeinen moeten afbeelding en link op die domeinen staan. Weigert met conflict (possible_duplicate) als de nieuwste pins van het bord al een pin met dezelfde titel en link hebben; allow_duplicate = true alleen als de gebruiker echt een tweede pin wil. Antwoord: created en pin (id, url, ...).",
+      "description": "Plaatst één pin op een eigen bord, met een afbeelding van een https-adres (bijv. de productfoto uit de winkel), een titel (hooguit 100 tekens), een omschrijving (hooguit 800), een link (https, hooguit 2048) en een alt-tekst (hooguit 500). De pin staat meteen live (met Trial-toegang van de app alleen zichtbaar voor de eigenaar). Laat de gebruiker eerst de volledige pin zien (bord, afbeelding, titel, omschrijving, link, alt-tekst) en plaats hem pas na een uitdrukkelijk ja; elke aanroep van de AI vraagt ook nog bevestiging in Tailr Core. Zonder board_id gaat de pin naar het standaardbord van de koppeling. Met de instelling Toegestane domeinen moeten afbeelding en link op die domeinen staan. Weigert met conflict (possible_duplicate) als de nieuwste pins van het bord al een pin met dezelfde titel en link hebben; allow_duplicate = true alleen als de gebruiker echt een tweede pin wil. Antwoord: created en pin (id, url, ...).",
       "version": "0.1.0",
       "level": "write",
-      "confirmationRequired": true,
+      "confirmationRequired": "ai",
       "file": "tools/create_pin.ts",
       "uses": [],
       "requests": [
