@@ -36,14 +36,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Pinterest: choose between your real account and the sandbox in a list. Switching keeps the secret key; connect again after switching. This update asks for the secret key once more.",
-      "nl": "Pinterest: kies in een lijst tussen je echte account en de sandbox. Wisselen houdt de geheime sleutel; verbind na het wisselen opnieuw. Deze update vraagt nog één keer om de geheime sleutel."
+      "en": "Pinterest: the choice between your real account and the sandbox is now a list (needs Tailr Core with setting options). Nothing is cleared by this update.",
+      "nl": "Pinterest: de keuze tussen je echte account en de sandbox is nu een keuzelijst (vraagt Tailr Core met keuzelijsten voor instellingen). Deze update wist niets."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "pinterest",
   "name": "Pinterest",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "maturity": "beta",
   "description": {
     "en": "Pinterest (API v5): boards, your own pins, placing a pin with an image from your shop after confirmation, and impressions, saves and clicks per pin or for the account.",
