@@ -1,12 +1,12 @@
 # bol
 
-Aanbiedingen en waarom ze offline staan, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie, inzichten per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijssterren en de status van een verwerking. **Alleen lezen.**
+Aanbiedingen en waarom ze offline staan, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie, inzichten per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijssterren en de status van een verwerking. **Schrijven alleen bij aanbiedingen:** een aanbieding aanmaken en prijs, voorraad, levertijd en meer wijzigen, steeds na bevestiging.
 
-Gebaseerd op de openbare documentatie van bol: de **Retailer API v10** (`api.bol.com/retailer`), de **Offer API v11** voor de aanbiedingen en de gedeelde **Process Status API v10** (`api.bol.com/shared`). Alle beschrijvingen zijn eigen tekst; alleen de feiten (paden, parameters, veldnamen, toegestane waarden, limieten) komen uit de specificaties en de functionele documentatie van bol.
+Gebaseerd op de openbare documentatie van bol: de **Retailer API v10** (`api.bol.com/retailer`), de **Offer API v11** voor de aanbiedingen, de **Economic Operators API v1**, de **Delivery Promise API v1** en de gedeelde **Process Status API v10** (`api.bol.com/shared`). Alle beschrijvingen zijn eigen tekst; alleen de feiten (paden, parameters, veldnamen, toegestane waarden, limieten) komen uit de specificaties en de functionele documentatie van bol.
 
 ## Versies
 
-bol kiest de versie met de `Accept`-header. De koppeling stuurt standaard `application/vnd.retailer.v10+json`. De aanbiedingen gebruiken de **Offer API v11** (algemeen beschikbaar; de aanbiedingen van v10 vervallen op 1 februari 2027): `list_offers`, `get_offer` en `get_not_for_sale_reasons` zijn daarom code-functies die per verzoek `application/vnd.retailer.v11+json` meegeven. Een gewone functie kan dat niet: de vaste `headers` van een koppeling gaan voor een header-parameter.
+bol kiest de versie met de `Accept`-header. De koppeling stuurt standaard `application/vnd.retailer.v10+json`. De aanbiedingen gebruiken de **Offer API v11** (algemeen beschikbaar; de aanbiedingen van v10 vervallen op 1 februari 2027): `list_offers`, `get_offer`, `get_not_for_sale_reasons`, `create_offer` en `update_offer` zijn daarom code-functies die per verzoek `application/vnd.retailer.v11+json` meegeven (bij schrijven ook als `Content-Type`). Een gewone functie kan dat niet: de vaste `headers` van een koppeling gaan voor een header-parameter. Om dezelfde reden zijn `list_economic_operators` (`application/vnd.economic-operator.v1+json`) en `list_delivery_profiles` (`application/vnd.delivery-promise.v1+json`) code-functies.
 
 ## Wat je moet aanmaken
 
@@ -18,7 +18,7 @@ bol kiest de versie met de `Accept`-header. De koppeling stuurt standaard `appli
 
 Tailr Core haalt zelf een token bij `https://login.bol.com/token` (OAuth2 client credentials, Basic-header) en gebruikt het tot het verloopt (ongeveer vijf minuten). bol blokkeert een IP-adres tijdelijk bij te veel tokenaanvragen; daarom vraagt Tailr Core niet per verzoek een nieuw token.
 
-**Rechten.** API-gegevens met client credentials kunnen bij bol alles, ook wijzigen: fijnmazige rechten (alleen lezen per onderdeel) bestaan bij bol alleen voor koppelpartners met de *code flow*. Dat deze koppeling alleen leest, komt dus doordat ze alleen leesfuncties heeft (`GET`). Behandel het secret als een wachtwoord. bol heeft geen testomgeving; de demo-omgeving geeft vaste voorbeeldantwoorden.
+**Rechten.** API-gegevens met client credentials kunnen bij bol alles, ook wijzigen: fijnmazige rechten (alleen lezen per onderdeel) bestaan bij bol alleen voor koppelpartners met de *code flow*. Dat deze koppeling verder alleen leest, komt doordat ze alleen leesfuncties (`GET`) heeft, op `create_offer` en `update_offer` na. Behandel het secret als een wachtwoord. bol heeft geen testomgeving; de demo-omgeving geeft vaste voorbeeldantwoorden.
 
 ## Functies
 
@@ -27,6 +27,10 @@ Tailr Core haalt zelf een token bij `https://login.bol.com/token` (OAuth2 client
 | `list_offers` (code) | read | Aanbiedingen (v11), per pagina met cursor; filter op EAN's, referentie, te koop of gewijzigd sinds. Prijs, staffels, voorraad, levering, te koop per land, economische operator. |
 | `get_offer` (code) | read | Eén aanbieding (v11), met de redenen als hij ergens niet te koop is. |
 | `get_not_for_sale_reasons` (code) | read | Waarom een aanbieding offline staat, per land (v11). |
+| `create_offer` (code) | **write**, bevestiging bij de AI | Nieuwe aanbieding (v11) voor een EAN: prijs per stuk, voorraad, levertijd, economische operator; optioneel referentie, pauzeren en landen. Zie *Schrijven*. |
+| `update_offer` (code) | **write**, bevestiging bij de AI | Prijs, voorraad, levertijd, economische operator, referentie, pauzeren of landen van een aanbieding wijzigen (`PATCH`). |
+| `list_economic_operators` (code) | read | Economische operatoren van de winkel (id, naam, status, land), voor de keuze bij een aanbieding. Zonder adres en contactgegevens. |
+| `list_delivery_profiles` (code) | read | Eigen leverprofielen (`profile_id`) met werkdagen en besteltijden. |
 | `list_orders` (code) | read | Bestellingen (standaard open en FBR), per bestelling met titel, prijs, commissie en uiterste leverdatum per regel; alleen het land van de klant. Eén extra verzoek per bestelling voor de details. |
 | `get_order` | read | Eén bestelling met regels; naam, postcode en plaats van de klant als schuilnaam (`privacy`). Geen e-mail, telefoon, straat of btw-/KvK-nummer. |
 | `list_shipments` | read | Zendingen, zonder klantgegevens. |
@@ -46,7 +50,18 @@ Tailr Core haalt zelf een token bij `https://login.bol.com/token` (OAuth2 client
 | `get_process_status` | read | Status van één verwerking (`processStatusId`). |
 | `find_process_status` | read | Verwerkingen voor een object en soort opdracht. |
 
-Niet opgenomen: schrijffuncties (aanbiedingen, content en zendingen volgen apart, steeds na bevestiging), FBB-voorraad en -inzendingen, verzendlabels (PDF), advertenties en abonnementen op meldingen.
+Niet opgenomen: een aanbieding verwijderen, staffelprijzen zetten, refurbished-aanbiedingen, content, zendingen en retouren afhandelen, economische operatoren of leverprofielen aanmaken, FBB-voorraad en -inzendingen, verzendlabels (PDF), advertenties en abonnementen op meldingen.
+
+## Schrijven
+
+`create_offer` en `update_offer` hebben niveau `write` en `confirmationRequired: "ai"`: roept de AI ze aan, dan bevestigt de gebruiker elke aanroep in Tailr Core. Een eigen app (zoals de werkplek) die de beheerder voor precies deze functie op *Toestaan* zette, voert ze direct uit en zorgt zelf voor de bevestiging.
+
+- **Levertijd.** Precies één van twee: `min_days` + `max_days` (de vaste levertijden van bol, `BOL_DELIVERY_PROMISE`) of `profile_id` (een eigen leverprofiel, `MY_DELIVERY_PROMISE`). bol staat alleen deze combinaties toe: **0-1** (binnen 24 uur), **1-2**, **2-3**, **3-5**, **4-8** en **1-8** dagen. Bij 0-1 vraagt bol ook het laatste besteltijdstip voor levering de volgende dag: `ultimate_order_time`, een heel uur van 12:00 tot en met 23:00. Een andere combinatie, beide manieren tegelijk of een besteltijd bij een andere levertijd geeft `invalid_input` met de toegestane keuzes, zonder verzoek aan bol. Levertijd geldt alleen voor FBR: bij een FBB-aanbieding weigert `update_offer`.
+- **Prijs.** `unit_price` is de prijs per stuk inclusief btw (1 tot 9999 euro, op de cent): de eerste `bundlePrices` met `quantity` 1. bol vervangt bij een wijziging de hele lijst; `update_offer` leest daarom eerst de aanbieding en laat staffels vanaf 2 stuks staan. Komt een staffel dan niet meer onder de nieuwe prijs, dan `invalid_input` (pas de staffels eerst in het verkopersdashboard aan).
+- **Voorraad.** `stock_amount` 0 tot 999. Bij aanmaken zet de koppeling `managedByRetailer: false`: bol trekt open bestellingen zelf van de voorraad af.
+- **Staat.** `condition` is `NEW` (standaard) of voor tweedehands `AS_NEW`, `GOOD`, `REASONABLE` of `MODERATE`. EAN en staat zijn de sleutel van een aanbieding bij bol en kunnen niet gewijzigd worden.
+- **Antwoord.** bol verwerkt aanbiedingen in v11 meteen (`201` met `offerId`, `204` bij wijzigen). `create_offer` geeft `offer_id` en, als bol dat meestuurt, `process_status_id`; `update_offer` geeft `changed` met de gewijzigde velden. Of de aanbieding daarna te koop is, beslist bol apart: zie `get_offer`.
+- **Conflict.** `409` geeft `conflict`: bij `update_offer` verwerkt bol al een andere wijziging van dezelfde aanbieding (er is niets gewijzigd; lees opnieuw en probeer één keer opnieuw), bij `create_offer` bestaat er al een aanbieding voor die EAN en staat.
 
 ## Limieten
 
@@ -58,9 +73,12 @@ bol stelt per endpoint een eigen limiet in, van 9 per minuut (factuurspecificati
 - `list_offers`: `GET /retailer/offers`, één verzoek.
 - `get_offer`: `GET /retailer/offers/*` en, als hij niet te koop is, `GET /retailer/offers/*/not-for-sale-reasons`.
 - `get_not_for_sale_reasons`: `GET /retailer/offers/*/not-for-sale-reasons`.
+- `create_offer`: `POST /retailer/offers`, één verzoek.
+- `update_offer`: `PATCH /retailer/offers/*`, met daarvoor `GET /retailer/offers/*` als de prijs of levertijd verandert.
+- `list_economic_operators`: `GET /retailer/economic-operators`; `list_delivery_profiles`: `GET /retailer/delivery-promise/profiles`.
 - `list_orders`: `GET /retailer/orders` en hooguit 50 keer `GET /retailer/orders/*`.
 - `list_invoices`, `get_invoice`, `get_invoice_specification`: `GET /retailer/invoices`, `/retailer/invoices/*` en `/retailer/invoices/*/specification`.
-- Ids uit de invoer (offer-id, factuurnummer, EAN) worden gecontroleerd op een vast patroon, zodat het pad niet kan veranderen. De code ziet het secret en het token niet.
+- Ids uit de invoer (offer-id, factuurnummer, EAN, economische operator, leverprofiel) worden gecontroleerd op een vast patroon, zodat het pad niet kan veranderen. De code ziet het secret en het token niet.
 
 ## Persoonsgegevens
 
@@ -68,10 +86,11 @@ bol stelt per endpoint een eigen limiet in, van 9 per minuut (factuurspecificati
 - **Eén tegelijk, met schuilnamen:** `get_order`, `get_shipment` en `get_return` hebben een `privacy`-markering: alleen de velden in `sensitivity` gaan door, naam, postcode, plaats en bedrijfsnaam (en de opmerking bij een retour) krijgt de AI als schuilnaam, één record per aanroep. E-mail, telefoon, straat, huisnummer, btw- en KvK-nummer staan ook in `transform.exclude`. Zoals bij WooCommerce mag de AI de echte voor- en achternaam bij een bestelling alleen zien als de beheerder dat toestaat (`chat.allowReal`).
 - bol zelf: de klant kan zijn gegevens verbergen (dan staat er `ANONYMISED`), het e-mailadres verdwijnt na 61 dagen en de factuurgegevens na een maand.
 - `list_competing_offers` geeft het `retailerId` van andere verkopers; dat is een nummer van een winkel, geen persoon.
+- `list_economic_operators` laat het adres en de contactgegevens (e-mail, telefoon) van de operator weg; alleen het land blijft.
 
 ## Testen
 
-`node tests/run.mjs bol` in de root van deze repository draait de code-functies tegen een nagebootste bol-API (`tests/bol.test.mts`), zonder account of netwerk: de juiste `Accept`-header per versie, de vorm van de antwoorden, de invoercontrole, en de doorgifte van `429` met de `X-RateLimit`-headers en van `401`, `403` en `404`. bol heeft geen sandbox; test daarna met een eigen account en zet bij twijfel de winkel even op pauze.
+`node tests/run.mjs bol` in de root van deze repository draait de code-functies tegen een nagebootste bol-API (`tests/bol.test.mts`), zonder account of netwerk: de juiste `Accept`-header per versie, de vorm van de antwoorden, de invoercontrole, aanmaken en wijzigen tegen een nagebootste Offer API die onthoudt wat er is aangemaakt (de toegestane levertijden, staffels die blijven staan, `409` als `conflict`, ongeldige invoer die bol niet bereikt), en de doorgifte van `429` met de `X-RateLimit`-headers en van `401`, `403` en `404`. bol heeft geen sandbox; test daarna met een eigen account en zet bij twijfel de winkel even op pauze.
 
 ## Een functie toevoegen
 

@@ -1,8 +1,8 @@
 {
   "presentation": {
     "intro": {
-      "en": "See your bol offers and why they are offline, the orders you still need to ship and by when, returns, invoices, commission and how your offers perform.",
-      "nl": "Zie je aanbiedingen bij bol en waarom ze offline staan, de bestellingen die nog weg moeten en uiterlijk wanneer, retouren, facturen, commissie en hoe je aanbiedingen het doen."
+      "en": "See your bol offers and why they are offline, the orders you still need to ship and by when, returns, invoices, commission and how your offers perform. Create offers and change price, stock and delivery time, after confirmation.",
+      "nl": "Zie je aanbiedingen bij bol en waarom ze offline staan, de bestellingen die nog weg moeten en uiterlijk wanneer, retouren, facturen, commissie en hoe je aanbiedingen het doen. Maak aanbiedingen aan en wijzig prijs, voorraad en levertijd, na bevestiging."
     },
     "examples": [
       {
@@ -55,27 +55,28 @@
       },
       {
         "prompt": {
-          "en": "Do I meet bol's norms for cancellations, delivery on time and track and trace this week?",
-          "nl": "Haal ik deze week de normen van bol voor annuleringen, op tijd leveren en track-and-trace?"
+          "en": "Set the price of my bol offer for this EAN to € 84.95 and the stock to 6.",
+          "nl": "Zet de prijs van mijn aanbieding bij bol voor deze EAN op € 84,95 en de voorraad op 6."
         },
         "requires": [
-          "get_performance_indicators"
+          "list_offers",
+          "update_offer"
         ]
       }
     ],
     "whatsNew": {
-      "en": "bol: offers and why they are offline, orders with their latest delivery date, shipments, returns, invoices, commission, insights per offer, performance indicators and competing offers. Read only.",
-      "nl": "bol: aanbiedingen en waarom ze offline staan, bestellingen met uiterste leverdatum, zendingen, retouren, facturen, commissie, inzichten per aanbieding, prestatie-indicatoren en concurrerende aanbiedingen. Alleen lezen."
+      "en": "bol: create offers and change their price, stock, delivery time, economic operator and countries, after confirmation. With lists of your economic operators and delivery profiles.",
+      "nl": "bol: aanbiedingen aanmaken en prijs, voorraad, levertijd, economische operator en landen wijzigen, na bevestiging. Met de lijsten van je economische operatoren en leverprofielen."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "bol",
   "name": "bol",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "maturity": "beta",
   "description": {
-    "en": "bol (Retailer API v10 and Offer API v11), read only: offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Without customer names or addresses in lists.",
-    "nl": "bol (Retailer API v10 en Offer API v11), alleen lezen: aanbiedingen met prijs, voorraad, levertijd en waarom ze niet te koop zijn, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie per EAN en prijs, bezoekers en koopblok per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijsstergrenzen en de status van een verwerking. Zonder namen of adressen van klanten in lijsten."
+    "en": "bol (Retailer API v10 and Offer API v11): offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Creates offers and changes price, stock, delivery time and more, after confirmation. Without customer names or addresses in lists.",
+    "nl": "bol (Retailer API v10 en Offer API v11): aanbiedingen met prijs, voorraad, levertijd en waarom ze niet te koop zijn, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie per EAN en prijs, bezoekers en koopblok per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijsstergrenzen en de status van een verwerking. Maakt aanbiedingen aan en wijzigt prijs, voorraad, levertijd en meer, na bevestiging. Zonder namen of adressen van klanten in lijsten."
   },
   "homepage": "https://api.bol.com/retailer/public/Retailer-API/",
   "category": "E-commerce",
@@ -121,7 +122,7 @@
         "title": "API-gegevens maken in het verkopersdashboard",
         "instruction": "Log in op het verkopersdashboard van bol, open je profiel en kies Instellingen → Diensten → API-instellingen. Vul eerst een technisch contactpersoon in en sla op. Klik daarna bij Client credentials voor de Retailer API op Aanmaken, geef een naam (bijv. Tailr Core) en klik op Aanmaken. Klik onder de nieuwe Client-ID op Toon secret: de Client-ID en het secret plak je op de invulpagina.",
         "url": "https://partner.bol.com/sdd/preferences/services/api",
-        "note": "API-gegevens met client credentials mogen bij bol alles, ook wijzigen. Deze koppeling gebruikt alleen leesfuncties; behandel het secret als een wachtwoord."
+        "note": "API-gegevens met client credentials mogen bij bol alles, ook wijzigen. Deze koppeling leest, en maakt of wijzigt alleen aanbiedingen (na bevestiging); behandel het secret als een wachtwoord."
       }
     ]
   },
@@ -961,6 +962,285 @@
           "description": "offer_id uit list_offers"
         }
       },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "create_offer",
+      "title": {
+        "nl": "Aanbieding aanmaken",
+        "en": "Create offer"
+      },
+      "summary": {
+        "nl": "Zet een product (EAN) te koop bij bol met prijs, voorraad, levertijd en economische operator, na bevestiging.",
+        "en": "Puts a product (EAN) up for sale on bol with price, stock, delivery time and economic operator, after confirmation."
+      },
+      "description": "Maakt één nieuwe aanbieding bij bol (Offer API v11) voor een EAN, verzonden door de winkel zelf (FBR). Verplicht: ean, unit_price (prijs per stuk inclusief btw; staffelprijzen kan deze functie niet zetten), stock_amount, economic_operator_id en de levertijd. Levertijd: óf min_days + max_days, een vaste levertijd van bol (BOL_DELIVERY_PROMISE; toegestaan zijn alleen 0-1 = binnen 24 uur, 1-2, 2-3, 3-5, 4-8 en 1-8 dagen; bij 0-1 ook ultimate_order_time, het laatste besteltijdstip voor levering de volgende dag, een heel uur van 12:00 tot en met 23:00), óf profile_id, een eigen leverprofiel (MY_DELIVERY_PROMISE, uit list_delivery_profiles). Een andere combinatie geeft invalid_input met de toegestane keuzes. condition is NEW (standaard) of voor tweedehands AS_NEW, GOOD, REASONABLE of MODERATE. Optioneel reference, on_hold (true: aanmaken maar nog niet verkopen) en countries (NL, BE). Laat de gebruiker eerst alle gegevens zien en maak de aanbieding pas na een uitdrukkelijk ja; elke aanroep van de AI vraagt ook nog bevestiging in Tailr Core. Antwoord: created, offer_id (sleutel voor update_offer en get_offer), process_status_id als bol dat geeft, en wat er is verstuurd. bol controleert de aanbieding daarna apart: of hij te koop is, zie je met get_offer. Heeft de winkel al een aanbieding voor deze EAN en staat, dan geeft bol conflict: wijzig die dan met update_offer.",
+      "version": "0.1.0",
+      "level": "write",
+      "confirmationRequired": "ai",
+      "file": "tools/create_offer.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/retailer/offers"
+        }
+      ],
+      "params": {
+        "ean": {
+          "in": "body",
+          "type": "string",
+          "description": "EAN van het product (8 tot 14 cijfers)",
+          "required": true
+        },
+        "condition": {
+          "in": "body",
+          "type": "string",
+          "description": "NEW (standaard), of voor tweedehands AS_NEW, GOOD, REASONABLE, MODERATE",
+          "enum": [
+            "NEW",
+            "AS_NEW",
+            "GOOD",
+            "REASONABLE",
+            "MODERATE"
+          ]
+        },
+        "unit_price": {
+          "in": "body",
+          "type": "number",
+          "description": "Prijs per stuk in euro inclusief btw, 1 tot 9999, bijv. 89.95",
+          "required": true
+        },
+        "stock_amount": {
+          "in": "body",
+          "type": "integer",
+          "description": "Voorraad, 0 tot 999; bol trekt open bestellingen er zelf van af",
+          "required": true
+        },
+        "min_days": {
+          "in": "body",
+          "type": "integer",
+          "description": "Minimaal aantal dagen tot de klant (met max_days): 0, 1, 2, 3 of 4"
+        },
+        "max_days": {
+          "in": "body",
+          "type": "integer",
+          "description": "Maximaal aantal dagen tot de klant (met min_days): 1, 2, 3, 5 of 8"
+        },
+        "ultimate_order_time": {
+          "in": "body",
+          "type": "string",
+          "description": "Alleen bij 0-1 (binnen 24 uur), en dan verplicht: laatste besteltijdstip, 12:00 tot en met 23:00 op het hele uur"
+        },
+        "profile_id": {
+          "in": "body",
+          "type": "string",
+          "description": "Eigen leverprofiel (profile_id uit list_delivery_profiles), in plaats van min_days en max_days"
+        },
+        "economic_operator_id": {
+          "in": "body",
+          "type": "string",
+          "description": "Economische operator (economic_operator_id uit list_economic_operators)",
+          "required": true
+        },
+        "reference": {
+          "in": "body",
+          "type": "string",
+          "description": "Eigen referentie, bijv. de SKU, hooguit 100 tekens"
+        },
+        "on_hold": {
+          "in": "body",
+          "type": "boolean",
+          "description": "true: tijdelijk niet verkopen (pauzeren); false: weer verkopen"
+        },
+        "countries": {
+          "in": "body",
+          "type": "array",
+          "description": "Landen: NL, BE of beide; zonder: de landinstelling van het account",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "NL",
+                "BE"
+              ]
+            }
+          }
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "update_offer",
+      "title": {
+        "nl": "Aanbieding wijzigen",
+        "en": "Change offer"
+      },
+      "summary": {
+        "nl": "Wijzigt prijs, voorraad, levertijd of andere gegevens van een aanbieding bij bol, na bevestiging.",
+        "en": "Changes the price, stock, delivery time or other details of an offer on bol, after confirmation."
+      },
+      "description": "Wijzigt één aanbieding (offer_id uit list_offers) bij bol (Offer API v11). Alleen de gegeven velden veranderen: unit_price (prijs per stuk inclusief btw; staffelprijzen vanaf 2 stuks blijven staan en moeten lager blijven), stock_amount, levertijd, economic_operator_id, reference, on_hold (true: pauzeren, false: weer verkopen) en countries (vervangt de landen). EAN en staat kan bol niet wijzigen. Levertijd: óf min_days + max_days, een vaste levertijd van bol (BOL_DELIVERY_PROMISE; toegestaan zijn alleen 0-1 = binnen 24 uur, 1-2, 2-3, 3-5, 4-8 en 1-8 dagen; bij 0-1 ook ultimate_order_time, het laatste besteltijdstip voor levering de volgende dag, een heel uur van 12:00 tot en met 23:00), óf profile_id, een eigen leverprofiel (MY_DELIVERY_PROMISE, uit list_delivery_profiles). Een andere combinatie geeft invalid_input met de toegestane keuzes. Levertijd kan alleen bij FBR. Laat de gebruiker eerst de huidige en de nieuwe waarden zien en wijzig pas na een uitdrukkelijk ja; elke aanroep van de AI vraagt ook nog bevestiging in Tailr Core. Antwoord: updated, offer_id, changed (de gewijzigde velden) en de nieuwe waarden. conflict: bol verwerkt op hetzelfde moment een andere wijziging van deze aanbieding; er is niets gewijzigd. Lees hem opnieuw met get_offer en probeer het één keer opnieuw, niet in een lus.",
+      "version": "0.1.0",
+      "level": "write",
+      "confirmationRequired": "ai",
+      "file": "tools/update_offer.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/retailer/offers/*"
+        },
+        {
+          "method": "PATCH",
+          "path": "/retailer/offers/*"
+        }
+      ],
+      "params": {
+        "offer_id": {
+          "in": "body",
+          "type": "string",
+          "description": "offer_id uit list_offers",
+          "required": true
+        },
+        "unit_price": {
+          "in": "body",
+          "type": "number",
+          "description": "Prijs per stuk in euro inclusief btw, 1 tot 9999, bijv. 89.95"
+        },
+        "stock_amount": {
+          "in": "body",
+          "type": "integer",
+          "description": "Voorraad, 0 tot 999; bol trekt open bestellingen er zelf van af"
+        },
+        "min_days": {
+          "in": "body",
+          "type": "integer",
+          "description": "Minimaal aantal dagen tot de klant (met max_days): 0, 1, 2, 3 of 4"
+        },
+        "max_days": {
+          "in": "body",
+          "type": "integer",
+          "description": "Maximaal aantal dagen tot de klant (met min_days): 1, 2, 3, 5 of 8"
+        },
+        "ultimate_order_time": {
+          "in": "body",
+          "type": "string",
+          "description": "Alleen bij 0-1 (binnen 24 uur), en dan verplicht: laatste besteltijdstip, 12:00 tot en met 23:00 op het hele uur"
+        },
+        "profile_id": {
+          "in": "body",
+          "type": "string",
+          "description": "Eigen leverprofiel (profile_id uit list_delivery_profiles), in plaats van min_days en max_days"
+        },
+        "economic_operator_id": {
+          "in": "body",
+          "type": "string",
+          "description": "Economische operator (economic_operator_id uit list_economic_operators)"
+        },
+        "reference": {
+          "in": "body",
+          "type": "string",
+          "description": "Eigen referentie, bijv. de SKU, hooguit 100 tekens"
+        },
+        "on_hold": {
+          "in": "body",
+          "type": "boolean",
+          "description": "true: tijdelijk niet verkopen (pauzeren); false: weer verkopen"
+        },
+        "countries": {
+          "in": "body",
+          "type": "array",
+          "description": "Landen: NL, BE of beide (vervangt de huidige landen)",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "NL",
+                "BE"
+              ]
+            }
+          }
+        }
+      },
+      "limits": {
+        "maxCalls": 2,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "list_economic_operators",
+      "title": {
+        "nl": "Economische operatoren",
+        "en": "Economic operators"
+      },
+      "summary": {
+        "nl": "De economische operatoren van de winkel bij bol, om bij een aanbieding te kiezen.",
+        "en": "The shop's economic operators on bol, to choose one for an offer."
+      },
+      "description": "Economische operatoren van de winkel (Economic Operators API v1): de fabrikant, importeur of andere verantwoordelijke in de EU die bol bij een aanbieding moet tonen. Per operator economic_operator_id (voor create_offer en update_offer), name, status (VALID, PENDING of INVALID; alleen VALID helpt de aanbieding online), external_reference en country. Zonder adres en contactgegevens. Zoek op een deel van de naam met name; 25 tot 100 per pagina (page_size, standaard 100), volgende pagina met next_page. Een nieuwe operator maak je in het verkopersdashboard van bol.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_economic_operators.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/retailer/economic-operators"
+        }
+      ],
+      "params": {
+        "name": {
+          "in": "body",
+          "type": "string",
+          "description": "Alleen operatoren waarvan de naam dit bevat"
+        },
+        "page": {
+          "in": "body",
+          "type": "integer",
+          "description": "Pagina, vanaf 1"
+        },
+        "page_size": {
+          "in": "body",
+          "type": "integer",
+          "description": "Aantal per pagina, 25 tot 100 (standaard 100)"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "list_delivery_profiles",
+      "title": {
+        "nl": "Leverprofielen",
+        "en": "Delivery profiles"
+      },
+      "summary": {
+        "nl": "De eigen leverprofielen van de winkel bij bol, om bij een aanbieding te kiezen.",
+        "en": "The shop's own delivery profiles on bol, to choose one for an offer."
+      },
+      "description": "Eigen leverprofielen van de winkel (Delivery Promise API v1), gemaakt in het verkopersdashboard van bol. Per profiel profile_id (voor create_offer en update_offer, levertijd MY_DELIVERY_PROMISE), name, is_default en working_days met per dag day, delivery_day (bezorgt de vervoerder), latest_order_time (laatste besteltijdstip om dezelfde dag over te dragen; leeg: geen overdrachtsdag), min_carrier_days en max_carrier_days. Geen profielen: gebruik de vaste levertijden van bol (min_days en max_days).",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_delivery_profiles.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/retailer/delivery-promise/profiles"
+        }
+      ],
+      "params": {},
       "limits": {
         "maxCalls": 1,
         "timeoutSeconds": 30

@@ -14,6 +14,9 @@ export type Row = Record<string, any>;
 
 export const V10 = "application/vnd.retailer.v10+json";
 export const V11 = "application/vnd.retailer.v11+json";
+/** Economic Operators API v1 en Delivery Promise API v1 hebben een eigen mediatype. */
+export const EO_V1 = "application/vnd.economic-operator.v1+json";
+export const DP_V1 = "application/vnd.delivery-promise.v1+json";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const EAN = /^[0-9]{8,14}$/;
@@ -95,8 +98,11 @@ function problemOf(e: any): string {
   return parts.join("; ").slice(0, 500) || "unknown error";
 }
 
-/** Fout van bol doorgeven als standaardfout, met uitleg bij de bekende gevallen. */
-export function rethrow(ctx: any, e: any): never {
+/**
+ * Fout van bol doorgeven als standaardfout, met uitleg bij de bekende gevallen. conflict is de
+ * melding bij een 409 (bijv. een gelijktijdige wijziging van dezelfde aanbieding).
+ */
+export function rethrow(ctx: any, e: any, conflict?: string): never {
   const status = Number(e?.status ?? 0);
   const msg = problemOf(e);
   if (status === 429 || e?.code === "rate_limited") {
@@ -107,8 +113,9 @@ export function rethrow(ctx: any, e: any): never {
     ctx.fail("rate_limited", `bol rate limit reached for this endpoint${info ? ` (${info})` : ""}. Wait${wait ? ` ${wait} seconds` : " a minute"} and try again; do not repeat the call in a loop.`);
   }
   if (status === 401) ctx.fail("source_auth_failed", `bol refused the login. Check the client id and secret of this connection (Seller Dashboard, API settings). bol: ${msg}`);
-  if (status === 403) ctx.fail("source_auth_failed", `bol refused access. The API credentials need read access to this part of the Retailer API. bol: ${msg}`);
+  if (status === 403) ctx.fail("source_auth_failed", `bol refused access. The API credentials need access to this part of the Retailer API. bol: ${msg}`);
   if (status === 404) ctx.fail("not_found", `Not found at bol: ${msg}`);
+  if (status === 409) ctx.fail("conflict", `${conflict ?? "bol reports a conflict with the current state"}. bol: ${msg}`);
   if (status === 400 || status === 406 || status === 415 || status === 422) ctx.fail("invalid_input", `bol refused the request: ${msg}`);
   throw e;
 }
@@ -120,6 +127,19 @@ export async function get(ctx: any, path: string, query: Row | undefined, accept
     return (res?.data ?? {}) as Row;
   } catch (e: any) {
     rethrow(ctx, e);
+  }
+}
+
+/**
+ * Een schrijfverzoek (POST, PATCH) naar bol. Content-Type en Accept zijn het mediatype van de
+ * versie; bol weigert een gewone application/json.
+ */
+export async function send(ctx: any, method: "POST" | "PATCH", path: string, body: Row, conflict: string, type: string = V11): Promise<Row> {
+  try {
+    const res = await ctx.request({ method, path, body, headers: { accept: type, "content-type": type } });
+    return { status: Number(res?.status ?? 0), data: (res?.data && typeof res.data === "object" ? res.data : {}) as Row };
+  } catch (e: any) {
+    rethrow(ctx, e, conflict);
   }
 }
 
