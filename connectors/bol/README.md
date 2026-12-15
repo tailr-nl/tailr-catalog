@@ -1,6 +1,6 @@
 # bol
 
-Aanbiedingen en waarom ze offline staan, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie, inzichten per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijssterren en de status van een verwerking. **Schrijven alleen bij aanbiedingen en productcontent:** een aanbieding aanmaken en prijs, voorraad, levertijd en meer wijzigen, en titel, omschrijving, eigenschappen en foto's van een product aanleveren, steeds na bevestiging.
+Aanbiedingen en waarom ze offline staan, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie, inzichten per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijssterren, beoordelingen per product en de status van een verwerking. **Schrijven alleen bij aanbiedingen en productcontent:** een aanbieding aanmaken en prijs, voorraad, levertijd en meer wijzigen, en titel, omschrijving, eigenschappen en foto's van een product aanleveren, steeds na bevestiging.
 
 Gebaseerd op de openbare documentatie van bol: de **Retailer API v10** (`api.bol.com/retailer`), de **Offer API v11** voor de aanbiedingen, de **Economic Operators API v1**, de **Delivery Promise API v1**, de **Product Content API v10** (`/retailer/content`) en de gedeelde **Process Status API v10** (`api.bol.com/shared`). Alle beschrijvingen zijn eigen tekst; alleen de feiten (paden, parameters, veldnamen, toegestane waarden, limieten) komen uit de specificaties en de functionele documentatie van bol.
 
@@ -35,6 +35,7 @@ Tailr Core haalt zelf een token bij `https://login.bol.com/token` (OAuth2 client
 | `get_content_upload_report` (code) | read | Uploadrapport: per attribuut en foto `PUBLISHED` of `DECLINED`, met de reden van bol. |
 | `get_catalog_product` (code) | read | Wat bol nu over een EAN toont: gepubliceerd, productgroep (`chunk_id`), verrijkingsniveau, merk en attributen. |
 | `get_chunk_recommendations` (code) | read (`POST`) | De drie productgroepen die volgens bol het best passen bij een titel en omschrijving. |
+| `get_product_ratings` (code) | read | Beoordelingen van een EAN: aantal per aantal sterren, totaal (`count`) en gemiddelde op één decimaal (`average`). Nog geen beoordelingen: `found: false`, geen fout. Zie *Beoordelingen*. |
 | `list_orders` (code) | read | Bestellingen (standaard open en FBR), per bestelling met titel, prijs, commissie en uiterste leverdatum per regel; alleen het land van de klant. Eén extra verzoek per bestelling voor de details. |
 | `get_order` | read | Eén bestelling met regels; naam, postcode en plaats van de klant als schuilnaam (`privacy`). Geen e-mail, telefoon, straat of btw-/KvK-nummer. |
 | `list_shipments` | read | Zendingen, zonder klantgegevens. |
@@ -93,6 +94,20 @@ De werkwijze bij bol: content aanleveren, de verwerking volgen, en na ongeveer e
 
 **Rechten.** `get_chunk_recommendations` verandert niets, maar bol wil de vraag als `POST`. Tailr Core telt een `POST` uit een code-functie als schrijven (`readsWithPost` bestaat alleen voor gewone functies, en die sturen `application/json`, wat bol weigert). Wie de functie gebruikt, heeft dus schrijfrechten op de koppeling nodig.
 
+## Beoordelingen
+
+`get_product_ratings` leest `GET /retailer/products/{ean}/ratings` (Retailer API v10). bol geeft per aantal sterren het aantal beoordelingen, voor het product en dus voor alle verkopers van die EAN samen. De functie maakt daar dit van:
+
+```json
+{ "ean": "8712345678951", "found": true, "count": 9, "average": 4.9, "stars": { "1": 0, "2": 0, "3": 0, "4": 1, "5": 8 } }
+```
+
+- `stars` heeft altijd de sleutels `"1"` tot en met `"5"`; sterren die bol weglaat tellen als 0, onbekende waarden tellen niet mee.
+- `average` is het gemiddelde op één decimaal (gewone afronding), `null` zonder beoordelingen.
+- Heeft bol nog geen beoordelingen, dan antwoordt bol met `404`; de functie geeft dan `found: false`, `count: 0`, `average: null` en alle sterren op 0, geen fout. Andere fouten (`401`, `429`, `5xx`) komen gewoon terug.
+- bol geeft via de Retailer API geen reviewteksten en geen namen van klanten.
+- Een code-functie kan in het manifest geen eigen bewaartijd (`cacheTtlSeconds`) krijgen. Beoordelingen veranderen langzaam: een afnemer zoals de werkplek leest ze liefst hooguit een keer per dag en bewaart ze zelf.
+
 ## Limieten
 
 bol stelt per endpoint een eigen limiet in, van 9 per minuut (factuurspecificatie) tot 50 per seconde (aanbiedingen), en stuurt bij elk antwoord `X-RateLimit-Limit`, `X-RateLimit-Remaining` en `X-RateLimit-Reset` (seconden tot de reset). Tailr Core leest die headers: staat het resterende aantal op 0, dan wacht de koppeling tot de reset. Een `429` wordt bij leesfuncties tot twee keer opnieuw geprobeerd en komt anders terug als `rate_limited`; de code-functies noemen dan de limiet en de wachttijd. De koppeling houdt daarnaast 120 verzoeken per minuut en 2 tegelijk aan, en bewaart antwoorden een minuut (commissie, inzichten en prijssterren een uur; verwerkingsstatus niet). De actuele lijst staat op <https://api.bol.com/retailer/public/ratelimits>.
@@ -108,6 +123,7 @@ bol stelt per endpoint een eigen limiet in, van 9 per minuut (factuurspecificati
 - `list_economic_operators`: `GET /retailer/economic-operators`; `list_delivery_profiles`: `GET /retailer/delivery-promise/profiles`.
 - `submit_product_content`: hooguit 10 keer `POST /retailer/content/products`, één per product.
 - `get_content_upload_report`: `GET /retailer/content/upload-report/*`; `get_catalog_product`: `GET /retailer/content/catalog-products/*`; `get_chunk_recommendations`: `POST /retailer/content/chunk-recommendations`.
+- `get_product_ratings`: `GET /retailer/products/*/ratings`, één verzoek.
 - `list_orders`: `GET /retailer/orders` en hooguit 50 keer `GET /retailer/orders/*`.
 - `list_invoices`, `get_invoice`, `get_invoice_specification`: `GET /retailer/invoices`, `/retailer/invoices/*` en `/retailer/invoices/*/specification`.
 - Ids uit de invoer (offer-id, factuurnummer, EAN, economische operator, leverprofiel, upload-id) worden gecontroleerd op een vast patroon, zodat het pad niet kan veranderen. De code ziet het secret en het token niet.
@@ -122,7 +138,7 @@ bol stelt per endpoint een eigen limiet in, van 9 per minuut (factuurspecificati
 
 ## Testen
 
-`node tests/run.mjs bol` in de root van deze repository draait de code-functies tegen een nagebootste bol-API (`tests/bol.test.mts`), zonder account of netwerk: de juiste `Accept`-header per versie, de vorm van de antwoorden, de invoercontrole, aanmaken en wijzigen tegen een nagebootste Offer API die onthoudt wat er is aangemaakt (de toegestane levertijden, staffels die blijven staan, `409` als `conflict`, ongeldige invoer die bol niet bereikt), productcontent (attributen en foto's in de vorm van bol, de opgeschoonde omschrijving, merk alleen als het is meegegeven, stoppen bij `429`, ongeldige invoer die bol niet bereikt, uploadrapport, catalogusproduct en productgroepen), en de doorgifte van `429` met de `X-RateLimit`-headers en van `401`, `403` en `404`. bol heeft geen sandbox; test daarna met een eigen account en zet bij twijfel de winkel even op pauze.
+`node tests/run.mjs bol` in de root van deze repository draait de code-functies tegen een nagebootste bol-API (`tests/bol.test.mts`), zonder account of netwerk: de juiste `Accept`-header per versie, de vorm van de antwoorden, de invoercontrole, aanmaken en wijzigen tegen een nagebootste Offer API die onthoudt wat er is aangemaakt (de toegestane levertijden, staffels die blijven staan, `409` als `conflict`, ongeldige invoer die bol niet bereikt), productcontent (attributen en foto's in de vorm van bol, de opgeschoonde omschrijving, merk alleen als het is meegegeven, stoppen bij `429`, ongeldige invoer die bol niet bereikt, uploadrapport, catalogusproduct en productgroepen), beoordelingen (totaal en gemiddelde op één decimaal, `404` als leeg resultaat), en de doorgifte van `429` met de `X-RateLimit`-headers en van `401`, `403` en `404`. bol heeft geen sandbox; test daarna met een eigen account en zet bij twijfel de winkel even op pauze.
 
 ## Een functie toevoegen
 

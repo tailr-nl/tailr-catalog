@@ -1,8 +1,8 @@
 {
   "presentation": {
     "intro": {
-      "en": "See your bol offers and why they are offline, the orders you still need to ship and by when, returns, invoices, commission and how your offers perform. Create offers and change price, stock and delivery time, and send product titles, descriptions, attributes and photos to bol, after confirmation.",
-      "nl": "Zie je aanbiedingen bij bol en waarom ze offline staan, de bestellingen die nog weg moeten en uiterlijk wanneer, retouren, facturen, commissie en hoe je aanbiedingen het doen. Maak aanbiedingen aan, wijzig prijs, voorraad en levertijd, en lever titels, omschrijvingen, eigenschappen en foto's aan bij bol, na bevestiging."
+      "en": "See your bol offers and why they are offline, the orders you still need to ship and by when, returns, invoices, commission, how your offers perform and how customers rate your products. Create offers and change price, stock and delivery time, and send product titles, descriptions, attributes and photos to bol, after confirmation.",
+      "nl": "Zie je aanbiedingen bij bol en waarom ze offline staan, de bestellingen die nog weg moeten en uiterlijk wanneer, retouren, facturen, commissie, hoe je aanbiedingen het doen en hoe klanten je producten beoordelen. Maak aanbiedingen aan, wijzig prijs, voorraad en levertijd, en lever titels, omschrijvingen, eigenschappen en foto's aan bij bol, na bevestiging."
     },
     "examples": [
       {
@@ -62,21 +62,30 @@
           "list_offers",
           "update_offer"
         ]
+      },
+      {
+        "prompt": {
+          "en": "How many stars does this product have on bol, and from how many ratings?",
+          "nl": "Hoeveel sterren heeft dit product bij bol, en uit hoeveel beoordelingen?"
+        },
+        "requires": [
+          "get_product_ratings"
+        ]
       }
     ],
     "whatsNew": {
-      "en": "bol: product content. Send the title, description, attributes and photos of a product to bol after confirmation, follow the processing and read per attribute whether bol accepted it. See what bol already has for an EAN and which product group bol suggests.",
-      "nl": "bol: productcontent. Lever titel, omschrijving, eigenschappen en foto's van een product aan bij bol na bevestiging, volg de verwerking en lees per eigenschap of bol het heeft overgenomen. Zie wat bol al van een EAN heeft en welke productgroep bol voorstelt."
+      "en": "bol: product ratings. Read how many customers gave a product one to five stars on bol, with the total and the average to one decimal.",
+      "nl": "bol: beoordelingen. Lees hoeveel klanten een product op bol één tot vijf sterren gaven, met het totaal en het gemiddelde op één decimaal."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "bol",
   "name": "bol",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "maturity": "beta",
   "description": {
-    "en": "bol (Retailer API v10 and Offer API v11): offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Creates offers and changes price, stock, delivery time and more, and submits product content (title, description, attributes, images), after confirmation. Reads the catalog content of an EAN, the upload report of a content submission and bol's suggested product group. Without customer names or addresses in lists.",
-    "nl": "bol (Retailer API v10 en Offer API v11): aanbiedingen met prijs, voorraad, levertijd en waarom ze niet te koop zijn, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie per EAN en prijs, bezoekers en koopblok per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijsstergrenzen en de status van een verwerking. Maakt aanbiedingen aan en wijzigt prijs, voorraad, levertijd en meer, en levert productcontent aan (titel, omschrijving, eigenschappen, foto's), na bevestiging. Leest de catalogusgegevens van een EAN, het uploadrapport van aangeleverde content en de productgroep die bol voorstelt. Zonder namen of adressen van klanten in lijsten."
+    "en": "bol (Retailer API v10 and Offer API v11): offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Creates offers and changes price, stock, delivery time and more, and submits product content (title, description, attributes, images), after confirmation. Reads the catalog content and the customer ratings of an EAN, the upload report of a content submission and bol's suggested product group. Without customer names or addresses in lists.",
+    "nl": "bol (Retailer API v10 en Offer API v11): aanbiedingen met prijs, voorraad, levertijd en waarom ze niet te koop zijn, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie per EAN en prijs, bezoekers en koopblok per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijsstergrenzen en de status van een verwerking. Maakt aanbiedingen aan en wijzigt prijs, voorraad, levertijd en meer, en levert productcontent aan (titel, omschrijving, eigenschappen, foto's), na bevestiging. Leest de catalogusgegevens en de beoordelingen door klanten van een EAN, het uploadrapport van aangeleverde content en de productgroep die bol voorstelt. Zonder namen of adressen van klanten in lijsten."
   },
   "homepage": "https://api.bol.com/retailer/public/Retailer-API/",
   "category": "E-commerce",
@@ -1384,6 +1393,40 @@
           "in": "body",
           "type": "string",
           "description": "Omschrijving van het product (optioneel)"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "get_product_ratings",
+      "title": {
+        "nl": "Beoordelingen van een product",
+        "en": "Product ratings"
+      },
+      "summary": {
+        "nl": "Hoeveel klanten een product (EAN) op bol één tot vijf sterren gaven, met het totaal en het gemiddelde.",
+        "en": "How many customers gave a product (EAN) one to five stars on bol, with the total and the average."
+      },
+      "description": "De beoordelingen van een product bij bol (GET /retailer/products/{ean}/ratings), voor elke verkoper van die EAN samen. Invoer: ean. Antwoord: ean, found (false als bol nog geen beoordelingen heeft; bol geeft dan 404, hier een leeg resultaat en geen fout), count (totaal aantal beoordelingen), average (gemiddeld aantal sterren op één decimaal, null zonder beoordelingen) en stars ({ \"1\": n, \"2\": n, \"3\": n, \"4\": n, \"5\": n }: aantal beoordelingen per aantal sterren). bol geeft via de Retailer API geen reviewteksten of namen van klanten. Beoordelingen veranderen langzaam: een keer per dag lezen is genoeg.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_product_ratings.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/retailer/products/*/ratings"
+        }
+      ],
+      "params": {
+        "ean": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "EAN van het product (8 tot 14 cijfers)"
         }
       },
       "limits": {

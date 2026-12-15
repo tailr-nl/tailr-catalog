@@ -685,6 +685,44 @@ await chunkRecs({ name: "Krabpaal" }, cx.ctx);
 assert.deepEqual(cLast().body.productContents[0].attributes.map((a: any) => a.id), ["Name"]);
 await fails(chunkRecs({}, cx.ctx), "invalid_input", /name/);
 
+// --- get_product_ratings: per aantal sterren, totaal en gemiddelde; 404 is leeg, geen fout
+const productRatings = (await import(tools + "get_product_ratings.ts")).default;
+const RAGDOLL = "8712345678951";
+const BOBTAIL = "8712345678968";
+const MAND = "8712345678975";
+const rx = makeCtx({
+  routes: {
+    [`GET /retailer/products/${RAGDOLL}/ratings`]: { ratings: [{ rating: 1, count: 0 }, { rating: 2, count: 0 }, { rating: 3, count: 0 }, { rating: 4, count: 1 }, { rating: 5, count: 8 }] },
+    [`GET /retailer/products/${BOBTAIL}/ratings`]: { ratings: [{ rating: 5, count: 2 }, { rating: 4, count: 2 }, { rating: 3, count: 1 }, { rating: 2, count: 1 }, { rating: 1, count: 2 }] },
+    // bol laat sterren zonder beoordelingen soms weg; onbekende waarden tellen niet mee
+    [`GET /retailer/products/${MAND}/ratings`]: { ratings: [{ rating: 4, count: 1 }, { rating: 5, count: 1 }, { rating: 6, count: 3 }, { rating: 3, count: null }] },
+    "GET /retailer/products/8712345678982/ratings": { __status: 500, body: { title: "Internal Server Error", status: 500 } },
+  },
+});
+r = await productRatings({ ean: RAGDOLL }, rx.ctx);
+assert.equal((rx.requests.at(-1) as any).path, `/retailer/products/${RAGDOLL}/ratings`);
+assert.equal((rx.requests.at(-1) as any).method, "GET");
+assert.equal((rx.requests.at(-1) as any).headers.accept, V10);
+assert.deepEqual(r, { ean: RAGDOLL, found: true, count: 9, average: 4.9, stars: { "1": 0, "2": 0, "3": 0, "4": 1, "5": 8 } });
+r = await productRatings({ ean: BOBTAIL }, rx.ctx);
+assert.equal(r.count, 8);
+assert.equal(r.average, 3.1); // 25 / 8 = 3,125
+assert.deepEqual(r.stars, { "1": 2, "2": 1, "3": 1, "4": 2, "5": 2 });
+r = await productRatings({ ean: ` ${MAND} ` }, rx.ctx);
+assert.deepEqual(r, { ean: MAND, found: true, count: 2, average: 4.5, stars: { "1": 0, "2": 0, "3": 0, "4": 1, "5": 1 } });
+// 404: nog geen beoordelingen
+r = await productRatings({ ean: "8712345678999" }, rx.ctx);
+assert.deepEqual(r, { ean: "8712345678999", found: false, count: 0, average: null, stars: { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0 } });
+// een leeg antwoord is ook geen fout
+r = await productRatings({ ean: RAGDOLL }, makeCtx({ routes: { [`GET /retailer/products/${RAGDOLL}/ratings`]: {} } }).ctx);
+assert.deepEqual(r, { ean: RAGDOLL, found: true, count: 0, average: null, stars: { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0 } });
+// andere fouten blijven fouten
+await assert.rejects(productRatings({ ean: "8712345678982" }, rx.ctx));
+const ratingCalls = rx.requests.length;
+await fails(productRatings({ ean: "../offers" }, rx.ctx), "invalid_input", /EAN/);
+await fails(productRatings({}, rx.ctx), "invalid_input");
+assert.equal(rx.requests.length, ratingCalls);
+
 // --- manifest: alleen create_offer, update_offer en submit_product_content schrijven; al het andere is lezen met GET
 // (behalve get_chunk_recommendations: bol wil die vraag als POST, er verandert niets)
 const manifest = JSON.parse(readFileSync(new URL("connector.json", base), "utf8"));
@@ -713,6 +751,6 @@ for (const t of [...manifest.tools, ...manifest.scripts]) {
   if (t.method) assert.equal(t.method, "GET", `${t.name} must use GET`);
   for (const q of t.requests ?? []) assert.equal(q.method, "GET", `${t.name} requests must be GET`);
 }
-for (const name of ["create_offer", "update_offer", "list_economic_operators", "list_delivery_profiles", "submit_product_content", "get_content_upload_report", "get_catalog_product", "get_chunk_recommendations"]) assert.ok(manifest.scripts.some((t: any) => t.name === name), `${name} missing`);
+for (const name of ["create_offer", "update_offer", "list_economic_operators", "list_delivery_profiles", "submit_product_content", "get_content_upload_report", "get_catalog_product", "get_chunk_recommendations", "get_product_ratings"]) assert.ok(manifest.scripts.some((t: any) => t.name === name), `${name} missing`);
 const index = JSON.parse(readFileSync(new URL("../index.json", base), "utf8"));
 assert.equal(index.adapters.find((a: any) => a.id === "bol")?.version, manifest.version);
