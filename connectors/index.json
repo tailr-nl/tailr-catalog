@@ -54,7 +54,7 @@
     {
       "id": "pinterest",
       "file": "pinterest/connector.json",
-      "version": "0.3.1"
+      "version": "0.3.2"
     },
     {
       "id": "woocommerce",
