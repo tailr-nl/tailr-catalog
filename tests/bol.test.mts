@@ -14,9 +14,15 @@ const listOrders = (await import(tools + "list_orders.ts")).default;
 const listInvoices = (await import(tools + "list_invoices.ts")).default;
 const getInvoice = (await import(tools + "get_invoice.ts")).default;
 const getSpec = (await import(tools + "get_invoice_specification.ts")).default;
+const createOffer = (await import(tools + "create_offer.ts")).default;
+const updateOffer = (await import(tools + "update_offer.ts")).default;
+const listOperators = (await import(tools + "list_economic_operators.ts")).default;
+const listProfiles = (await import(tools + "list_delivery_profiles.ts")).default;
 
 const V10 = "application/vnd.retailer.v10+json";
 const V11 = "application/vnd.retailer.v11+json";
+const EO = "application/vnd.economic-operator.v1+json";
+const DP = "application/vnd.delivery-promise.v1+json";
 const OFFER_A = "6ff736b5-cdd0-4150-8c67-78269ee986f5";
 const OFFER_B = "0b9c6a5e-2a3f-4a8e-9a1d-3e5f7c9b1a20";
 
@@ -295,16 +301,203 @@ await fails(
 // Andere fouten gaan ongewijzigd door, zodat Tailr Core ze zelf indeelt (source_error, opnieuw proberen)
 await assert.rejects(listOffers({}, errCtx(500, { title: "Internal Server Error" })), (e: any) => e.status === 500);
 
-// --- manifest: elke code-functie is lezen en vraagt alleen GET-verzoeken
+// --- schrijven: een nagebootste Offer API die aanmaken en wijzigen onthoudt
+const EO_ID = "0c6573a2-a80c-48b7-a03e-d5939f1173fa";
+const PROFILE = "b864f14f-fbe3-45d2-b09b-3e4c4ebe5b67";
+const NEW_ID = "1d2e3f40-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
+const store: Record<string, any> = {
+  [OFFER_A]: offer(OFFER_A, "8712345678906", true),
+  [OFFER_B]: { ...offer(OFFER_B, "8712345678913", false), fulfilment: { method: "FBB" } },
+};
+let busy = false; // true: bol verwerkt al een wijziging (409)
+const writeRoutes: Record<string, any> = {
+  "POST /retailer/offers": (r: any) => {
+    const exists = Object.values(store).some((o: any) => o.ean === r.body.ean && o.condition.category === r.body.condition.category);
+    if (exists) return { __status: 409, body: { title: "Conflict", status: 409, detail: "Offer already exists" } };
+    store[NEW_ID] = { offerId: NEW_ID, ...r.body };
+    return { offerId: NEW_ID };
+  },
+  [`GET /retailer/offers/${OFFER_A}`]: () => store[OFFER_A],
+  [`GET /retailer/offers/${OFFER_B}`]: () => store[OFFER_B],
+  [`PATCH /retailer/offers/${OFFER_A}`]: (r: any) => {
+    if (busy) return { __status: 409, body: { title: "Conflict", status: 409, detail: "The offer is being updated" } };
+    Object.assign(store[OFFER_A], r.body);
+    return null; // 204 zonder inhoud
+  },
+  [`PATCH /retailer/offers/${OFFER_B}`]: () => null,
+  "GET /retailer/economic-operators": (r: any) => ({
+    operators: [
+      {
+        id: EO_ID,
+        externalReference: "fabrikant-1",
+        name: "Testfabrikant B.V.",
+        status: "VALID",
+        address: { street: "Teststraat", houseNumber: "1", postalCode: "1234 AB", city: "Teststad", country: "NL" },
+        contactInformation: { emailAddress: "x@example.invalid", phoneNumber: "+31600000000" },
+      },
+    ].filter((o) => !r.query?.name || o.name.toLowerCase().includes(String(r.query.name).toLowerCase())),
+    page: { pageNumber: r.query?.page ?? 1, pageSize: r.query?.["page-size"] ?? 100, numberOfPages: 2, totalCount: 101 },
+  }),
+  "GET /retailer/delivery-promise/profiles": {
+    profiles: [
+      {
+        profileId: PROFILE,
+        name: "Standaard",
+        isDefault: true,
+        workingDays: [
+          { dayOfWeek: "MONDAY", isDeliveryDay: true, latestOrderTime: "22:00", minCarrierDeliveryDays: 1, maxCarrierDeliveryDays: 2 },
+          { dayOfWeek: "SUNDAY", isDeliveryDay: false, minCarrierDeliveryDays: 1, maxCarrierDeliveryDays: 1 },
+        ],
+      },
+    ],
+  },
+};
+const w = makeCtx({ routes: writeRoutes });
+const wLast = () => w.requests.at(-1)! as any;
+const base0 = { ean: "8712345678920", unit_price: 89.95, stock_amount: 5, economic_operator_id: EO_ID };
+
+// create_offer: bol-levertijd, de juiste velden en mediatypes
+r = await createOffer({ ...base0, min_days: 1, max_days: 2, reference: "KP-920", countries: "nl,BE", on_hold: true }, w.ctx);
+assert.equal(wLast().method, "POST");
+assert.equal(wLast().path, "/retailer/offers");
+assert.equal(wLast().headers.accept, V11);
+assert.equal(wLast().headers["content-type"], V11);
+assert.deepEqual(wLast().body, {
+  ean: "8712345678920",
+  condition: { category: "NEW" },
+  pricing: { bundlePrices: [{ quantity: 1, unitPrice: 89.95 }] },
+  stock: { amount: 5, managedByRetailer: false },
+  fulfilment: { method: "FBR", schedule: "BOL_DELIVERY_PROMISE", deliveryPromise: { minimumDaysToCustomer: 1, maximumDaysToCustomer: 2 } },
+  economicOperatorId: EO_ID,
+  reference: "KP-920",
+  onHoldByRetailer: true,
+  countryAvailabilities: [{ countryCode: "NL" }, { countryCode: "BE" }],
+});
+assert.equal(r.created, true);
+assert.equal(r.offer_id, NEW_ID);
+assert.equal(r.process_status_id, null);
+assert.deepEqual(r.delivery, { schedule: "BOL_DELIVERY_PROMISE", min_days: 1, max_days: 2, ultimate_order_time: null });
+assert.deepEqual(r.countries, ["NL", "BE"]);
+// Dezelfde EAN en staat nog eens: bol 409, als conflict met uitleg
+await fails(createOffer({ ...base0, min_days: 1, max_days: 2 }, w.ctx), "conflict", /already has an offer.*update_offer/);
+// Binnen 24 uur met besteltijd; eigen leverprofiel; tweedehands; bol geeft een processStatusId
+const w2 = makeCtx({ routes: { "POST /retailer/offers": { offerId: NEW_ID, processStatusId: "1234567" } } });
+r = await createOffer({ ...base0, min_days: 0, max_days: 1, ultimate_order_time: "23:00", condition: "good", unit_price: "12,5" }, w2.ctx);
+const sent = (w2.requests.at(-1) as any).body;
+assert.deepEqual(sent.fulfilment.deliveryPromise, { minimumDaysToCustomer: 0, maximumDaysToCustomer: 1, ultimateOrderTime: "23:00" });
+assert.deepEqual(sent.condition, { category: "SECONDHAND", state: "GOOD" });
+assert.equal(sent.pricing.bundlePrices[0].unitPrice, 12.5);
+assert.equal(sent.reference, undefined);
+assert.equal(sent.countryAvailabilities, undefined);
+assert.equal(r.process_status_id, "1234567");
+assert.equal(r.condition, "GOOD");
+await createOffer({ ...base0, profile_id: PROFILE }, w2.ctx);
+assert.deepEqual((w2.requests.at(-1) as any).body.fulfilment, { method: "FBR", schedule: "MY_DELIVERY_PROMISE", profileId: PROFILE });
+
+// create_offer: invoer die bol niet toestaat gaat niet de deur uit
+n = w2.requests.length;
+await fails(createOffer({ ...base0, min_days: 1, max_days: 3 }, w2.ctx), "invalid_input", /1 to 3 days.*0-1, 1-2, 2-3, 3-5, 4-8, 1-8/);
+await fails(createOffer({ ...base0, min_days: 1, max_days: 1 }, w2.ctx), "invalid_input", /does not allow/);
+await fails(createOffer({ ...base0, min_days: 0, max_days: 1 }, w2.ctx), "invalid_input", /ultimate_order_time/);
+await fails(createOffer({ ...base0, min_days: 0, max_days: 1, ultimate_order_time: "11:00" }, w2.ctx), "invalid_input", /12:00 to 23:00/);
+await fails(createOffer({ ...base0, min_days: 2, max_days: 3, ultimate_order_time: "15:00" }, w2.ctx), "invalid_input", /only applies/);
+await fails(createOffer({ ...base0, min_days: 2 }, w2.ctx), "invalid_input", /both min_days and max_days/);
+await fails(createOffer({ ...base0, min_days: 1, max_days: 2, profile_id: PROFILE }, w2.ctx), "invalid_input", /not both/);
+await fails(createOffer({ ...base0 }, w2.ctx), "invalid_input", /delivery time/);
+await fails(createOffer({ ...base0, profile_id: "../x" }, w2.ctx), "invalid_input", /profile_id/);
+await fails(createOffer({ ...base0, min_days: 1, max_days: 2, unit_price: 0.5 }, w2.ctx), "invalid_input", /unit_price/);
+await fails(createOffer({ ...base0, min_days: 1, max_days: 2, unit_price: 9.999 }, w2.ctx), "invalid_input", /two decimals/);
+await fails(createOffer({ ...base0, min_days: 1, max_days: 2, stock_amount: -1 }, w2.ctx), "invalid_input", /stock_amount/);
+await fails(createOffer({ ...base0, min_days: 1, max_days: 2, stock_amount: 2.5 }, w2.ctx), "invalid_input", /stock_amount/);
+await fails(createOffer({ ...base0, min_days: 1, max_days: 2, economic_operator_id: undefined }, w2.ctx), "invalid_input", /economic_operator_id/);
+await fails(createOffer({ ...base0, min_days: 1, max_days: 2, condition: "REFURBISHED" }, w2.ctx), "invalid_input", /condition/);
+await fails(createOffer({ ...base0, min_days: 1, max_days: 2, countries: ["NL", "DE"] }, w2.ctx), "invalid_input", /NL, BE/);
+await fails(createOffer({ ...base0, min_days: 1, max_days: 2, reference: "x".repeat(101) }, w2.ctx), "invalid_input", /reference/);
+await fails(createOffer({ ...base0, ean: "abc", min_days: 1, max_days: 2 }, w2.ctx), "invalid_input", /EAN/);
+assert.equal(w2.requests.length, n, "invalid input must not reach bol");
+
+// update_offer: alleen voorraad = één PATCH, zonder eerst te lezen
+n = w.requests.length;
+r = await updateOffer({ offer_id: OFFER_A, stock_amount: 7 }, w.ctx);
+assert.equal(w.requests.length, n + 1);
+assert.equal(wLast().method, "PATCH");
+assert.equal(wLast().path, `/retailer/offers/${OFFER_A}`);
+assert.equal(wLast().headers["content-type"], V11);
+assert.deepEqual(wLast().body, { stock: { amount: 7 } });
+assert.deepEqual(r, { updated: true, offer_id: OFFER_A, changed: ["stock_amount"], stock_amount: 7 });
+// Prijs: eerst lezen, staffel vanaf 2 stuks blijft staan
+r = await updateOffer({ offer_id: OFFER_A, unit_price: 87.5, min_days: 2, max_days: 3, on_hold: false, reference: "KP-NEW" }, w.ctx);
+assert.equal(w.requests.at(-2)!.method, "GET");
+assert.deepEqual(wLast().body, {
+  reference: "KP-NEW",
+  onHoldByRetailer: false,
+  pricing: { bundlePrices: [{ quantity: 1, unitPrice: 87.5 }, { quantity: 2, unitPrice: 84.95 }] },
+  fulfilment: { method: "FBR", schedule: "BOL_DELIVERY_PROMISE", deliveryPromise: { minimumDaysToCustomer: 2, maximumDaysToCustomer: 3 } },
+});
+assert.deepEqual(r.changed, ["reference", "on_hold", "unit_price", "delivery"]);
+assert.deepEqual(r.bundle_prices, [{ quantity: 1, unit_price: 87.5 }, { quantity: 2, unit_price: 84.95 }]);
+assert.equal(store[OFFER_A].reference, "KP-NEW");
+// Een prijs onder de staffel: duidelijke fout, geen PATCH
+n = w.requests.length;
+await fails(updateOffer({ offer_id: OFFER_A, unit_price: 80 }, w.ctx), "invalid_input", /bundle price for 2 pieces/);
+assert.equal(wLast().method, "GET");
+// Levertijd van een FBB-aanbieding: bol bepaalt die
+await fails(updateOffer({ offer_id: OFFER_B, profile_id: PROFILE }, w.ctx), "invalid_input", /FBB/);
+// Gelijktijdige wijziging: 409 wordt conflict
+busy = true;
+await fails(updateOffer({ offer_id: OFFER_A, stock_amount: 3 }, w.ctx), "conflict", /another change to this offer at the same time.*Nothing was changed/);
+busy = false;
+// Niets te wijzigen, EAN of staat wijzigen, onbekende aanbieding
+await fails(updateOffer({ offer_id: OFFER_A }, w.ctx), "invalid_input", /Nothing to change/);
+await fails(updateOffer({ offer_id: OFFER_A, ean: "8712345678906", stock_amount: 1 }, w.ctx), "invalid_input", /EAN or condition/);
+await fails(updateOffer({ offer_id: OFFER_A, min_days: 3, max_days: 4 }, w.ctx), "invalid_input", /3 to 4 days/);
+await fails(updateOffer({ offer_id: "../orders", stock_amount: 1 }, w.ctx), "invalid_input");
+await fails(updateOffer({ offer_id: "00000000-0000-0000-0000-000000000000", unit_price: 10 }, w.ctx), "not_found");
+
+// list_economic_operators: eigen mediatype, zonder adres en contactgegevens
+r = await listOperators({ name: "testfab" }, w.ctx);
+assert.equal(wLast().headers.accept, EO);
+assert.deepEqual(wLast().query, { page: 1, "page-size": 100, name: "testfab" });
+assert.deepEqual(r.operators, [{ economic_operator_id: EO_ID, name: "Testfabrikant B.V.", status: "VALID", external_reference: "fabrikant-1", country: "NL" }]);
+assert.equal(r.next_page, 2);
+assert.equal(r.total, 101);
+for (const secret of ["Teststraat", "1234 AB", "example.invalid", "+316"]) assert.ok(!JSON.stringify(r).includes(secret), `list_economic_operators leaks ${secret}`);
+r = await listOperators({ page: 2, page_size: 25 }, w.ctx);
+assert.equal(r.next_page, null);
+await fails(listOperators({ page_size: 10 }, w.ctx), "invalid_input");
+
+// list_delivery_profiles
+r = await listProfiles({}, w.ctx);
+assert.equal(wLast().headers.accept, DP);
+assert.equal(r.count, 1);
+assert.deepEqual(r.profiles[0], {
+  profile_id: PROFILE,
+  name: "Standaard",
+  is_default: true,
+  working_days: [
+    { day: "MONDAY", delivery_day: true, latest_order_time: "22:00", min_carrier_days: 1, max_carrier_days: 2 },
+    { day: "SUNDAY", delivery_day: false, latest_order_time: null, min_carrier_days: 1, max_carrier_days: 1 },
+  ],
+});
+
+// --- manifest: alleen create_offer en update_offer schrijven; al het andere is lezen met GET
 const manifest = JSON.parse(readFileSync(new URL("connector.json", base), "utf8"));
 assert.equal(manifest.headers.Accept, V10);
 assert.equal(manifest.auth.flow, "client_credentials");
 // bol draait URL-codering niet terug: het ruwe id:geheim in de Basic-header (tailr-core #485)
 assert.equal(manifest.auth.tokenAuth, "basic_raw");
+const WRITES: Record<string, string[]> = { create_offer: ["POST /retailer/offers"], update_offer: ["GET /retailer/offers/*", "PATCH /retailer/offers/*"] };
 for (const t of [...manifest.tools, ...manifest.scripts]) {
+  if (WRITES[t.name]) {
+    assert.equal(t.level, "write", `${t.name} must be write`);
+    assert.equal(t.confirmationRequired, "ai", `${t.name} must ask the AI for confirmation`);
+    assert.deepEqual(t.requests.map((q: any) => `${q.method} ${q.path}`), WRITES[t.name]);
+    continue;
+  }
   assert.equal(t.level, "read", `${t.name} must be read`);
   if (t.method) assert.equal(t.method, "GET", `${t.name} must use GET`);
   for (const q of t.requests ?? []) assert.equal(q.method, "GET", `${t.name} requests must be GET`);
 }
+for (const name of ["create_offer", "update_offer", "list_economic_operators", "list_delivery_profiles"]) assert.ok(manifest.scripts.some((t: any) => t.name === name), `${name} missing`);
 const index = JSON.parse(readFileSync(new URL("../index.json", base), "utf8"));
 assert.equal(index.adapters.find((a: any) => a.id === "bol")?.version, manifest.version);
