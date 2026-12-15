@@ -260,6 +260,8 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 | `create_product_category` | `POST /products/categories` |
 | `get_product_category` | `GET /products/categories/{id}` |
 | `update_product_category` | `PUT /products/categories/{id}` |
+
+Productcategoriefuncties geven `menu_order` terug. Met `update_product_category` kan een app die waarde wijzigen.
 | `list_order_statuses` | `GET /reports/orders/totals` |
 | `list_order_notes` | `GET /orders/*/notes` |
 | `get_order_fields` | `GET /orders/*` |

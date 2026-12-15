@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Read individual product categories and let connected apps edit them.",
-      "nl": "Lees afzonderlijke productcategorieën en laat gekoppelde apps ze bewerken."
+      "en": "Read and update the order of WooCommerce product categories.",
+      "nl": "Lees en wijzig de volgorde van WooCommerce-productcategorieën."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.26.0",
+  "version": "0.26.1",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -876,6 +876,10 @@
         "hide_empty": {
           "in": "query",
           "type": "boolean"
+        },
+        "parent": {
+          "in": "query",
+          "type": "integer"
         }
       },
       "transform": {
@@ -887,7 +891,8 @@
           "description": "description",
           "display": "display",
           "count": "count",
-          "image": "image.src"
+          "image": "image.src",
+          "menu_order": "menu_order"
         },
         "onError": "fail"
       }
@@ -945,7 +950,8 @@
           "description": "description",
           "display": "display",
           "count": "count",
-          "image": "image.src"
+          "image": "image.src",
+          "menu_order": "menu_order"
         },
         "onError": "fail"
       }
@@ -980,7 +986,8 @@
           "description": "description",
           "display": "display",
           "count": "count",
-          "image": "image.src"
+          "image": "image.src",
+          "menu_order": "menu_order"
         },
         "onError": "fail"
       }
@@ -995,7 +1002,7 @@
         "nl": "Wijzigt velden van een bestaande winkelcategorie.",
         "en": "Changes fields on an existing shop category."
       },
-      "description": "Wijzigt een bestaande WooCommerce-productcategorie op id. Laat velden weg om hun huidige waarde te behouden.",
+      "description": "Wijzigt een bestaande WooCommerce-productcategorie op id. Laat velden weg om hun huidige waarde te behouden. Gebruik menu_order voor de volgorde van de categorie in WooCommerce.",
       "audience": "api",
       "level": "write",
       "method": "PUT",
@@ -1031,6 +1038,10 @@
             "subcategories",
             "both"
           ]
+        },
+        "menu_order": {
+          "in": "body",
+          "type": "integer"
         }
       },
       "transform": {
@@ -1042,7 +1053,8 @@
           "description": "description",
           "display": "display",
           "count": "count",
-          "image": "image.src"
+          "image": "image.src",
+          "menu_order": "menu_order"
         },
         "onError": "fail"
       }
