@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "set_product_identifiers sets the GTIN (EAN) and the brand of a product, so Google Shopping can read them; list_brands shows the shop's brands. The answer shows the GTIN and brands as they now are in the shop.",
-      "nl": "set_product_identifiers zet de GTIN (EAN) en het merk van een product, zodat Google Shopping ze kan lezen; list_brands toont de merken van de winkel. Het antwoord toont GTIN en merken zoals ze nu in de winkel staan."
+      "en": "list_product_reviews shows the shop's own product reviews (stars, text, verified buyer), without the reviewer's name or email, with the total. get_product now gives width, height, type and file size per image, and update_product_image_alt sets the alt text of a product's images without touching the images themselves (both need the shop's plugin route kph/productfotos).",
+      "nl": "list_product_reviews toont de productreviews uit de eigen winkel (sterren, tekst, geverifieerde koper), zonder naam of e-mail van de schrijver, met het totaal. get_product geeft nu per foto breedte, hoogte, type en bestandsgrootte, en update_product_image_alt zet de alt-tekst van productfoto's zonder de foto's zelf te raken (beide met de plug-in-route kph/productfotos van de winkel)."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -2561,8 +2561,8 @@
         "nl": "Alle gegevens van één product.",
         "en": "All details of one product."
       },
-      "description": "Alle gegevens van één product, plus hoe het aan andere producten hangt en de marketinggegevens. upsell_ids en cross_sell_ids zijn lijsten van { id, name, status }. global_unique_id is de GTIN/EAN; brands de merken van WooCommerce. Alleen als de shop de plug-in ervoor heeft: subtitle (ondertitel), specs (eigenschappentabel: order, dimension_label, note), visual_upsells (extras en alternatives, met naam), maker (default_maker, fee_type, fee_value: maker en makersvergoeding), mapped_to_product (een verborgen plaatsvervanger, bijv. voor bol, wijst naar dit product) en google (Google for WooCommerce: attributes zoals brand, condition, material, gtin; visibility sync-and-show = naar Google, dont-sync-and-show = niet naar Google; sync_status en mc_status). Ontbreekt een veld, dan heeft de shop die plug-in of waarde niet. Ruwe meta van plug-ins komt niet mee.",
-      "version": "0.1.0",
+      "description": "Alle gegevens van één product, plus hoe het aan andere producten hangt en de marketinggegevens. upsell_ids en cross_sell_ids zijn lijsten van { id, name, status }. global_unique_id is de GTIN/EAN; brands de merken van WooCommerce. Alleen als de shop de plug-in ervoor heeft: subtitle (ondertitel), specs (eigenschappentabel: order, dimension_label, note), visual_upsells (extras en alternatives, met naam), maker (default_maker, fee_type, fee_value: maker en makersvergoeding), mapped_to_product (een verborgen plaatsvervanger, bijv. voor bol, wijst naar dit product) en google (Google for WooCommerce: attributes zoals brand, condition, material, gtin; visibility sync-and-show = naar Google, dont-sync-and-show = niet naar Google; sync_status en mc_status). Ontbreekt een veld, dan heeft de shop die plug-in of waarde niet. Ruwe meta van plug-ins komt niet mee. images: per foto ook width en height (px, van het origineel), mime_type en filesize (bytes), als de shop de plug-in met de route wc/v3/kph/productfotos heeft (zie README); anders null, met een toelichting. Alt-tekst van foto's aanpassen: update_product_image_alt.",
+      "version": "0.2.0",
       "level": "read",
       "file": "tools/get_product.ts",
       "uses": [],
@@ -2574,6 +2574,10 @@
         {
           "method": "GET",
           "path": "/products"
+        },
+        {
+          "method": "GET",
+          "path": "/kph/productfotos"
         }
       ],
       "params": {
@@ -2585,8 +2589,131 @@
         }
       },
       "limits": {
-        "maxCalls": 3,
+        "maxCalls": 4,
         "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "list_product_reviews",
+      "title": {
+        "nl": "Productreviews bekijken",
+        "en": "View product reviews"
+      },
+      "summary": {
+        "nl": "Reviews van producten uit de eigen winkel, zonder naam of e-mail van de schrijver.",
+        "en": "Product reviews from the shop itself, without the reviewer's name or email."
+      },
+      "description": "Productreviews uit de eigen winkel (WooCommerce), nieuwste eerst. Per review { id, product_id, product_name, rating (1-5 sterren, 0 = geen), review (de tekst zonder HTML), date_created, verified (true = geverifieerde koper), status }. Naam, e-mailadres en avatar van de schrijver zitten er nooit in. product: een lijst product-ids (hooguit 100); weglaten = alle producten. status: approved (standaard, wat op de site staat), hold (wacht op goedkeuring), spam, trash of all. Antwoord: { reviews, total, total_pages, page, per_page, complete }; total = aantal reviews dat aan de vraag voldoet (uit X-WP-Total, null als de shop dat niet meldt); complete false = er is een volgende pagina (page). Reviews van bol of WebwinkelKeur staan hier niet in.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_product_reviews.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/products/reviews"
+        }
+      ],
+      "params": {
+        "product": {
+          "in": "body",
+          "type": "array",
+          "description": "Product-ids, bijv. [199] of [199, 205] (hooguit 100). Weglaten = reviews van alle producten.",
+          "schema": {
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "status": {
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "approved",
+            "hold",
+            "spam",
+            "trash",
+            "all"
+          ],
+          "description": "approved (standaard: wat op de site staat), hold (wacht op goedkeuring), spam, trash of all."
+        },
+        "per_page": {
+          "in": "body",
+          "type": "integer",
+          "description": "Aantal per pagina (1-100, standaard 20)."
+        },
+        "page": {
+          "in": "body",
+          "type": "integer",
+          "description": "Pagina (standaard 1)."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "update_product_image_alt",
+      "title": {
+        "nl": "Alt-tekst van productfoto's aanpassen",
+        "en": "Edit product image alt text"
+      },
+      "summary": {
+        "nl": "Zet de alt-tekst van foto's van één product, zonder de foto's zelf te veranderen.",
+        "en": "Sets the alt text of one product's images, without changing the images themselves."
+      },
+      "description": "Zet de alt-tekst (de beschrijving voor schermlezers en zoekmachines) van foto's van één product. id: het product; images: een lijst { id, alt } met het id van de foto (bijlage, zoals in images van get_product) en de nieuwe alt-tekst (hooguit 300 tekens, één regel; \"\" maakt hem leeg). Alleen foto's die bij dit product horen (hoofdfoto of galerij); een ander id geeft invalid_input en er wordt niets geschreven. Alleen de alt-tekst verandert: bestanden, volgorde en de andere foto's blijven zoals ze zijn. Antwoord: { id, images: [{ id, src, alt }], updated } met alle foto's van het product zoals ze daarna in de winkel staan; updated = de ids die zijn meegegeven. Laat de gebruiker de nieuwe tekst eerst zien: de wijziging staat meteen live. Beschrijf wat op de foto te zien is, in de taal van de winkel. Werkt alleen als de shop de plug-in met de route wc/v3/kph/productfotos heeft (zie README); anders not_found.",
+      "version": "0.1.0",
+      "level": "write",
+      "file": "tools/update_product_image_alt.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/products/*"
+        },
+        {
+          "method": "POST",
+          "path": "/kph/productfotos"
+        }
+      ],
+      "params": {
+        "id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Het product (id, zoals in list_products)."
+        },
+        "images": {
+          "in": "body",
+          "type": "array",
+          "required": true,
+          "description": "De foto's om aan te passen: [{ id, alt }], hooguit 50.",
+          "schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "description": "Id van de foto (bijlage), zoals in images van get_product."
+                },
+                "alt": {
+                  "type": "string",
+                  "description": "Nieuwe alt-tekst, hooguit 300 tekens; \"\" = leegmaken."
+                }
+              },
+              "required": [
+                "id",
+                "alt"
+              ]
+            }
+          }
+        }
+      },
+      "limits": {
+        "maxCalls": 3,
+        "timeoutSeconds": 30
       }
     }
   ]
