@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Fix: set_product_identifiers sends the brand in the form WooCommerce expects ({ id }); the shop refused a bare brand id with 400.",
-      "nl": "Herstel: set_product_identifiers stuurt het merk in de vorm die WooCommerce verwacht ({ id }); de winkel weigerde een los merk-id met een 400."
+      "en": "New: update_product_details writes weight, dimensions, stock status, attributes, the specifications table (order, label, note) and linked products (up-sells, cross-sells, Visual Upsells) to a product, and reads them back to check the shop took them.",
+      "nl": "Nieuw: update_product_details schrijft gewicht, afmetingen, voorraadstatus, eigenschappen, de eigenschappentabel (volgorde, label, toelichting) en gekoppelde producten (upsells, cross-sells, Visual Upsells) naar een product, en leest ze terug om te controleren of de winkel ze heeft overgenomen."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.23.2",
+  "version": "0.24.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -2680,6 +2680,173 @@
       },
       "limits": {
         "maxCalls": 7,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "update_product_details",
+      "title": {
+        "nl": "Productgegevens aanpassen",
+        "en": "Edit product details"
+      },
+      "summary": {
+        "nl": "Wijzigt gewicht, afmetingen, voorraadstatus, eigenschappen, de eigenschappentabel en gekoppelde producten van een product.",
+        "en": "Changes the weight, dimensions, stock status, attributes, specifications table and linked products of a product."
+      },
+      "description": "Schrijft de productgegevens van één product die update_product niet kan: weight (tekst, \"20\"), dimensions ({ length, width, height } als tekst, ontbrekende blijven staan), stock_status (instock, outofstock of onbackorder; niet bij een product met manage_stock aan, dan volgt de status de aantallen: gebruik update_product), attributes, specs, upsell_ids, cross_sell_ids en visual_upsells. Alleen wat je meegeeft verandert; \"\" of [] maakt leeg. attributes VERVANGT alle eigenschappen van het product: geef dus de hele lijst, zoals get_product hem geeft, [{ name, options: [tekst], visible?, variation?, id? }]; een eigenschap die al bestaat (op naam of id) behoudt haar id en variation, de volgorde van de lijst wordt de volgorde in de winkel. Een globale eigenschap (id > 0) neemt termnamen als options; een nieuwe naam zonder id wordt een eigen eigenschap van dit product (een nieuwe globale eigenschap maak je in WooCommerce). Hernoemen van een eigen eigenschap verandert de sleutel die specs.order ervoor gebruikt (attribute_<naam>); geef dan specs.order mee. specs: { order: [sleutels van de rijen, bijv. \"attribute_pa_materiaal\", \"dimensions\", \"weight\"], dimension_label: tekst, note: tekst } is de eigenschappentabel van de shop; elk deel apart. upsell_ids en cross_sell_ids: lijsten met product-ids (uit list_products), [] haalt ze weg. visual_upsells: { extras: [ids], alternatives: [ids] } van de plug-in Visual Upsells; een product kan niet in beide staan. Na het schrijven leest de functie het product terug; neemt de winkel iets niet over, dan volgt source_error met de velden die afwijken (andere velden kunnen dan wel zijn opgeslagen). Antwoord: { id, weight, dimensions, stock_status, attributes, upsell_ids, cross_sell_ids, specs, visual_upsells, date_modified } zoals ze daarna in de winkel staan. Laat de gebruiker de waarden eerst zien: de wijziging staat meteen live. Verzin geen maten of gewichten.",
+      "version": "0.1.0",
+      "level": "write",
+      "file": "tools/update_product_details.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/products/*"
+        },
+        {
+          "method": "POST",
+          "path": "/products/*"
+        }
+      ],
+      "params": {
+        "id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Het product (id, zoals in list_products)."
+        },
+        "weight": {
+          "in": "body",
+          "type": "string",
+          "description": "Gewicht in de eenheid van de shop, als tekst met een punt, bijv. \"20\" of \"1.5\". \"\" = leegmaken, weglaten = niet veranderen."
+        },
+        "dimensions": {
+          "in": "body",
+          "type": "object",
+          "description": "{ length, width, height } als tekst met een punt, bijv. { \"length\": \"58\", \"width\": \"68\", \"height\": \"160\" }. Alleen de meegegeven maten veranderen; \"\" maakt een maat leeg.",
+          "schema": {
+            "properties": {
+              "length": {
+                "type": "string"
+              },
+              "width": {
+                "type": "string"
+              },
+              "height": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "stock_status": {
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "instock",
+            "outofstock",
+            "onbackorder"
+          ],
+          "description": "Voorraadstatus. Niet bij een product dat voorraad bijhoudt (manage_stock): daar volgt de status de aantallen."
+        },
+        "attributes": {
+          "in": "body",
+          "type": "array",
+          "description": "De HELE lijst eigenschappen van het product (vervangt alles): [{ name, options: [tekst], visible?, variation?, id? }]. Globale eigenschap: id of dezelfde naam, options zijn termnamen. [] haalt alle eigenschappen weg.",
+          "schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "visible": {
+                  "type": "boolean"
+                },
+                "variation": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "name",
+                "options"
+              ]
+            }
+          }
+        },
+        "specs": {
+          "in": "body",
+          "type": "object",
+          "description": "De eigenschappentabel: { order: [rijsleutels in volgorde], dimension_label: tekst, note: tekst }. Elk deel apart; \"\" of [] maakt leeg.",
+          "schema": {
+            "properties": {
+              "order": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "dimension_label": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "upsell_ids": {
+          "in": "body",
+          "type": "array",
+          "description": "Product-ids van de upsells (hele lijst, in volgorde). [] = geen.",
+          "schema": {
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "cross_sell_ids": {
+          "in": "body",
+          "type": "array",
+          "description": "Product-ids van de cross-sells (hele lijst, in volgorde). [] = geen.",
+          "schema": {
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "visual_upsells": {
+          "in": "body",
+          "type": "object",
+          "description": "Visual Upsells: { extras: [ids], alternatives: [ids] }. Elk deel apart; [] = geen.",
+          "schema": {
+            "properties": {
+              "extras": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "alternatives": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "limits": {
+        "maxCalls": 3,
         "timeoutSeconds": 30
       }
     },

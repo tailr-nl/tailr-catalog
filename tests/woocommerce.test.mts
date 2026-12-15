@@ -669,3 +669,254 @@ function photoShop() {
   const r = await updateAlt({ id: 199, images: [{ id: 703, alt: "" }] }, ctx);
   assert.equal(r.images[2].alt, "");
 }
+
+// ---- update_product_details ----
+const details = (await import(tools + "update_product_details.ts")).default;
+
+// Een nagebootste winkel die het REST-schema van WooCommerce afdwingt zoals de echte: een verkeerde vorm
+// geeft 400 rest_invalid_param, niet stilzwijgend een ander resultaat.
+function detailShop(init: Record<string, any> = {}, opts: { ignoreMeta?: boolean; ignoreWeight?: boolean } = {}) {
+  const state: Record<string, any> = {
+    id: 10,
+    manage_stock: false,
+    stock_status: "instock",
+    weight: "20",
+    dimensions: { length: "58", width: "68", height: "160" },
+    upsell_ids: [203],
+    cross_sell_ids: [8223, 8224],
+    attributes: [
+      { id: 2, name: "Materiaal", slug: "pa_materiaal", position: 0, visible: true, variation: false, options: ["Berkenstammen", "Steigerhout"] },
+      { id: 0, name: "Aantal tussenplateaus", slug: "Aantal tussenplateaus", position: 1, visible: true, variation: true, options: ["Twee tussenplateaus"] },
+    ],
+    meta_data: [
+      { id: 1, key: "_kph_specs_order", value: ["attribute_pa_materiaal", "dimensions", "weight"] },
+      { id: 2, key: "_kph_specs_dimension_label", value: "Afmetingen krabpaal" },
+      { id: 3, key: "_wcvu_extra_product_ids", value: ["8224", "8223"] },
+      { id: 4, key: "bol_ean", value: "geheim" },
+    ],
+    date_modified: "2026-12-15T15:00:00",
+    ...init,
+  };
+  const bad = (msg: string): never => {
+    throw Object.assign(new Error(msg), { status: 400, data: { code: "rest_invalid_param", message: msg } });
+  };
+  const isInt = (v: unknown) => typeof v === "number" && Number.isInteger(v);
+  const post = (req: any) => {
+    const b = req.body;
+    for (const k of Object.keys(b)) {
+      if (!["weight", "dimensions", "stock_status", "upsell_ids", "cross_sell_ids", "attributes", "meta_data"].includes(k)) bad(`unexpected field ${k}`);
+    }
+    if ("weight" in b && typeof b.weight !== "string") bad("weight is not of type string.");
+    if ("dimensions" in b) {
+      if (typeof b.dimensions !== "object" || Array.isArray(b.dimensions)) bad("dimensions is not of type object.");
+      for (const [k, v] of Object.entries(b.dimensions)) if (typeof v !== "string") bad(`dimensions[${k}] is not of type string.`);
+    }
+    if ("stock_status" in b && !["instock", "outofstock", "onbackorder"].includes(b.stock_status)) bad("stock_status is not one of instock, outofstock, onbackorder.");
+    for (const k of ["upsell_ids", "cross_sell_ids"]) {
+      if (k in b && (!Array.isArray(b[k]) || b[k].some((x: unknown) => !isInt(x)))) bad(`${k}[0] is not of type integer.`);
+    }
+    if ("attributes" in b) {
+      if (!Array.isArray(b.attributes)) bad("attributes is not of type array.");
+      b.attributes.forEach((a: any, i: number) => {
+        if (typeof a !== "object" || Array.isArray(a)) bad(`attributes[${i}] is not of type object.`);
+        if ("id" in a && !isInt(a.id)) bad(`attributes[${i}][id] is not of type integer.`);
+        if ("name" in a && typeof a.name !== "string") bad(`attributes[${i}][name] is not of type string.`);
+        if ("position" in a && !isInt(a.position)) bad(`attributes[${i}][position] is not of type integer.`);
+        for (const f of ["visible", "variation"]) if (f in a && typeof a[f] !== "boolean") bad(`attributes[${i}][${f}] is not of type boolean.`);
+        if (!Array.isArray(a.options) || a.options.some((o: unknown) => typeof o !== "string")) bad(`attributes[${i}][options] is not of type array of strings.`);
+      });
+    }
+    if ("meta_data" in b && (!Array.isArray(b.meta_data) || b.meta_data.some((m: any) => typeof m?.key !== "string"))) bad("meta_data[0][key] is required.");
+
+    if ("weight" in b && !opts.ignoreWeight) state.weight = b.weight;
+    if ("dimensions" in b) state.dimensions = { ...state.dimensions, ...b.dimensions };
+    if ("stock_status" in b && !state.manage_stock) state.stock_status = b.stock_status;
+    if ("upsell_ids" in b) state.upsell_ids = b.upsell_ids;
+    if ("cross_sell_ids" in b) state.cross_sell_ids = b.cross_sell_ids;
+    if ("attributes" in b) {
+      // Zoals WooCommerce: een globale eigenschap (id) bewaart de termnamen, een eigen eigenschap de tekst; de lijst vervangt alles.
+      state.attributes = b.attributes.map((a: any) => ({ id: a.id ?? 0, name: a.name, slug: a.name, position: a.position, visible: !!a.visible, variation: !!a.variation, options: a.options }));
+    }
+    if ("meta_data" in b && !opts.ignoreMeta) {
+      for (const m of b.meta_data) {
+        const hit = state.meta_data.find((x: any) => x.key === m.key);
+        if (hit) hit.value = m.value;
+        else state.meta_data.push({ id: state.meta_data.length + 1, key: m.key, value: m.value });
+      }
+    }
+    state.date_modified = "2026-12-15T16:00:00";
+    return state;
+  };
+  return { state, routes: { "GET /products/10": () => state, "POST /products/10": post } };
+}
+
+// Alles in één keer: één GET, één POST in de vorm van het REST-schema, één GET om terug te lezen
+{
+  const { routes, state } = detailShop();
+  const { ctx, requests } = makeCtx({ routes });
+  const r = await details(
+    {
+      id: 10,
+      weight: 22.5,
+      dimensions: { height: "170", width: 70 },
+      stock_status: "onbackorder",
+      attributes: [
+        { name: "materiaal", options: ["Steigerhout", "Berkenstammen"] },
+        { name: "Aantal tussenplateaus", options: ["Drie tussenplateaus"], visible: false },
+        { name: "Plaatsing", options: ["Vrijstaand"] },
+      ],
+      specs: { order: ["weight", "dimensions"], dimension_label: "Maten", note: "Indicatie." },
+      upsell_ids: [203, "11"],
+      cross_sell_ids: [],
+      visual_upsells: { extras: [8223], alternatives: [41, 42] },
+    },
+    ctx,
+  );
+  assert.deepEqual(requests.map((q) => `${q.method} ${q.path}`), ["GET /products/10", "POST /products/10", "GET /products/10"]);
+  const b = requests[1].body;
+  assert.equal(b.weight, "22.5");
+  assert.deepEqual(b.dimensions, { height: "170", width: "70" });
+  assert.equal(b.stock_status, "onbackorder");
+  assert.deepEqual(b.upsell_ids, [203, 11]);
+  assert.deepEqual(b.cross_sell_ids, []);
+  // Bestaande eigenschappen houden hun id en variation; positie volgt de lijst; nieuwe is een eigen eigenschap
+  assert.deepEqual(b.attributes, [
+    { id: 2, name: "Materiaal", position: 0, visible: true, variation: false, options: ["Steigerhout", "Berkenstammen"] },
+    { name: "Aantal tussenplateaus", position: 1, visible: false, variation: true, options: ["Drie tussenplateaus"] },
+    { name: "Plaatsing", position: 2, visible: true, variation: false, options: ["Vrijstaand"] },
+  ]);
+  // Opslagvorm van de bestaande meta nagebootst: ids als tekst in een lijst
+  assert.deepEqual(b.meta_data, [
+    { key: "_kph_specs_order", value: ["weight", "dimensions"] },
+    { key: "_kph_specs_dimension_label", value: "Maten" },
+    { key: "_kph_specs_note", value: "Indicatie." },
+    { key: "_wcvu_extra_product_ids", value: ["8223"] },
+    { key: "_wcvu_similar_product_ids", value: ["41", "42"] },
+  ]);
+  assert.equal(state.meta_data.find((m: any) => m.key === "bol_ean").value, "geheim"); // andere meta onaangeroerd
+  assert.equal(r.weight, "22.5");
+  assert.deepEqual(r.dimensions, { length: "58", width: "70", height: "170" });
+  assert.equal(r.stock_status, "onbackorder");
+  assert.deepEqual(r.upsell_ids, [203, 11]);
+  assert.deepEqual(r.cross_sell_ids, []);
+  assert.deepEqual(r.specs, { order: ["weight", "dimensions"], dimension_label: "Maten", note: "Indicatie." });
+  assert.deepEqual(r.visual_upsells, { extras: [8223], alternatives: [41, 42] });
+  assert.deepEqual(r.attributes.map((a: any) => a.name), ["Materiaal", "Aantal tussenplateaus", "Plaatsing"]);
+  assert.equal(r.attributes[1].visible, false);
+  assert.equal("meta_data" in r, false);
+}
+
+// Alleen wat is meegegeven gaat naar de winkel; een lege lijst en "" maken leeg
+{
+  const { routes, state } = detailShop();
+  const { ctx, requests } = makeCtx({ routes });
+  const r = await details({ id: 10, weight: "", visual_upsells: { extras: [] }, specs: { note: "" } }, ctx);
+  assert.deepEqual(requests[1].body, {
+    weight: "",
+    meta_data: [
+      { key: "_kph_specs_note", value: "" },
+      { key: "_wcvu_extra_product_ids", value: [] },
+    ],
+  });
+  assert.equal(r.weight, null);
+  assert.deepEqual(r.visual_upsells.extras, []);
+  assert.equal(state.upsell_ids[0], 203);
+}
+
+// Meta in tekstvorm ("1,2,3") blijft tekstvorm; ids als getal blijven getal
+{
+  const { routes } = detailShop({
+    meta_data: [
+      { id: 1, key: "_kph_specs_order", value: "weight,dimensions" },
+      { id: 2, key: "_wcvu_extra_product_ids", value: "8224,8223" },
+      { id: 3, key: "_wcvu_similar_product_ids", value: [41] },
+    ],
+  });
+  const { ctx, requests } = makeCtx({ routes });
+  const r = await details({ id: 10, specs: { order: ["dimensions", "weight"] }, visual_upsells: { extras: [5, 6], alternatives: [7] } }, ctx);
+  assert.deepEqual(requests[1].body.meta_data, [
+    { key: "_kph_specs_order", value: "dimensions,weight" },
+    { key: "_wcvu_extra_product_ids", value: "5,6" },
+    { key: "_wcvu_similar_product_ids", value: [7] },
+  ]);
+  assert.deepEqual(r.specs.order, ["dimensions", "weight"]);
+}
+
+// Een globale eigenschap op id en zijn termnamen
+{
+  const { routes } = detailShop();
+  const { ctx, requests } = makeCtx({ routes });
+  await details({ id: 10, attributes: [{ id: 2, name: "x", options: ["Eik"], variation: true }] }, ctx);
+  assert.deepEqual(requests[1].body.attributes, [{ id: 2, name: "Materiaal", position: 0, visible: true, variation: true, options: ["Eik"] }]);
+}
+
+// Foute vormen naar de winkel worden daar met 400 geweigerd: de nagebootste winkel doet dat net als WooCommerce
+{
+  const { routes } = detailShop();
+  const { ctx } = makeCtx({ routes });
+  for (const body of [
+    { weight: 20 },
+    { dimensions: { height: 170 } },
+    { upsell_ids: ["11"] },
+    { upsell_ids: [{ id: 11 }] },
+    { attributes: [{ name: "X", options: "a" }] },
+    { attributes: [{ name: "X", options: ["a"], visible: "yes" }] },
+    { stock_status: "in_stock" },
+  ]) {
+    await assert.rejects(ctx.request({ method: "POST", path: "/products/10", body }), (e: any) => e.status === 400 && e.data.code === "rest_invalid_param");
+  }
+}
+
+// Wat de winkel niet overneemt: source_error met de velden
+{
+  const { routes } = detailShop({}, { ignoreMeta: true });
+  const { ctx } = makeCtx({ routes });
+  await fails(details({ id: 10, specs: { note: "X" }, visual_upsells: { extras: [1] } }, ctx), "source_error", /specs\.note, visual_upsells\.extras/);
+  const { routes: r2 } = detailShop({}, { ignoreWeight: true });
+  const { ctx: c2 } = makeCtx({ routes: r2 });
+  await fails(details({ id: 10, weight: "30" }, c2), "source_error", /weight \(now "20"\)/);
+}
+
+// Voorraad bijhouden: stock_status volgt de aantallen, dus geen stille mislukking
+{
+  const { routes } = detailShop({ manage_stock: true });
+  const { ctx, requests } = makeCtx({ routes });
+  await fails(details({ id: 10, stock_status: "outofstock" }, ctx), "invalid_input", /manages its stock/);
+  assert.equal(requests.length, 1);
+  const r = await details({ id: 10, stock_status: "instock", weight: "21" }, ctx); // gelijk aan nu: geen bezwaar
+  assert.equal(r.weight, "21");
+}
+
+// Onbekend product
+{
+  const { ctx } = makeCtx({ routes: {} });
+  await fails(details({ id: 404, weight: "1" }, ctx), "not_found");
+}
+
+// Foute invoer: niets naar de winkel
+{
+  const { ctx, requests } = makeCtx({ routes: {} });
+  const bad = (args: any, re?: RegExp) => fails(details({ id: 10, ...args }, ctx), "invalid_input", re);
+  await fails(details({ id: "10", weight: "1" }, ctx), "invalid_input");
+  await bad({}, /Nothing to change/);
+  await bad({ weight: "twintig" }, /plain number/);
+  await bad({ weight: "1,5" }, /dot/);
+  await bad({ dimensions: "58x68" }, /object/);
+  await bad({ dimensions: { depth: "5" } }, /no field "depth"/);
+  await bad({ stock_status: "in_stock" }, /instock/);
+  await bad({ upsell_ids: 11 }, /list of product ids/);
+  await bad({ upsell_ids: [10] }, /itself/);
+  await bad({ cross_sell_ids: [1, 1] }, /twice/);
+  await bad({ cross_sell_ids: [0] }, /product id/);
+  await bad({ visual_upsells: { extras: [5], alternatives: [5] } }, /both an extra and an alternative/);
+  await bad({ visual_upsells: { more: [] } }, /no field "more"/);
+  await bad({ specs: { order: "weight" } }, /list of row keys/);
+  await bad({ specs: { order: ["a", "a"] } }, /twice/);
+  await bad({ specs: { note: 5 } }, /specs\.note/);
+  await bad({ attributes: "x" }, /list/);
+  await bad({ attributes: [{ name: "X" }] }, /options/);
+  await bad({ attributes: [{ name: "X", options: [] }] }, /options/);
+  await bad({ attributes: [{ name: "X", options: ["a"], visible: "ja" }] }, /visible/);
+  await bad({ attributes: [{ name: "X", options: ["a"] }, { name: " x ", options: ["b"] }] }, /twice/);
+  assert.equal(requests.length, 0);
+}
