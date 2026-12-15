@@ -42,26 +42,22 @@ export function textMax(ctx: any, value: unknown, name: string, max: number, req
  * Een https-adres. Met ALLOWED_DOMAINS (komma's) moet de host een van die domeinen zijn
  * of een subdomein ervan: zo komen afbeelding en link alleen uit de eigen winkel.
  */
+// De zandbak (QuickJS) kent geen URL: het adres lezen we zelf. Alleen https, geen inloggegevens, een gewone hostnaam.
 export function httpsUrl(ctx: any, value: unknown, name: string, max: number): string {
-  const s = textMax(ctx, value, name, max, true) as string;
-  let u: URL | undefined;
-  try {
-    u = new URL(s);
-  } catch {
-    ctx.fail("invalid_input", `${name} must be a full https address`);
-  }
-  if (!u || u.protocol !== "https:" || u.username || u.password) ctx.fail("invalid_input", `${name} must be a full https address without login details`);
+  const s = (textMax(ctx, value, name, max, true) as string).trim();
+  const m = /^https:\/\/([^\/?#\s]+)([\/?#]\S*)?$/i.exec(s);
+  const authority = m?.[1] ?? "";
+  if (!m || authority.includes("@")) ctx.fail("invalid_input", `${name} must be a full https address without login details`);
+  const host = authority.replace(/:\d{1,5}$/, "").toLowerCase();
+  if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host)) ctx.fail("invalid_input", `${name} must be a full https address with a valid host name`);
   const allowed = String(ctx.vars?.ALLOWED_DOMAINS ?? "")
     .split(",")
     .map((d) => d.trim().toLowerCase().replace(/^\.+/, ""))
     .filter(Boolean);
-  if (allowed.length) {
-    const host = u!.hostname.toLowerCase();
-    if (!allowed.some((d) => host === d || host.endsWith("." + d))) {
-      ctx.fail("invalid_input", `${name} must be on ${allowed.join(" or ")} (setting Allowed domains); got ${host}`);
-    }
+  if (allowed.length && !allowed.some((d) => host === d || host.endsWith("." + d))) {
+    ctx.fail("invalid_input", `${name} must be on ${allowed.join(" or ")} (setting Allowed domains); got ${host}`);
   }
-  return u!.toString();
+  return s;
 }
 
 /** Datum JJJJ-MM-DD, die ook echt bestaat. */
