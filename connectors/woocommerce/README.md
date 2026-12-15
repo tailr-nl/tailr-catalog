@@ -17,7 +17,7 @@ Gebaseerd op de openbare REST API van WooCommerce; beschrijvingen zijn eigen tek
 | Niveau | Functies |
 | --- | --- |
 | `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `list_product_reviews`, `list_brands`, `list_product_categories`, `list_product_tags`, `list_shipping_classes`, `get_product_category`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, `get_dispatch_plan`, `list_maker_fees`, `list_order_sources`, `get_quote`, `list_posts`, `get_post`, `list_ai_visits`, en voor Apps (API) `list_orders_with_names` |
-| `write` | `create_order`, `create_quote`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `set_dispatch_date`, `update_order_status`, `add_order_note`, `update_product`, `update_product_content`, `set_product_identifiers`, `update_product_details`, `update_product_image_alt`, `save_post`, `publish_post` en voor Apps (API) `create_product_category` en `update_product_category` |
+| `write` | `create_order`, `create_quote`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `set_dispatch_date`, `update_order_status`, `add_order_note`, `update_product`, `update_product_content`, `set_product_identifiers`, `update_product_details`, `update_product_image_alt`, `set_product_images`, `save_post`, `publish_post` en voor Apps (API) `create_product_category` en `update_product_category` |
 | `admin` | `delete_product` (met bevestiging) |
 
 ## Een bestelling klaarzetten
@@ -240,6 +240,19 @@ Sinds 0.23.0 geeft `get_product` per foto in `images` ook `width` en `height` (p
 
 `update_product_image_alt` vraagt `{ id, images: [{ id, alt }] }` (hooguit 50 foto's; alt hooguit 300 tekens op één regel, `""` maakt hem leeg). Hij leest eerst de foto's van het product (`GET /products/<id>`) en weigert een id dat er niet bij hoort voordat er iets wordt geschreven. Daarna één `POST /kph/productfotos` en opnieuw `GET /products/<id>`. Antwoord: `{ id, images: [{ id, src, alt }], updated }`, alle foto's zoals ze daarna in de winkel staan. Bewust nooit `PUT` of `POST /products/<id>` met `images`: dat vervangt de hele lijst foto's.
 
+## Productfoto's zetten: toevoegen, volgorde en weghalen
+
+Sinds 0.28.0 zet `set_product_images` de foto's van één product. Dit gaat via WooCommerce zelf, zonder plug-in van de shop. Invoer: `id` (het product) en `images`, de volledige lijst in de nieuwe volgorde (hooguit 30). De eerste foto is de hoofdfoto, de rest de galerij. Elk item is:
+
+- `{ id }`: een foto die het product al heeft (id zoals in `images` van `get_product`). Een id dat niet bij dit product hoort, geeft `invalid_input` voordat er iets wordt geschreven.
+- `{ src, alt? }`: een nieuwe foto. De winkel haalt het bestand zelf op van `src` en zet het in de mediabibliotheek. `src` moet een openbaar `https`-adres zijn met een hostnaam: geen IP-adres, geen `localhost` of interne naam (zoals `.local` of `.internal`), geen poort en geen inlog in de URL. Hooguit 10 nieuwe foto's per aanroep; `alt` hooguit 300 tekens op één regel.
+
+Een foto die uit de lijst wegvalt, gaat van het product af maar blijft in de mediabibliotheek. `[]` haalt alle foto's van het product. De alt-tekst van een bestaande foto verander je met `update_product_image_alt`.
+
+De functie leest eerst het product (`GET /products/<id>`), stuurt dan één `POST /products/<id>` met `images` en leest het product opnieuw. Bewust `POST` en niet `PUT`: `PUT /products/{id}` is het verzoek van `update_product`. Weigert de winkel een foto (bijvoorbeeld omdat hij `src` niet kan ophalen), dan volgt `invalid_input` en blijven de foto's van het product zoals ze waren; een foto die de winkel in hetzelfde verzoek al had opgehaald, kan dan wel in de mediabibliotheek staan. Staan de foto's na het schrijven niet zoals gevraagd, dan volgt `source_error`. Antwoord: `{ id, images: [{ id, src, alt, position }], added, removed }`, alle foto's zoals ze daarna in de winkel staan (`position` 0 is de hoofdfoto), met de ids van de nieuwe foto's (`added`) en van de foto's die van het product af zijn (`removed`).
+
+De controle van `src` gebeurt vooraf, zonder DNS. De winkel haalt het bestand op, niet Tailr Core, en WordPress weigert zelf ook interne adressen.
+
 ## Persoonsgegevens
 
 De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens: de beheerder kan per installatie alleen strenger maken.
@@ -261,6 +274,7 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 | `get_product` | `GET /products/*`, `GET /products`, `GET /kph/productfotos` |
 | `list_product_reviews` | `GET /products/reviews` |
 | `update_product_image_alt` | `GET /products/*`, `POST /kph/productfotos` |
+| `set_product_images` | `GET /products/*`, `POST /products/*` |
 | `update_product_content` | `POST /products/*` |
 | `set_product_identifiers` | `POST /products/*`, `GET /products/brands`, `GET /products/brands/*`, `POST /products/brands` |
 | `update_product_details` | `GET /products/*`, `GET /products`, `POST /products/*` |

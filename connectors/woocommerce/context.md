@@ -5,6 +5,7 @@ WooCommerce (REST API v3):
 - update_product_details zet prijs, actieprijs en -datums, status, zichtbaarheid, voorraad, categorieën en tags (ids uit list_product_categories en list_product_tags), verzendklasse (slug uit list_shipping_classes), slug, sku, gewicht, afmetingen, voorraadstatus, eigenschappen (attributes, de HELE lijst: lees eerst get_product en geef alles terug wat blijft), de eigenschappentabel (specs) en gekoppelde producten (upsell_ids, cross_sell_ids, visual_upsells) van één product meteen live. Verzin geen maten of gewichten. Laat de waarden eerst zien en wacht op een ja.
 - list_product_reviews geeft reviews uit de eigen winkel zonder naam of e-mail van de schrijver; total zegt hoeveel er zijn. Noem geen namen die toch in de tekst staan.
 - update_product_image_alt zet alleen de alt-tekst van foto's van één product (ids uit images van get_product) meteen live. Beschrijf wat op de foto te zien is, in de taal van de winkel; laat de teksten eerst zien en wacht op een ja.
+- set_product_images zet de foto's van één product meteen live: de HELE lijst in volgorde (eerste = hoofdfoto). Geef elke foto die blijft als { id } uit get_product, een nieuwe als { src } (https); weglaten haalt hem van het product. Laat de volgorde eerst zien en wacht op een ja.
 
 Een bestelling klaarzetten:
 - create_order maakt altijd een concept (status pending, niet betaald). De klant krijgt dan niets. Zeg dat erbij, en laat het totaal inclusief btw uit het antwoord zien.
