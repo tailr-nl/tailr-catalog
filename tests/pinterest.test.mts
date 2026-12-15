@@ -96,6 +96,20 @@ assert.equal(r.created, true);
 // Afschermen vóór elk verzoek
 requests.length = 0;
 await fails(createPin({ ...good, image_url: "https://evil.test/x.jpg" }, ctx), "invalid_input", /example\.com/);
+// De zandbak (QuickJS) heeft geen URL: de controle moet zonder werken (fout gevonden met de werkplek, 15 december 2026)
+{
+  const saved = globalThis.URL;
+  // @ts-expect-error: zoals in de zandbak
+  delete globalThis.URL;
+  try {
+    await fails(createPin({ ...good, image_url: "http://cdn.example.com/x.jpg" }, ctx), "invalid_input", /https/);
+    await fails(createPin({ ...good, image_url: "https://user:pw@cdn.example.com/x.jpg" }, ctx), "invalid_input", /login/);
+    await fails(createPin({ ...good, image_url: "https://evil.test/x.jpg" }, ctx), "invalid_input", /example\.com/);
+    await fails(createPin({ ...good, image_url: "https://cdn.example.com.evil.test/x.jpg" }, ctx), "invalid_input", /example\.com/);
+  } finally {
+    globalThis.URL = saved;
+  }
+}
 await fails(createPin({ ...good, link: "https://example.com.evil.test/" }, ctx), "invalid_input");
 await fails(createPin({ ...good, link: "http://shop.example.com/" }, ctx), "invalid_input", /https/);
 await fails(createPin({ ...good, title: "x".repeat(101) }, ctx), "invalid_input", /100/);
