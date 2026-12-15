@@ -122,7 +122,7 @@ export default async function setProductIdentifiers(args: Row, ctx: any) {
   // ---- Het product ----
   const body: Row = {};
   if (gtin !== undefined) body.global_unique_id = gtin;
-  if (brand !== undefined) body.brands = brand ? [brand.id] : [];
+  if (brand !== undefined) body.brands = brand ? [{ id: brand.id }] : []; // het REST-schema van WooCommerce wil objecten, geen losse ids
 
   let product: Row;
   try {

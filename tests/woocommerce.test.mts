@@ -262,8 +262,10 @@ function savedIds(req: any, extra: Record<string, any> = {}) {
     id: 10,
     name: "Krabpaal Eik",
     global_unique_id: "global_unique_id" in req.body ? req.body.global_unique_id : "4006381333931",
-    brands: ("brands" in req.body ? req.body.brands : [5]).map((id: number) => {
-      const b = all.find((x) => x.id === id)!;
+    brands: ("brands" in req.body ? req.body.brands : [{ id: 5 }]).map((ref: any) => {
+      // Zoals het REST-schema van WooCommerce: elk merk een object met id; een los getal geeft 400.
+      if (typeof ref !== "object") throw Object.assign(new Error("brands[0] is not of type object."), { status: 400, data: { code: "rest_invalid_param" } });
+      const b = all.find((x) => x.id === ref.id)!;
       return { id: b.id, name: b.name, slug: b.slug };
     }),
     date_modified: "2026-12-15T14:00:00",
@@ -291,7 +293,7 @@ assert.equal(validGtin("400638133393"), false);
     ["GET /products/brands", "POST /products/10"],
   );
   assert.equal(requests[0].query.search, "krabpalen VAN hout");
-  assert.deepEqual(requests[1].body, { global_unique_id: "4006381333931", brands: [5] });
+  assert.deepEqual(requests[1].body, { global_unique_id: "4006381333931", brands: [{ id: 5 }] });
   assert.deepEqual(r, {
     id: 10,
     gtin: "4006381333931",
@@ -324,10 +326,10 @@ assert.equal(validGtin("400638133393"), false);
   });
   const r = await setIds({ id: 10, brand: 6 }, ctx);
   assert.deepEqual(requests.map((q) => `${q.method} ${q.path}`), ["GET /products/brands/6", "POST /products/10"]);
-  assert.deepEqual(requests[1].body, { brands: [6] });
+  assert.deepEqual(requests[1].body, { brands: [{ id: 6 }] });
   assert.deepEqual(r.brands, [{ id: 6, name: "Kat & Co", slug: "kat-co" }]);
   await setIds({ id: 10, brand: " 6 " }, ctx);
-  assert.deepEqual(requests[3].body, { brands: [6] });
+  assert.deepEqual(requests[3].body, { brands: [{ id: 6 }] });
   await fails(setIds({ id: 10, brand: 8 }, ctx), "not_found", /No brand with id 8/);
 }
 
@@ -337,9 +339,9 @@ assert.equal(validGtin("400638133393"), false);
     routes: { "GET /products/brands": brandSearch, "POST /products/10": (req: any) => savedIds(req) },
   });
   await setIds({ id: 10, brand: "Kat & Co" }, ctx);
-  assert.deepEqual(requests.at(-1)!.body, { brands: [6] });
+  assert.deepEqual(requests.at(-1)!.body, { brands: [{ id: 6 }] });
   await setIds({ id: 10, brand: "eikenhof" }, ctx);
-  assert.deepEqual(requests.at(-1)!.body, { brands: [7] });
+  assert.deepEqual(requests.at(-1)!.body, { brands: [{ id: 7 }] });
 }
 
 // Merk weghalen
@@ -369,7 +371,7 @@ assert.equal(validGtin("400638133393"), false);
     ["GET /products/brands", "GET /products/brands", "POST /products/brands", "POST /products/10"],
   );
   assert.deepEqual(requests[4].body, { name: "Nieuw Merk" });
-  assert.deepEqual(requests[5].body, { brands: [9] });
+  assert.deepEqual(requests[5].body, { brands: [{ id: 9 }] });
   assert.deepEqual(r.brands, [{ id: 9, name: "Nieuw Merk", slug: "nieuw-merk" }]);
 }
 
