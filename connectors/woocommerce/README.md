@@ -17,7 +17,7 @@ Gebaseerd op de openbare REST API van WooCommerce; beschrijvingen zijn eigen tek
 | Niveau | Functies |
 | --- | --- |
 | `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `list_product_reviews`, `list_brands`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, `get_dispatch_plan`, `list_maker_fees`, `list_order_sources`, `get_quote`, `list_posts`, `get_post`, `list_ai_visits`, en voor Apps (API) `list_orders_with_names` |
-| `write` | `create_order`, `create_quote`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `set_dispatch_date`, `update_order_status`, `add_order_note`, `update_product`, `update_product_content`, `set_product_identifiers`, `update_product_image_alt`, `save_post`, `publish_post` |
+| `write` | `create_order`, `create_quote`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `set_dispatch_date`, `update_order_status`, `add_order_note`, `update_product`, `update_product_content`, `set_product_identifiers`, `update_product_details`, `update_product_image_alt`, `save_post`, `publish_post` |
 | `admin` | `delete_product` (met bevestiging) |
 
 ## Een bestelling klaarzetten
@@ -174,6 +174,29 @@ Eén verzoek: `POST /products/<id>`. WooCommerce werkt een product met POST net 
 
 Antwoord: `{ id, name, description, short_description, subtitle, date_modified }`, zoals het product daarna in de winkel staat. `subtitle` is `null` als het product geen ondertitel heeft.
 
+## Productgegevens schrijven
+
+Sinds 0.24.0 schrijft `update_product_details` de gegevens die `get_product` leest en `update_product` niet kan. Alleen meegegeven velden veranderen; `""` of `[]` maakt leeg.
+
+| Invoer | |
+| --- | --- |
+| `id` | verplicht: het product |
+| `weight` | tekst met een punt, bijv. `"20"` (het REST-schema wil tekst, geen getal) |
+| `dimensions` | `{ length, width, height }`, elk tekst; ontbrekende maten blijven staan |
+| `stock_status` | `instock`, `outofstock` of `onbackorder`. Niet bij een product dat voorraad bijhoudt (`manage_stock`): dan volgt WooCommerce de aantallen en geeft de functie `invalid_input` (gebruik `update_product`) |
+| `attributes` | de HELE lijst: `[{ name, options: [tekst], visible?, variation?, id? }]`. Vervangt alle eigenschappen. Een bestaande (op naam of id) behoudt haar id en `variation`; de volgorde van de lijst is de volgorde in de winkel. Een globale eigenschap (id > 0) neemt termnamen als `options`; een nieuwe naam zonder id wordt een eigen eigenschap van het product |
+| `specs` | `{ order: [rijsleutels], dimension_label, note }`, elk deel apart |
+| `upsell_ids`, `cross_sell_ids` | lijsten met product-ids, in volgorde |
+| `visual_upsells` | `{ extras: [ids], alternatives: [ids] }`, elk deel apart; een product staat niet in beide |
+
+Vormen van het REST-schema (`get_item_schema` in `class-wc-rest-products-v2-controller.php`, WooCommerce 11.3.2): `weight` en de maten zijn tekst, `upsell_ids` en `cross_sell_ids` lijsten van gehele getallen, `attributes` objecten met `id`, `name`, `position`, `visible`, `variation` en `options` (lijst teksten). De nagebootste winkel in `tests/woocommerce.test.mts` weigert een andere vorm met 400, net als de echte.
+
+`specs` en `visual_upsells` zijn geen REST-velden maar meta van de winkel (`_kph_specs_order`, `_kph_specs_dimension_label`, `_kph_specs_note`, `_wcvu_extra_product_ids`, `_wcvu_similar_product_ids`, zie hierboven). Ze gaan via `meta_data: [{ key, value }]`, de gewone WooCommerce-route; een winkelplug-inroute is niet nodig. De opslagvorm van een bestaande waarde (lijst of tekst met komma's, ids als tekst of getal) wordt nagebootst. Bestaat de meta nog niet, dan is de standaard een lijst, met ids als tekst.
+
+Verzoeken: één `GET /products/<id>` (huidige eigenschappen en meta), één `POST /products/<id>` (bewust POST: `PUT` is het verzoek van `update_product`), één `GET` om terug te lezen. Wat de winkel niet heeft overgenomen geeft `source_error` met de velden die afwijken; andere velden kunnen dan wel zijn opgeslagen.
+
+Antwoord: `{ id, weight, dimensions, stock_status, attributes, upsell_ids, cross_sell_ids, specs, visual_upsells, date_modified }` zoals ze daarna in de winkel staan.
+
 ## GTIN en merk van een product
 
 Sinds 0.22.0 zet `set_product_identifiers` van één product de GTIN en/of het merk. Google for WooCommerce en Google Shopping lezen de GTIN uit `global_unique_id`.
@@ -231,6 +254,7 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 | `update_product_image_alt` | `GET /products/*`, `POST /kph/productfotos` |
 | `update_product_content` | `POST /products/*` |
 | `set_product_identifiers` | `POST /products/*`, `GET /products/brands`, `GET /products/brands/*`, `POST /products/brands` |
+| `update_product_details` | `GET /products/*`, `POST /products/*` |
 | `list_brands` | `GET /products/brands` |
 | `list_order_statuses` | `GET /reports/orders/totals` |
 | `list_order_notes` | `GET /orders/*/notes` |
