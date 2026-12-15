@@ -12,7 +12,7 @@ Borden, eigen pins, een pin plaatsen na bevestiging, en vertoningen, opslagen en
 
 **Trial en Standard.** Met Trial-toegang kan de app lezen, maar **geen pins plaatsen** op je echte account: Pinterest weigert `POST /pins` met 403 ("Apps with Trial access may not create Pins in production"). `create_pin` geeft dan een melding die dat zegt. Ook gelden daglimieten (zie hieronder). Voor echte pins vraag je op de pagina van de app *Standard access* aan; Pinterest vraagt een korte video waarin de app een pin plaatst.
 
-**Sandbox.** Met de instelling *Pinterest-API* op `api-sandbox` praat de koppeling met de testomgeving van Pinterest (`api-sandbox.pinterest.com`). Daar kan een app met Trial-toegang wel pins plaatsen; ze komen niet op je echte account. Handig om te testen en om de video voor Standard access op te nemen. Een sandbox-token werkt niet op de echte API en andersom: wijzigen meldt de koppeling af, dus plak daarna de App secret key opnieuw en verbind opnieuw. Zet de instelling terug op `api` zodra Standard access is goedgekeurd.
+**Sandbox.** Met de instelling *Pinterest-omgeving* kies je tussen *Echte account* en *Sandbox (testen)* (`api-sandbox.pinterest.com`). In de sandbox kan een app met Trial-toegang wel pins plaatsen; ze komen niet op je echte account. Handig om te testen en om de video voor Standard access op te nemen. Beide adressen staan vast in de connector, dus de geheime sleutel blijft staan bij wisselen. Pinterest geeft wel per omgeving een eigen login: klik na het wisselen op *Verbinden met Pinterest*. Zet de keuze terug op *Echte account* zodra Standard access is goedgekeurd.
 
 ## Rechten (scopes)
 
