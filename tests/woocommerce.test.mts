@@ -675,7 +675,7 @@ const details = (await import(tools + "update_product_details.ts")).default;
 
 // Een nagebootste winkel die het REST-schema van WooCommerce afdwingt zoals de echte: een verkeerde vorm
 // geeft 400 rest_invalid_param, niet stilzwijgend een ander resultaat.
-function detailShop(init: Record<string, any> = {}, opts: { ignoreMeta?: boolean; ignoreWeight?: boolean } = {}) {
+function detailShop(init: Record<string, any> = {}, opts: { ignoreMeta?: boolean; ignoreWeight?: boolean; ignoreSku?: boolean; skuOwner?: number } = {}) {
   const state: Record<string, any> = {
     id: 10,
     manage_stock: false,
@@ -695,7 +695,25 @@ function detailShop(init: Record<string, any> = {}, opts: { ignoreMeta?: boolean
       { id: 4, key: "bol_ean", value: "geheim" },
     ],
     date_modified: "2026-12-15T15:00:00",
+    regular_price: "89.95",
+    sale_price: "",
+    date_on_sale_from: null,
+    date_on_sale_to: null,
+    status: "publish",
+    catalog_visibility: "visible",
+    featured: false,
+    stock_quantity: null,
+    backorders: "no",
+    categories: [{ id: 15, name: "Krabpalen", slug: "krabpalen" }],
+    tags: [{ id: 31, name: "Eiken", slug: "eiken" }],
+    shipping_class: "",
+    slug: "krabpaal-eik",
+    sku: "KP-1",
     ...init,
+  };
+  const known = {
+    categories: { 15: ["Krabpalen", "krabpalen"], 16: ["Kussens", "kussens"] } as Record<number, string[]>,
+    tags: { 31: ["Eiken", "eiken"], 32: ["Berken", "berken"] } as Record<number, string[]>,
   };
   const bad = (msg: string): never => {
     throw Object.assign(new Error(msg), { status: 400, data: { code: "rest_invalid_param", message: msg } });
@@ -704,7 +722,17 @@ function detailShop(init: Record<string, any> = {}, opts: { ignoreMeta?: boolean
   const post = (req: any) => {
     const b = req.body;
     for (const k of Object.keys(b)) {
-      if (!["weight", "dimensions", "stock_status", "upsell_ids", "cross_sell_ids", "attributes", "meta_data"].includes(k)) bad(`unexpected field ${k}`);
+      if (!["weight", "dimensions", "stock_status", "upsell_ids", "cross_sell_ids", "attributes", "meta_data", "regular_price", "sale_price", "date_on_sale_from", "date_on_sale_to", "status", "catalog_visibility", "featured", "manage_stock", "stock_quantity", "backorders", "categories", "tags", "shipping_class", "slug", "sku"].includes(k)) bad(`unexpected field ${k}`);
+    }
+    for (const k of ["regular_price", "sale_price", "shipping_class", "slug", "sku"]) if (k in b && typeof b[k] !== "string") bad(`${k} is not of type string.`);
+    for (const k of ["date_on_sale_from", "date_on_sale_to"]) if (k in b && b[k] !== null && typeof b[k] !== "string") bad(`${k} is not of type string.`);
+    if ("status" in b && !["publish", "draft", "pending", "private"].includes(b.status)) bad("status is not one of publish, draft, pending, private.");
+    if ("catalog_visibility" in b && !["visible", "catalog", "search", "hidden"].includes(b.catalog_visibility)) bad("catalog_visibility is not one of visible, catalog, search, hidden.");
+    if ("backorders" in b && !["no", "notify", "yes"].includes(b.backorders)) bad("backorders is not one of no, notify, yes.");
+    for (const k of ["featured", "manage_stock"]) if (k in b && typeof b[k] !== "boolean") bad(`${k} is not of type boolean.`);
+    if ("stock_quantity" in b && !isInt(b.stock_quantity)) bad("stock_quantity is not of type integer.");
+    for (const k of ["categories", "tags"]) {
+      if (k in b && (!Array.isArray(b[k]) || b[k].some((x: any) => !x || !isInt(x.id)))) bad(`${k}[0][id] is not of type integer.`);
     }
     if ("weight" in b && typeof b.weight !== "string") bad("weight is not of type string.");
     if ("dimensions" in b) {
@@ -728,6 +756,7 @@ function detailShop(init: Record<string, any> = {}, opts: { ignoreMeta?: boolean
     }
     if ("meta_data" in b && (!Array.isArray(b.meta_data) || b.meta_data.some((m: any) => typeof m?.key !== "string"))) bad("meta_data[0][key] is required.");
 
+    if ("manage_stock" in b) state.manage_stock = b.manage_stock;
     if ("weight" in b && !opts.ignoreWeight) state.weight = b.weight;
     if ("dimensions" in b) state.dimensions = { ...state.dimensions, ...b.dimensions };
     if ("stock_status" in b && !state.manage_stock) state.stock_status = b.stock_status;
@@ -744,10 +773,29 @@ function detailShop(init: Record<string, any> = {}, opts: { ignoreMeta?: boolean
         else state.meta_data.push({ id: state.meta_data.length + 1, key: m.key, value: m.value });
       }
     }
+    for (const k of ["regular_price", "sale_price", "status", "catalog_visibility", "featured", "backorders", "shipping_class", "slug", "sku"]) {
+      if (k in b && !(k === "sku" && opts.ignoreSku)) state[k] = b[k];
+    }
+    for (const k of ["date_on_sale_from", "date_on_sale_to"]) if (k in b) state[k] = b[k] ? `${b[k].slice(0, 10)}T00:00:00` : null;
+    if ("stock_quantity" in b) state.stock_quantity = state.manage_stock ? b.stock_quantity : null;
+    if (state.manage_stock && state.stock_quantity !== null) state.stock_status = state.stock_quantity > 0 ? "instock" : "outofstock";
+    // Zoals WooCommerce: onbekende term-ids worden genegeerd
+    for (const k of ["categories", "tags"] as const) {
+      if (k in b) state[k] = b[k].filter((x: any) => known[k][x.id]).map((x: any) => ({ id: x.id, name: known[k][x.id][0], slug: known[k][x.id][1] }));
+    }
     state.date_modified = "2026-12-15T16:00:00";
     return state;
   };
-  return { state, routes: { "GET /products/10": () => state, "POST /products/10": post } };
+  const others = opts.skuOwner ? [{ id: opts.skuOwner, name: "Andere &amp; paal", sku: "KP-2" }] : [];
+  return {
+    state,
+    routes: {
+      "GET /products/10": () => state,
+      "POST /products/10": post,
+      "GET /products": (req: any) => (req.query?.sku === "KP-2" ? others : []),
+      "GET /products/shipping_classes": () => [{ id: 4, name: "Pakket groot", slug: "pakket-groot" }, { id: 5, name: "Pallet", slug: "pallet" }],
+    },
+  };
 }
 
 // Alles in één keer: één GET, één POST in de vorm van het REST-schema, één GET om terug te lezen
@@ -887,6 +935,114 @@ function detailShop(init: Record<string, any> = {}, opts: { ignoreMeta?: boolean
   assert.equal(r.weight, "21");
 }
 
+// Prijs, actie, status, voorraad, indeling, verzendklasse, slug en sku: één POST in REST-vorm, daarna teruggelezen
+{
+  const { routes, state } = detailShop();
+  const { ctx, requests } = makeCtx({ routes });
+  const r = await details(
+    {
+      id: 10,
+      regular_price: 79.95,
+      sale_price: "69.5",
+      date_on_sale_from: "2026-12-20",
+      date_on_sale_to: "2027-01-05",
+      status: "draft",
+      catalog_visibility: "search",
+      featured: true,
+      manage_stock: true,
+      stock_quantity: 7,
+      backorders: "notify",
+      categories: [15, 16],
+      tags: [],
+      shipping_class: "pakket-groot",
+      slug: "krabpaal-eik-groot",
+      sku: "KP-9",
+    },
+    ctx,
+  );
+  assert.deepEqual(requests.map((q) => `${q.method} ${q.path}`), ["GET /products/10", "GET /products", "GET /products/shipping_classes", "POST /products/10", "GET /products/10"]);
+  assert.deepEqual(requests[3].body, {
+    regular_price: "79.95",
+    sale_price: "69.5",
+    date_on_sale_from: "2026-12-20",
+    date_on_sale_to: "2027-01-05",
+    status: "draft",
+    catalog_visibility: "search",
+    featured: true,
+    manage_stock: true,
+    stock_quantity: 7,
+    backorders: "notify",
+    categories: [{ id: 15 }, { id: 16 }],
+    tags: [],
+    shipping_class: "pakket-groot",
+    slug: "krabpaal-eik-groot",
+    sku: "KP-9",
+  });
+  assert.equal(r.regular_price, "79.95");
+  assert.equal(r.sale_price, "69.5");
+  assert.equal(r.date_on_sale_from, "2026-12-20T00:00:00");
+  assert.equal(r.status, "draft");
+  assert.equal(r.catalog_visibility, "search");
+  assert.equal(r.featured, true);
+  assert.equal(r.manage_stock, true);
+  assert.equal(r.stock_quantity, 7);
+  assert.equal(r.stock_status, "instock");
+  assert.equal(r.backorders, "notify");
+  assert.deepEqual(r.categories.map((c: any) => c.id), [15, 16]);
+  assert.deepEqual(r.tags, []);
+  assert.equal(r.shipping_class, "pakket-groot");
+  assert.equal(r.slug, "krabpaal-eik-groot");
+  assert.equal(r.sku, "KP-9");
+  assert.equal(state.sku, "KP-9");
+}
+
+// Actie weghalen: sale_price "" en null-datums; leeg verzendklasse zonder opzoeken
+{
+  const { routes } = detailShop({ sale_price: "50", date_on_sale_from: "2026-12-01T00:00:00" });
+  const { ctx, requests } = makeCtx({ routes });
+  const r = await details({ id: 10, sale_price: "", date_on_sale_from: null, shipping_class: "", sku: "" }, ctx);
+  assert.deepEqual(requests[1].body, { sale_price: "", date_on_sale_from: null, shipping_class: "", sku: "" });
+  assert.deepEqual(requests.map((q) => `${q.method} ${q.path}`), ["GET /products/10", "POST /products/10", "GET /products/10"]);
+  assert.equal(r.sale_price, null);
+  assert.equal(r.date_on_sale_from, null);
+  assert.equal(r.sku, null);
+}
+
+// Een sku van een ander product, een onbekende verzendklasse en stock_status bij manage_stock: fout zonder te schrijven
+{
+  const { routes } = detailShop({}, { skuOwner: 77 });
+  const { ctx, requests } = makeCtx({ routes });
+  await fails(details({ id: 10, sku: "KP-2", regular_price: "1" }, ctx), "invalid_input", /sku "KP-2" already belongs to product 77 \(Andere & paal\).*nothing was written/);
+  await fails(details({ id: 10, shipping_class: "pallet-xl" }, ctx), "invalid_input", /No shipping class.*pallet-xl/);
+  await fails(details({ id: 10, stock_status: "outofstock", manage_stock: true }, ctx), "invalid_input", /manages its stock/);
+  await fails(details({ id: 10, stock_quantity: 3 }, ctx), "invalid_input", /manage_stock to true/);
+  assert.ok(!requests.some((q) => q.method === "POST"));
+  // De eigen sku van het product is geen dubbele
+  const { routes: r2 } = detailShop({ sku: "KP-2" }, { skuOwner: 10 });
+  const { ctx: c2 } = makeCtx({ routes: r2 });
+  assert.equal((await details({ id: 10, sku: "KP-2" }, c2)).sku, "KP-2");
+  // manage_stock uitzetten in dezelfde aanroep maakt stock_status weer vrij
+  const { routes: r3 } = detailShop({ manage_stock: true });
+  const { ctx: c3 } = makeCtx({ routes: r3 });
+  const r = await details({ id: 10, manage_stock: false, stock_status: "outofstock" }, c3);
+  assert.equal(r.manage_stock, false);
+}
+
+// Wat de winkel niet overneemt wordt per veld gemeld, ook onbekende term-ids
+{
+  const { routes } = detailShop({}, { ignoreSku: true });
+  const { ctx } = makeCtx({ routes });
+  await fails(details({ id: 10, sku: "KP-9", categories: [15, 999], tags: [32, 998] }, ctx), "source_error", /categories \(now \[15\]\), tags \(now \[32\]\), sku \(now "KP-1"\)/);
+}
+
+// Een duplicaat dat de winkel zelf weigert (race): invalid_input
+{
+  const { routes } = detailShop();
+  routes["POST /products/10"] = () => ({ __status: 400, message: "dup", body: { code: "product_invalid_sku" } });
+  const { ctx } = makeCtx({ routes });
+  await fails(details({ id: 10, sku: "KP-8" }, ctx), "invalid_input", /already in use/);
+}
+
 // Onbekend product
 {
   const { ctx } = makeCtx({ routes: {} });
@@ -918,5 +1074,24 @@ function detailShop(init: Record<string, any> = {}, opts: { ignoreMeta?: boolean
   await bad({ attributes: [{ name: "X", options: [] }] }, /options/);
   await bad({ attributes: [{ name: "X", options: ["a"], visible: "ja" }] }, /visible/);
   await bad({ attributes: [{ name: "X", options: ["a"] }, { name: " x ", options: ["b"] }] }, /twice/);
+  await bad({ regular_price: "" }, /cannot be empty/);
+  await bad({ regular_price: "59,95" }, /dot/);
+  await bad({ sale_price: "x" }, /plain number/);
+  await bad({ date_on_sale_from: "20-12-2026" }, /ISO date/);
+  await bad({ date_on_sale_from: "2026-12-20", date_on_sale_to: "2026-12-01" }, /after/);
+  await bad({ status: "trash" }, /publish, draft/);
+  await bad({ catalog_visibility: "none" }, /visible, catalog/);
+  await bad({ backorders: "maybe" }, /no, notify, yes/);
+  await bad({ featured: "ja" }, /true or false/);
+  await bad({ manage_stock: 1 }, /true or false/);
+  await bad({ stock_quantity: -1 }, /whole number/);
+  await bad({ stock_quantity: 1.5 }, /whole number/);
+  await bad({ categories: [] }, /at least 1/);
+  await bad({ categories: [1, 1] }, /twice/);
+  await bad({ tags: ["x"] }, /tags\[0\]/);
+  await bad({ tags: "5" }, /list of ids/);
+  await bad({ shipping_class: "Pakket Groot" }, /slug/);
+  await bad({ slug: "Krabpaal Eik" }, /slug/);
+  await bad({ sku: 5 }, /sku must be text/);
   assert.equal(requests.length, 0);
 }

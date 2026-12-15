@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Read and update the order of WooCommerce product categories.",
-      "nl": "Lees en wijzig de volgorde van WooCommerce-productcategorieën."
+      "en": "Connected apps can now edit prices, sale dates, status, visibility, stock, categories, tags, shipping class, slug and SKU of a product, and read tags and shipping classes.",
+      "nl": "Gekoppelde apps kunnen nu prijs, actiedatums, status, zichtbaarheid, voorraad, categorieën, tags, verzendklasse, slug en SKU van een product aanpassen, en tags en verzendklassen opvragen."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.26.1",
+  "version": "0.27.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -893,6 +893,79 @@
           "count": "count",
           "image": "image.src",
           "menu_order": "menu_order"
+        },
+        "onError": "fail"
+      }
+    },
+    {
+      "name": "list_product_tags",
+      "title": {
+        "nl": "Producttags opvragen",
+        "en": "List product tags"
+      },
+      "summary": {
+        "nl": "Tags van de winkel, met aantal producten.",
+        "en": "Shop tags with their product count."
+      },
+      "description": "Lijst met producttags: id, naam, slug en aantal producten. De id's gebruik je bij update_product_details (tags). Gebruik page en per_page voor paginering (standaard 10 per pagina, maximaal 100); hide_empty laat tags zonder producten weg.",
+      "level": "read",
+      "method": "GET",
+      "path": "/products/tags",
+      "params": {
+        "per_page": {
+          "in": "query",
+          "type": "integer"
+        },
+        "page": {
+          "in": "query",
+          "type": "integer"
+        },
+        "hide_empty": {
+          "in": "query",
+          "type": "boolean"
+        }
+      },
+      "transform": {
+        "select": {
+          "id": "id",
+          "name": "name",
+          "slug": "slug",
+          "count": "count"
+        },
+        "onError": "fail"
+      }
+    },
+    {
+      "name": "list_shipping_classes",
+      "title": {
+        "nl": "Verzendklassen opvragen",
+        "en": "List shipping classes"
+      },
+      "summary": {
+        "nl": "Verzendklassen van de winkel (slug en naam).",
+        "en": "Shipping classes of the shop (slug and name)."
+      },
+      "description": "Lijst met verzendklassen: id, naam, slug, omschrijving en aantal producten. list_shipping_options geeft alleen zones en methoden, niet de klassen. De slug gebruik je bij update_product_details (shipping_class).",
+      "level": "read",
+      "method": "GET",
+      "path": "/products/shipping_classes",
+      "params": {
+        "per_page": {
+          "in": "query",
+          "type": "integer"
+        },
+        "page": {
+          "in": "query",
+          "type": "integer"
+        }
+      },
+      "transform": {
+        "select": {
+          "id": "id",
+          "name": "name",
+          "slug": "slug",
+          "description": "description",
+          "count": "count"
         },
         "onError": "fail"
       }
@@ -2899,11 +2972,11 @@
         "en": "Edit product details"
       },
       "summary": {
-        "nl": "Wijzigt gewicht, afmetingen, voorraadstatus, eigenschappen, de eigenschappentabel en gekoppelde producten van een product.",
-        "en": "Changes the weight, dimensions, stock status, attributes, specifications table and linked products of a product."
+        "nl": "Wijzigt prijs, actie, status, voorraad, categorieën, tags, verzendklasse, slug, SKU, gewicht, afmetingen, eigenschappen en gekoppelde producten van een product.",
+        "en": "Changes price, sale, status, stock, categories, tags, shipping class, slug, SKU, weight, dimensions, attributes and linked products of a product."
       },
-      "description": "Schrijft de productgegevens van één product die update_product niet kan: weight (tekst, \"20\"), dimensions ({ length, width, height } als tekst, ontbrekende blijven staan), stock_status (instock, outofstock of onbackorder; niet bij een product met manage_stock aan, dan volgt de status de aantallen: gebruik update_product), attributes, specs, upsell_ids, cross_sell_ids en visual_upsells. Alleen wat je meegeeft verandert; \"\" of [] maakt leeg. attributes VERVANGT alle eigenschappen van het product: geef dus de hele lijst, zoals get_product hem geeft, [{ name, options: [tekst], visible?, variation?, id? }]; een eigenschap die al bestaat (op naam of id) behoudt haar id en variation, de volgorde van de lijst wordt de volgorde in de winkel. Een globale eigenschap (id > 0) neemt termnamen als options; een nieuwe naam zonder id wordt een eigen eigenschap van dit product (een nieuwe globale eigenschap maak je in WooCommerce). Hernoemen van een eigen eigenschap verandert de sleutel die specs.order ervoor gebruikt (attribute_<naam>); geef dan specs.order mee. specs: { order: [sleutels van de rijen, bijv. \"attribute_pa_materiaal\", \"dimensions\", \"weight\"], dimension_label: tekst, note: tekst } is de eigenschappentabel van de shop; elk deel apart. upsell_ids en cross_sell_ids: lijsten met product-ids (uit list_products), [] haalt ze weg. visual_upsells: { extras: [ids], alternatives: [ids] } van de plug-in Visual Upsells; een product kan niet in beide staan. Na het schrijven leest de functie het product terug; neemt de winkel iets niet over, dan volgt source_error met de velden die afwijken (andere velden kunnen dan wel zijn opgeslagen). Antwoord: { id, weight, dimensions, stock_status, attributes, upsell_ids, cross_sell_ids, specs, visual_upsells, date_modified } zoals ze daarna in de winkel staan. Laat de gebruiker de waarden eerst zien: de wijziging staat meteen live. Verzin geen maten of gewichten.",
-      "version": "0.1.0",
+      "description": "Schrijft de gegevens van één product en leest ze daarna terug. Alleen wat je meegeeft verandert. Prijs en actie: regular_price (tekst, niet leeg), sale_price (tekst; \"\" haalt de actieprijs weg), date_on_sale_from en date_on_sale_to (ISO-datum, bijv. \"2026-12-20\"; null haalt de datum weg). Zichtbaarheid: status (publish, draft, pending, private), catalog_visibility (visible, catalog, search, hidden), featured (boolean). Voorraad: manage_stock (boolean), stock_quantity (geheel getal, alleen met manage_stock aan), backorders (no, notify, yes); stock_status (instock, outofstock of onbackorder) mag niet als de voorraad wordt bijgehouden (dan volgt de status de aantallen; zet manage_stock dan in dezelfde aanroep op false). Indeling: categories en tags zijn lijsten met ids (categories uit list_product_categories, tags uit list_product_tags) en VERVANGEN de hele lijst; categories heeft minstens één id, tags [] haalt alle tags weg. shipping_class is de slug van een verzendklasse uit list_shipping_classes (\"\" = geen). slug en sku: de URL-naam en het artikelnummer; een sku die al van een ander product is geeft invalid_input zonder iets te schrijven. Verder: weight (tekst, \"20\"), dimensions ({ length, width, height } als tekst, ontbrekende blijven staan), attributes, specs, upsell_ids, cross_sell_ids en visual_upsells. \"\" of [] maakt leeg. attributes VERVANGT alle eigenschappen van het product: geef dus de hele lijst, zoals get_product hem geeft, [{ name, options: [tekst], visible?, variation?, id? }]; een eigenschap die al bestaat (op naam of id) behoudt haar id en variation, de volgorde van de lijst wordt de volgorde in de winkel. Een globale eigenschap (id > 0) neemt termnamen als options; een nieuwe naam zonder id wordt een eigen eigenschap van dit product (een nieuwe globale eigenschap maak je in WooCommerce). Hernoemen van een eigen eigenschap verandert de sleutel die specs.order ervoor gebruikt (attribute_<naam>); geef dan specs.order mee. specs: { order: [sleutels van de rijen, bijv. \"attribute_pa_materiaal\", \"dimensions\", \"weight\"], dimension_label: tekst, note: tekst } is de eigenschappentabel van de shop; elk deel apart. upsell_ids en cross_sell_ids: lijsten met product-ids (uit list_products), [] haalt ze weg. visual_upsells: { extras: [ids], alternatives: [ids] } van de plug-in Visual Upsells; een product kan niet in beide staan. Na het schrijven leest de functie het product terug; neemt de winkel iets niet over, dan volgt source_error met de velden die afwijken (andere velden kunnen dan wel zijn opgeslagen). Antwoord: het product zoals het daarna in de winkel staat: { id, weight, dimensions, stock_status, regular_price, sale_price, date_on_sale_from, date_on_sale_to, status, catalog_visibility, featured, manage_stock, stock_quantity, backorders, categories, tags, shipping_class, slug, sku, attributes, upsell_ids, cross_sell_ids, specs, visual_upsells, date_modified }. Laat de gebruiker de waarden eerst zien: de wijziging staat meteen live. Verzin geen prijzen, maten of gewichten.",
+      "version": "0.2.0",
       "level": "write",
       "file": "tools/update_product_details.ts",
       "uses": [],
@@ -2911,6 +2984,10 @@
         {
           "method": "GET",
           "path": "/products/*"
+        },
+        {
+          "method": "GET",
+          "path": "/products"
         },
         {
           "method": "POST",
@@ -2923,6 +3000,108 @@
           "type": "integer",
           "required": true,
           "description": "Het product (id, zoals in list_products)."
+        },
+        "regular_price": {
+          "in": "body",
+          "type": "string",
+          "description": "Normale prijs als tekst met een punt, bijv. \"59.95\". Niet leeg."
+        },
+        "sale_price": {
+          "in": "body",
+          "type": "string",
+          "description": "Actieprijs als tekst met een punt. \"\" haalt de actie weg."
+        },
+        "date_on_sale_from": {
+          "in": "body",
+          "type": "string",
+          "description": "Begin van de actie, ISO-datum (bijv. \"2026-12-20\"). null haalt de datum weg."
+        },
+        "date_on_sale_to": {
+          "in": "body",
+          "type": "string",
+          "description": "Einde van de actie, ISO-datum. null haalt de datum weg."
+        },
+        "status": {
+          "in": "body",
+          "type": "string",
+          "description": "Status van het product.",
+          "enum": [
+            "publish",
+            "draft",
+            "pending",
+            "private"
+          ]
+        },
+        "catalog_visibility": {
+          "in": "body",
+          "type": "string",
+          "description": "Zichtbaarheid in de winkel.",
+          "enum": [
+            "visible",
+            "catalog",
+            "search",
+            "hidden"
+          ]
+        },
+        "featured": {
+          "in": "body",
+          "type": "boolean",
+          "description": "Uitgelicht product."
+        },
+        "manage_stock": {
+          "in": "body",
+          "type": "boolean",
+          "description": "Voorraad bijhouden. Aan: stock_quantity bepaalt stock_status."
+        },
+        "stock_quantity": {
+          "in": "body",
+          "type": "integer",
+          "description": "Aantal op voorraad (vanaf 0). Alleen bij manage_stock aan (zet dat zo nodig in dezelfde aanroep)."
+        },
+        "backorders": {
+          "in": "body",
+          "type": "string",
+          "description": "Nabestellen toestaan: no, notify (met melding) of yes.",
+          "enum": [
+            "no",
+            "notify",
+            "yes"
+          ]
+        },
+        "categories": {
+          "in": "body",
+          "type": "array",
+          "description": "Ids van de categorieën (uit list_product_categories). Vervangt de hele lijst; minstens één.",
+          "schema": {
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "tags": {
+          "in": "body",
+          "type": "array",
+          "description": "Ids van de tags (uit list_product_tags). Vervangt de hele lijst; [] haalt alle tags weg.",
+          "schema": {
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "shipping_class": {
+          "in": "body",
+          "type": "string",
+          "description": "Slug van de verzendklasse (uit list_shipping_classes). \"\" = geen."
+        },
+        "slug": {
+          "in": "body",
+          "type": "string",
+          "description": "URL-naam van het product: kleine letters, cijfers en streepjes."
+        },
+        "sku": {
+          "in": "body",
+          "type": "string",
+          "description": "Artikelnummer. Moet uniek zijn; \"\" maakt leeg."
         },
         "weight": {
           "in": "body",
@@ -3055,7 +3234,7 @@
         }
       },
       "limits": {
-        "maxCalls": 3,
+        "maxCalls": 6,
         "timeoutSeconds": 30
       }
     },
