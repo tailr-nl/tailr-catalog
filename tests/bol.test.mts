@@ -299,7 +299,8 @@ await assert.rejects(listOffers({}, errCtx(500, { title: "Internal Server Error"
 const manifest = JSON.parse(readFileSync(new URL("connector.json", base), "utf8"));
 assert.equal(manifest.headers.Accept, V10);
 assert.equal(manifest.auth.flow, "client_credentials");
-assert.equal(manifest.auth.tokenAuth, "basic");
+// bol draait URL-codering niet terug: het ruwe id:geheim in de Basic-header (tailr-core #485)
+assert.equal(manifest.auth.tokenAuth, "basic_raw");
 for (const t of [...manifest.tools, ...manifest.scripts]) {
   assert.equal(t.level, "read", `${t.name} must be read`);
   if (t.method) assert.equal(t.method, "GET", `${t.name} must use GET`);
