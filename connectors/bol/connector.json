@@ -71,7 +71,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "bol",
   "name": "bol",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "maturity": "beta",
   "description": {
     "en": "bol (Retailer API v10 and Offer API v11), read only: offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Without customer names or addresses in lists.",
@@ -141,7 +141,7 @@
     "type": "oauth2",
     "flow": "client_credentials",
     "tokenUrl": "https://login.bol.com/token",
-    "tokenAuth": "basic",
+    "tokenAuth": "basic_raw",
     "clientId": "{{CLIENT_ID}}",
     "clientSecret": "{{CLIENT_SECRET}}"
   },
