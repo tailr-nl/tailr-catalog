@@ -26,6 +26,12 @@ type Row = Record<string, any>;
  * komma's, ids als tekst of getal) wordt nagebootst; alleen waar de meta nog niet bestaat is de
  * standaard een lijst met ids als tekst, zoals een selectieveld van WordPress ze bewaart.
  *
+ * Sinds 0.27.0 ook: regular_price, sale_price (tekst; "" bij sale_price haalt de actie weg), date_on_sale_from
+ * en date_on_sale_to (ISO-datum; null haalt de datum weg), status, catalog_visibility, featured,
+ * manage_stock, stock_quantity, backorders, categories en tags (lijsten ids, vervangen de hele lijst),
+ * shipping_class (slug; "" = geen), slug en sku. Een sku die al van een ander product is, een onbekende
+ * verzendklasse en een stock_status bij manage_stock geven een fout voordat er iets is geschreven.
+ *
  * Na het schrijven leest de functie het product opnieuw; wijkt iets af van wat is gevraagd, dan
  * ctx.fail("source_error", ...) met de velden die niet zijn overgenomen.
  */
@@ -34,6 +40,10 @@ const MAX_LINKED = 100;
 const MAX_ATTRIBUTES = 100;
 const MAX_OPTIONS = 100;
 const STOCK = new Set(["instock", "outofstock", "onbackorder"]);
+const STATUS = new Set(["publish", "draft", "pending", "private"]);
+const VISIBILITY = new Set(["visible", "catalog", "search", "hidden"]);
+const BACKORDERS = new Set(["no", "notify", "yes"]);
+const MAX_TERMS = 100;
 
 const META = {
   order: "_kph_specs_order",
@@ -120,6 +130,30 @@ function shapeTexts(existing: unknown, list: string[]): unknown {
   return typeof existing === "string" ? list.join(",") : list;
 }
 
+/** Een lijst term-ids (categorieën, tags); de lijst vervangt de hele lijst van het product. */
+function termIds(v: unknown, name: string, ctx: any, min: number): number[] {
+  if (!Array.isArray(v) || v.length < min || v.length > MAX_TERMS) {
+    ctx.fail("invalid_input", `${name} must be a list of ids (whole numbers, ${min ? "at least 1, " : ""}at most ${MAX_TERMS}), e.g. [12, 15]${min ? "" : " ([] removes all)"}`);
+  }
+  const out: number[] = [];
+  (v as unknown[]).forEach((x, i) => {
+    const n = typeof x === "string" && /^\d{1,10}$/.test(x.trim()) ? Number(x.trim()) : x;
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 2_000_000_000) ctx.fail("invalid_input", `${name}[${i}] must be an id (whole number from 1)`);
+    if (out.includes(n as number)) ctx.fail("invalid_input", `${name} contains id ${n} twice`);
+    out.push(n as number);
+  });
+  return out;
+}
+
+/** Een ISO-datum (2026-12-20 of 2026-12-20T08:00:00); null haalt de datum weg. */
+function isoDate(v: unknown, name: string, ctx: any): string | null {
+  if (v === null) return null;
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$/.test(v.trim()) || Number.isNaN(Date.parse(v.trim().slice(0, 10)))) {
+    ctx.fail("invalid_input", `${name} must be an ISO date like "2026-12-20" (null removes it)`);
+  }
+  return (v as string).trim();
+}
+
 const same = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 const num = (s: unknown) => (typeof s === "string" && s.trim() !== "" ? Number(s) : null);
 
@@ -148,6 +182,62 @@ export default async function updateProductDetails(args: Row, ctx: any) {
   if (given(args.stock_status)) {
     if (typeof args.stock_status !== "string" || !STOCK.has(args.stock_status)) ctx.fail("invalid_input", "stock_status must be instock, outofstock or onbackorder");
     stock = args.stock_status;
+  }
+
+  const price = (k: string, allowEmpty: boolean): string | undefined => {
+    if (!given(args[k])) return undefined;
+    const v = decimal(args[k], k, ctx);
+    if (v === "" && !allowEmpty) ctx.fail("invalid_input", `${k} cannot be empty: a product without a price cannot be sold. Leave it out to keep it`);
+    return v;
+  };
+  const regularPrice = price("regular_price", false);
+  const salePrice = price("sale_price", true);
+  const dateFrom = args.date_on_sale_from === undefined ? undefined : isoDate(args.date_on_sale_from, "date_on_sale_from", ctx);
+  const dateTo = args.date_on_sale_to === undefined ? undefined : isoDate(args.date_on_sale_to, "date_on_sale_to", ctx);
+  if (dateFrom && dateTo && dateFrom.slice(0, 10) > dateTo.slice(0, 10)) ctx.fail("invalid_input", "date_on_sale_from is after date_on_sale_to");
+
+  const oneOf = (k: string, set: Set<string>) => {
+    if (!given(args[k])) return undefined;
+    if (typeof args[k] !== "string" || !set.has(args[k])) ctx.fail("invalid_input", `${k} must be ${[...set].join(", ")}`);
+    return args[k] as string;
+  };
+  const status = oneOf("status", STATUS);
+  const visibility = oneOf("catalog_visibility", VISIBILITY);
+  const backorders = oneOf("backorders", BACKORDERS);
+  const bool = (k: string) => {
+    if (!given(args[k])) return undefined;
+    if (typeof args[k] !== "boolean") ctx.fail("invalid_input", `${k} must be true or false`);
+    return args[k] as boolean;
+  };
+  const featured = bool("featured");
+  const manageStock = bool("manage_stock");
+  let quantity: number | undefined;
+  if (given(args.stock_quantity)) {
+    const q = typeof args.stock_quantity === "string" && /^\d{1,9}$/.test(args.stock_quantity.trim()) ? Number(args.stock_quantity.trim()) : args.stock_quantity;
+    if (typeof q !== "number" || !Number.isInteger(q) || q < 0 || q > 1_000_000_000) ctx.fail("invalid_input", "stock_quantity must be a whole number from 0");
+    quantity = q;
+  }
+  const categories = given(args.categories) ? termIds(args.categories, "categories", ctx, 1) : undefined;
+  const tags = given(args.tags) ? termIds(args.tags, "tags", ctx, 0) : undefined;
+
+  let shippingClass: string | undefined;
+  if (given(args.shipping_class)) {
+    if (typeof args.shipping_class !== "string" || args.shipping_class.length > 200 || (args.shipping_class.trim() !== "" && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(args.shipping_class.trim()))) {
+      ctx.fail("invalid_input", 'shipping_class must be the slug of a shipping class (see list_shipping_classes), e.g. "pakket-groot" ("" = none)');
+    }
+    shippingClass = args.shipping_class.trim();
+  }
+  let slug: string | undefined;
+  if (given(args.slug)) {
+    if (typeof args.slug !== "string" || args.slug.length > 200 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(args.slug.trim())) {
+      ctx.fail("invalid_input", 'slug must be lowercase letters, digits and hyphens, e.g. "krabpaal-eik-groot"');
+    }
+    slug = args.slug.trim();
+  }
+  let sku: string | undefined;
+  if (given(args.sku)) {
+    if (typeof args.sku !== "string" || args.sku.length > 100 || /[\r\n]/.test(args.sku)) ctx.fail("invalid_input", 'sku must be text of at most 100 characters on one line ("" clears it)');
+    sku = args.sku.trim();
   }
 
   const upsell = given(args.upsell_ids) ? idList(args.upsell_ids, "upsell_ids", id, ctx) : undefined;
@@ -210,11 +300,13 @@ export default async function updateProductDetails(args: Row, ctx: any) {
     }
   }
 
+  const newFields = [regularPrice, salePrice, dateFrom, dateTo, status, visibility, featured, manageStock, quantity, backorders, categories, tags, shippingClass, slug, sku];
   if (
+    newFields.every((x) => x === undefined) &&
     weight === undefined && !dims && stock === undefined && !given(attrsIn) && upsell === undefined && cross === undefined &&
     extras === undefined && similar === undefined && specOrder === undefined && specLabel === undefined && specNote === undefined
   ) {
-    ctx.fail("invalid_input", "Nothing to change: give weight, dimensions, stock_status, attributes, specs, upsell_ids, cross_sell_ids and/or visual_upsells");
+    ctx.fail("invalid_input", "Nothing to change: give prices, sale dates, status, catalog_visibility, featured, stock fields, categories, tags, shipping_class, slug, sku, weight, dimensions, stock_status, attributes, specs, upsell_ids, cross_sell_ids and/or visual_upsells");
   }
 
   // ---- Het product nu ----
@@ -234,8 +326,25 @@ export default async function updateProductDetails(args: Row, ctx: any) {
   };
   const metaBefore = metaOf(before);
 
-  if (stock !== undefined && before.manage_stock === true && before.stock_status !== stock) {
-    ctx.fail("invalid_input", "This product manages its stock: WooCommerce derives stock_status from stock_quantity. Change the quantity with update_product, or switch off manage_stock there first");
+  const managed = manageStock ?? before.manage_stock === true;
+  if (stock !== undefined && managed && before.stock_status !== stock) {
+    ctx.fail("invalid_input", "This product manages its stock: WooCommerce derives stock_status from stock_quantity. Give stock_quantity instead, or set manage_stock to false in the same call to set stock_status yourself");
+  }
+  if (quantity !== undefined && !managed) {
+    ctx.fail("invalid_input", "stock_quantity only applies to a product that manages its stock: set manage_stock to true in the same call");
+  }
+
+  // Voor het schrijven: een sku die al van een ander product is en een onbekende verzendklasse geven een duidelijke fout.
+  if (sku) {
+    const found = (await ctx.request({ method: "GET", path: "/products", query: { sku, status: "any", per_page: 5 } })).data;
+    const other = (Array.isArray(found) ? found : []).find((p: Row) => p && p.id !== id && String(p.sku ?? "").toLowerCase() === sku!.toLowerCase());
+    if (other) ctx.fail("invalid_input", `sku "${sku}" already belongs to product ${other.id}${typeof other.name === "string" ? ` (${decode(other.name)})` : ""}: nothing was written`);
+  }
+  if (shippingClass) {
+    const classes = (await ctx.request({ method: "GET", path: "/products/shipping_classes", query: { per_page: 100 } })).data;
+    if (!(Array.isArray(classes) ? classes : []).some((c: Row) => c?.slug === shippingClass)) {
+      ctx.fail("invalid_input", `No shipping class with slug "${shippingClass}" (see list_shipping_classes): nothing was written`);
+    }
   }
 
   // ---- Wat naar de shop gaat ----
@@ -245,6 +354,21 @@ export default async function updateProductDetails(args: Row, ctx: any) {
   if (stock !== undefined) body.stock_status = stock;
   if (upsell) body.upsell_ids = upsell;
   if (cross) body.cross_sell_ids = cross;
+  if (regularPrice !== undefined) body.regular_price = regularPrice;
+  if (salePrice !== undefined) body.sale_price = salePrice;
+  if (dateFrom !== undefined) body.date_on_sale_from = dateFrom;
+  if (dateTo !== undefined) body.date_on_sale_to = dateTo;
+  if (status !== undefined) body.status = status;
+  if (visibility !== undefined) body.catalog_visibility = visibility;
+  if (featured !== undefined) body.featured = featured;
+  if (manageStock !== undefined) body.manage_stock = manageStock;
+  if (quantity !== undefined) body.stock_quantity = quantity;
+  if (backorders !== undefined) body.backorders = backorders;
+  if (categories) body.categories = categories.map((x) => ({ id: x }));
+  if (tags) body.tags = tags.map((x) => ({ id: x }));
+  if (shippingClass !== undefined) body.shipping_class = shippingClass;
+  if (slug !== undefined) body.slug = slug;
+  if (sku !== undefined) body.sku = sku;
 
   let wantAttrs: Row[] | undefined;
   if (given(attrsIn)) {
@@ -277,6 +401,7 @@ export default async function updateProductDetails(args: Row, ctx: any) {
     await ctx.request({ method: "POST", path: `/products/${id}`, body });
   } catch (e: any) {
     if (e?.status === 404 || e?.data?.code === "woocommerce_rest_product_invalid_id") ctx.fail("not_found", `No product with id ${id}`);
+    if (e?.data?.code === "product_invalid_sku" || e?.data?.code === "woocommerce_rest_product_sku_unique") ctx.fail("invalid_input", `sku "${sku}" is already in use by another product: nothing was written`);
     throw e;
   }
 
@@ -292,6 +417,26 @@ export default async function updateProductDetails(args: Row, ctx: any) {
     }
   }
   if (stock !== undefined && after.stock_status !== stock) bad.push(`stock_status (now ${JSON.stringify(after.stock_status ?? null)})`);
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  if (regularPrice !== undefined && num(after.regular_price) !== num(regularPrice)) bad.push(`regular_price (now ${JSON.stringify(after.regular_price ?? null)})`);
+  if (salePrice !== undefined && num(after.sale_price) !== num(salePrice)) bad.push(`sale_price (now ${JSON.stringify(after.sale_price ?? null)})`);
+  for (const [k, want] of [["date_on_sale_from", dateFrom], ["date_on_sale_to", dateTo]] as const) {
+    if (want === undefined) continue;
+    const got = text(after[k]).slice(0, 10);
+    if (got !== (want ? want.slice(0, 10) : "")) bad.push(`${k} (now ${JSON.stringify(after[k] ?? null)})`);
+  }
+  if (status !== undefined && after.status !== status) bad.push(`status (now ${JSON.stringify(after.status ?? null)})`);
+  if (visibility !== undefined && after.catalog_visibility !== visibility) bad.push(`catalog_visibility (now ${JSON.stringify(after.catalog_visibility ?? null)})`);
+  if (featured !== undefined && after.featured !== featured) bad.push(`featured (now ${JSON.stringify(after.featured ?? null)})`);
+  if (manageStock !== undefined && (after.manage_stock === true) !== manageStock) bad.push(`manage_stock (now ${JSON.stringify(after.manage_stock ?? null)})`);
+  if (quantity !== undefined && after.stock_quantity !== quantity) bad.push(`stock_quantity (now ${JSON.stringify(after.stock_quantity ?? null)})`);
+  if (backorders !== undefined && after.backorders !== backorders) bad.push(`backorders (now ${JSON.stringify(after.backorders ?? null)})`);
+  const termSet = (v: unknown) => (Array.isArray(v) ? v : []).map((t: Row) => t?.id).filter((x) => Number.isInteger(x)).sort((a, b) => a - b);
+  if (categories && !same(termSet(after.categories), [...categories].sort((a, b) => a - b))) bad.push(`categories (now ${JSON.stringify(termSet(after.categories))})`);
+  if (tags && !same(termSet(after.tags), [...tags].sort((a, b) => a - b))) bad.push(`tags (now ${JSON.stringify(termSet(after.tags))})`);
+  if (shippingClass !== undefined && text(after.shipping_class) !== shippingClass) bad.push(`shipping_class (now ${JSON.stringify(after.shipping_class ?? null)})`);
+  if (slug !== undefined && after.slug !== slug) bad.push(`slug (now ${JSON.stringify(after.slug ?? null)})`);
+  if (sku !== undefined && text(after.sku) !== sku) bad.push(`sku (now ${JSON.stringify(after.sku ?? null)})`);
   if (upsell && !same(metaIds(after.upsell_ids), upsell)) bad.push(`upsell_ids (now ${JSON.stringify(after.upsell_ids ?? null)})`);
   if (cross && !same(metaIds(after.cross_sell_ids), cross)) bad.push(`cross_sell_ids (now ${JSON.stringify(after.cross_sell_ids ?? null)})`);
   if (specOrder !== undefined && !same(metaTexts(meta.get(META.order)), specOrder)) bad.push("specs.order");
@@ -327,6 +472,21 @@ export default async function updateProductDetails(args: Row, ctx: any) {
       height: after.dimensions?.height || null,
     },
     stock_status: typeof after.stock_status === "string" ? after.stock_status : null,
+    regular_price: text(after.regular_price) || null,
+    sale_price: text(after.sale_price) || null,
+    date_on_sale_from: text(after.date_on_sale_from) || null,
+    date_on_sale_to: text(after.date_on_sale_to) || null,
+    status: typeof after.status === "string" ? after.status : null,
+    catalog_visibility: typeof after.catalog_visibility === "string" ? after.catalog_visibility : null,
+    featured: after.featured === true,
+    manage_stock: after.manage_stock === true,
+    stock_quantity: Number.isInteger(after.stock_quantity) ? after.stock_quantity : null,
+    backorders: typeof after.backorders === "string" ? after.backorders : null,
+    categories: (Array.isArray(after.categories) ? after.categories : []).map((t: Row) => ({ id: t.id, name: typeof t.name === "string" ? decode(t.name) : null, slug: t.slug ?? null })),
+    tags: (Array.isArray(after.tags) ? after.tags : []).map((t: Row) => ({ id: t.id, name: typeof t.name === "string" ? decode(t.name) : null, slug: t.slug ?? null })),
+    shipping_class: text(after.shipping_class) || null,
+    slug: typeof after.slug === "string" ? after.slug : null,
+    sku: text(after.sku) || null,
     attributes: (Array.isArray(after.attributes) ? after.attributes : []).map((a: Row) => ({
       id: a.id ?? 0,
       name: typeof a.name === "string" ? decode(a.name) : null,

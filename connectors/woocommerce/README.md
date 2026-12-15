@@ -16,7 +16,7 @@ Gebaseerd op de openbare REST API van WooCommerce; beschrijvingen zijn eigen tek
 
 | Niveau | Functies |
 | --- | --- |
-| `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `list_product_reviews`, `list_brands`, `list_product_categories`, `get_product_category`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, `get_dispatch_plan`, `list_maker_fees`, `list_order_sources`, `get_quote`, `list_posts`, `get_post`, `list_ai_visits`, en voor Apps (API) `list_orders_with_names` |
+| `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `list_product_reviews`, `list_brands`, `list_product_categories`, `list_product_tags`, `list_shipping_classes`, `get_product_category`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, `get_dispatch_plan`, `list_maker_fees`, `list_order_sources`, `get_quote`, `list_posts`, `get_post`, `list_ai_visits`, en voor Apps (API) `list_orders_with_names` |
 | `write` | `create_order`, `create_quote`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `set_dispatch_date`, `update_order_status`, `add_order_note`, `update_product`, `update_product_content`, `set_product_identifiers`, `update_product_details`, `update_product_image_alt`, `save_post`, `publish_post` en voor Apps (API) `create_product_category` en `update_product_category` |
 | `admin` | `delete_product` (met bevestiging) |
 
@@ -176,6 +176,8 @@ Antwoord: `{ id, name, description, short_description, subtitle, date_modified }
 
 ## Productgegevens schrijven
 
+Sinds 0.27.0 schrijft `update_product_details` ook prijs, actie, status, voorraad, categorieën, tags, verzendklasse, slug en sku, en leest elk veld terug (`source_error` met de afwijkende velden). `list_shipping_options` geeft alleen zones en methoden, daarom is er `list_shipping_classes`.
+
 Sinds 0.24.0 schrijft `update_product_details` de gegevens die `get_product` leest en `update_product` niet kan. Alleen meegegeven velden veranderen; `""` of `[]` maakt leeg.
 
 | Invoer | |
@@ -185,6 +187,13 @@ Sinds 0.24.0 schrijft `update_product_details` de gegevens die `get_product` lee
 | `dimensions` | `{ length, width, height }`, elk tekst; ontbrekende maten blijven staan |
 | `stock_status` | `instock`, `outofstock` of `onbackorder`. Niet bij een product dat voorraad bijhoudt (`manage_stock`): dan volgt WooCommerce de aantallen en geeft de functie `invalid_input` (gebruik `update_product`) |
 | `attributes` | de HELE lijst: `[{ name, options: [tekst], visible?, variation?, id? }]`. Vervangt alle eigenschappen. Een bestaande (op naam of id) behoudt haar id en `variation`; de volgorde van de lijst is de volgorde in de winkel. Een globale eigenschap (id > 0) neemt termnamen als `options`; een nieuwe naam zonder id wordt een eigen eigenschap van het product |
+| `regular_price`, `sale_price` | tekst met een punt. `regular_price` mag niet leeg; `sale_price: ""` haalt de actie weg |
+| `date_on_sale_from`, `date_on_sale_to` | ISO-datum (`"2026-12-20"`); `null` haalt de datum weg |
+| `status`, `catalog_visibility`, `featured` | `publish`/`draft`/`pending`/`private`; `visible`/`catalog`/`search`/`hidden`; boolean |
+| `manage_stock`, `stock_quantity`, `backorders` | boolean; geheel getal (alleen met `manage_stock` aan); `no`/`notify`/`yes`. `stock_status` meegeven bij een product met voorraad is `invalid_input`, tenzij `manage_stock: false` in dezelfde aanroep |
+| `categories`, `tags` | lijsten met ids (`list_product_categories`, `list_product_tags`); vervangen de hele lijst. Categorieën: minstens één |
+| `shipping_class` | slug uit `list_shipping_classes`; `""` = geen. Een onbekende slug is `invalid_input` |
+| `slug`, `sku` | URL-naam en artikelnummer. Een `sku` van een ander product is `invalid_input` voordat er iets is geschreven |
 | `specs` | `{ order: [rijsleutels], dimension_label, note }`, elk deel apart |
 | `upsell_ids`, `cross_sell_ids` | lijsten met product-ids, in volgorde |
 | `visual_upsells` | `{ extras: [ids], alternatives: [ids] }`, elk deel apart; een product staat niet in beide |
@@ -193,9 +202,9 @@ Vormen van het REST-schema (`get_item_schema` in `class-wc-rest-products-v2-cont
 
 `specs` en `visual_upsells` zijn geen REST-velden maar meta van de winkel (`_kph_specs_order`, `_kph_specs_dimension_label`, `_kph_specs_note`, `_wcvu_extra_product_ids`, `_wcvu_similar_product_ids`, zie hierboven). Ze gaan via `meta_data: [{ key, value }]`, de gewone WooCommerce-route; een winkelplug-inroute is niet nodig. De opslagvorm van een bestaande waarde (lijst of tekst met komma's, ids als tekst of getal) wordt nagebootst. Bestaat de meta nog niet, dan is de standaard een lijst, met ids als tekst.
 
-Verzoeken: één `GET /products/<id>` (huidige eigenschappen en meta), één `POST /products/<id>` (bewust POST: `PUT` is het verzoek van `update_product`), één `GET` om terug te lezen. Wat de winkel niet heeft overgenomen geeft `source_error` met de velden die afwijken; andere velden kunnen dan wel zijn opgeslagen.
+Verzoeken: één `GET /products/<id>` (huidige eigenschappen en meta), bij `sku` of `shipping_class` één controle vooraf (`GET /products?sku=`, `GET /products/shipping_classes`), één `POST /products/<id>` (bewust POST: `PUT` is het verzoek van `update_product`), één `GET` om terug te lezen. Wat de winkel niet heeft overgenomen geeft `source_error` met de velden die afwijken; andere velden kunnen dan wel zijn opgeslagen.
 
-Antwoord: `{ id, weight, dimensions, stock_status, attributes, upsell_ids, cross_sell_ids, specs, visual_upsells, date_modified }` zoals ze daarna in de winkel staan.
+Antwoord: `{ id, weight, dimensions, stock_status, regular_price, sale_price, date_on_sale_from, date_on_sale_to, status, catalog_visibility, featured, manage_stock, stock_quantity, backorders, categories, tags, shipping_class, slug, sku, attributes, upsell_ids, cross_sell_ids, specs, visual_upsells, date_modified }` zoals ze daarna in de winkel staan.
 
 ## GTIN en merk van een product
 
@@ -254,9 +263,11 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 | `update_product_image_alt` | `GET /products/*`, `POST /kph/productfotos` |
 | `update_product_content` | `POST /products/*` |
 | `set_product_identifiers` | `POST /products/*`, `GET /products/brands`, `GET /products/brands/*`, `POST /products/brands` |
-| `update_product_details` | `GET /products/*`, `POST /products/*` |
+| `update_product_details` | `GET /products/*`, `GET /products`, `POST /products/*` |
 | `list_brands` | `GET /products/brands` |
 | `list_product_categories` | `GET /products/categories` |
+| `list_product_tags` | `GET /products/tags` |
+| `list_shipping_classes` | `GET /products/shipping_classes` |
 | `create_product_category` | `POST /products/categories` |
 | `get_product_category` | `GET /products/categories/{id}` |
 | `update_product_category` | `PUT /products/categories/{id}` |
