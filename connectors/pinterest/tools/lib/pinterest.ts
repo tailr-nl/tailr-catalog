@@ -110,6 +110,11 @@ export function shapePin(p: Row): Row {
 }
 
 /** Een fout van Pinterest doorgeven, met de melding van Pinterest erbij. */
+/** De instelling Pinterest-API: "api" (standaard) of "api-sandbox" */
+export function sandboxSetting(ctx: any): string {
+  return String(ctx.vars?.PINTEREST_API ?? "api").trim() || "api";
+}
+
 export function rethrow(ctx: any, e: any, what: string): never {
   const status = Number(e?.status ?? 0);
   const msg = String(e?.data?.message ?? e?.message ?? "unknown error");

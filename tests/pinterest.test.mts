@@ -149,3 +149,13 @@ await fails(analytics({ pin_ids: ["abc"] }, ctx), "invalid_input");
 // Een andere fout van Pinterest gaat door zoals hij is
 const broken = makeCtx({ routes: { "GET /user_account/analytics": { __status: 429, body: { code: 8, message: "Rate limited" } } } }).ctx;
 await assert.rejects(analytics({}, broken), (e: any) => e.status === 429);
+
+// Trial-toegang: Pinterest weigert POST /pins met 403; de melding zegt wat te doen (15 december 2026)
+{
+  const trialRoutes = { ...routes, "GET /boards/100/pins": () => ({ items: [], bookmark: null }), "POST /pins": { __status: 403, message: "Forbidden", body: { code: 3, message: "Apps with Trial access may not create Pins in production" } } };
+  const trial = makeCtx({ vars: { DEFAULT_BOARD_ID: "100" }, routes: trialRoutes }).ctx;
+  await fails(createPin(good, trial), "source_auth_failed", /Standard access.*api-sandbox/);
+  // In de sandbox geen Trial-uitleg: dan is 403 iets anders
+  const sandbox = makeCtx({ vars: { DEFAULT_BOARD_ID: "100", PINTEREST_API: "api-sandbox" }, routes: trialRoutes }).ctx;
+  await assert.rejects(createPin(good, sandbox), (e: any) => !/Standard access/.test(String(e.message)));
+}

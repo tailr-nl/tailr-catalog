@@ -10,7 +10,9 @@ Borden, eigen pins, een pin plaatsen na bevestiging, en vertoningen, opslagen en
 4. In Tailr Core: voeg de koppeling **Pinterest** toe, vul App-id en geheime sleutel in en klik op **Verbinden**. Log in bij Pinterest en geef toestemming.
 5. Kies het **standaardbord** voor nieuwe pins (uit `list_boards`). Optioneel: vul **Toegestane domeinen** in (bijv. `voorbeeld.nl`), dan kan `create_pin` alleen afbeeldingen en links van de eigen winkel gebruiken.
 
-**Trial en Standard.** Met Trial-toegang zijn pins die via de API worden geplaatst alleen voor de eigenaar zichtbaar, en gelden daglimieten (zie hieronder). Zo test je veilig met het echte account. Voor openbare pins vraag je op de pagina van de app *Standard access* aan; Pinterest vraagt een korte video waarin de app een pin plaatst.
+**Trial en Standard.** Met Trial-toegang kan de app lezen, maar **geen pins plaatsen** op je echte account: Pinterest weigert `POST /pins` met 403 ("Apps with Trial access may not create Pins in production"). `create_pin` geeft dan een melding die dat zegt. Ook gelden daglimieten (zie hieronder). Voor echte pins vraag je op de pagina van de app *Standard access* aan; Pinterest vraagt een korte video waarin de app een pin plaatst.
+
+**Sandbox.** Met de instelling *Pinterest-API* op `api-sandbox` praat de koppeling met de testomgeving van Pinterest (`api-sandbox.pinterest.com`). Daar kan een app met Trial-toegang wel pins plaatsen; ze komen niet op je echte account. Handig om te testen en om de video voor Standard access op te nemen. Een sandbox-token werkt niet op de echte API en andersom: wijzigen meldt de koppeling af, dus plak daarna de App secret key opnieuw en verbind opnieuw. Zet de instelling terug op `api` zodra Standard access is goedgekeurd.
 
 ## Rechten (scopes)
 
