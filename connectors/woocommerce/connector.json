@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "New: update_product_details writes weight, dimensions, stock status, attributes, the specifications table (order, label, note) and linked products (up-sells, cross-sells, Visual Upsells) to a product, and reads them back to check the shop took them.",
-      "nl": "Nieuw: update_product_details schrijft gewicht, afmetingen, voorraadstatus, eigenschappen, de eigenschappentabel (volgorde, label, toelichting) en gekoppelde producten (upsells, cross-sells, Visual Upsells) naar een product, en leest ze terug om te controleren of de winkel ze heeft overgenomen."
+      "en": "View product categories and let connected apps add categories to the shop.",
+      "nl": "Bekijk productcategorieën en laat gekoppelde apps categorieën in de winkel toevoegen."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -848,6 +848,106 @@
         ],
         "maxRecords": 10,
         "label": "Klant"
+      }
+    },
+    {
+      "name": "list_product_categories",
+      "title": {
+        "nl": "Productcategorieën opvragen",
+        "en": "List product categories"
+      },
+      "summary": {
+        "nl": "Winkelcategorieën, ook zonder producten.",
+        "en": "Shop categories, including empty ones."
+      },
+      "description": "Lijst met winkelcategorieën, hoofdcategorie-id en aantal gepubliceerde producten. Gebruik page en per_page voor paginering.",
+      "level": "read",
+      "method": "GET",
+      "path": "/products/categories",
+      "params": {
+        "per_page": {
+          "in": "query",
+          "type": "integer"
+        },
+        "page": {
+          "in": "query",
+          "type": "integer"
+        },
+        "hide_empty": {
+          "in": "query",
+          "type": "boolean"
+        }
+      },
+      "transform": {
+        "select": {
+          "id": "id",
+          "name": "name",
+          "slug": "slug",
+          "parent": "parent",
+          "description": "description",
+          "display": "display",
+          "count": "count",
+          "image": "image.src"
+        },
+        "onError": "fail"
+      }
+    },
+    {
+      "name": "create_product_category",
+      "title": {
+        "nl": "Productcategorie aanmaken",
+        "en": "Create a product category"
+      },
+      "summary": {
+        "nl": "Voegt een winkelcategorie toe.",
+        "en": "Adds a shop category."
+      },
+      "description": "Maakt een categorie aan in WooCommerce. Naam is verplicht. Slug, hoofdcategorie-id, beschrijving en weergavetype zijn optioneel.",
+      "audience": "api",
+      "level": "write",
+      "method": "POST",
+      "path": "/products/categories",
+      "params": {
+        "name": {
+          "in": "body",
+          "type": "string",
+          "required": true
+        },
+        "slug": {
+          "in": "body",
+          "type": "string"
+        },
+        "parent": {
+          "in": "body",
+          "type": "integer"
+        },
+        "description": {
+          "in": "body",
+          "type": "string"
+        },
+        "display": {
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "default",
+            "products",
+            "subcategories",
+            "both"
+          ]
+        }
+      },
+      "transform": {
+        "select": {
+          "id": "id",
+          "name": "name",
+          "slug": "slug",
+          "parent": "parent",
+          "description": "description",
+          "display": "display",
+          "count": "count",
+          "image": "image.src"
+        },
+        "onError": "fail"
       }
     }
   ],
