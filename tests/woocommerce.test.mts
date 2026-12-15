@@ -145,3 +145,99 @@ const fullMeta = [
   await fails(getProduct({ id: 404 }, ctx), "not_found");
   await fails(getProduct({ id: "10" }, ctx), "invalid_input");
 }
+
+// ---- update_product_content ----
+const updateProductContent = (await import(tools + "update_product_content.ts")).default;
+
+function saved(req: any, before: Record<string, any> = {}) {
+  const meta = [
+    { id: 1, key: "bol_ean", value: "8712345678906" },
+    { id: 2, key: "_product_subtitle", value: "Oude ondertitel" },
+    ...(req.body.meta_data ?? []).map((m: any, i: number) => ({ id: 10 + i, ...m })),
+  ];
+  return {
+    id: 10,
+    name: "Krabpaal Eik",
+    description: "<p>Oud</p>",
+    short_description: "<p>Kort oud</p>",
+    price: "129.00",
+    date_modified: "2026-12-15T13:00:00",
+    meta_data: meta,
+    ...before,
+    ...("name" in req.body ? { name: req.body.name } : {}),
+    ...("description" in req.body ? { description: req.body.description } : {}),
+    ...("short_description" in req.body ? { short_description: req.body.short_description } : {}),
+  };
+}
+
+// Alle teksten: één verzoek met alleen deze velden en alleen de ondertitel als meta
+{
+  const { ctx, requests } = makeCtx({ routes: { "POST /products/10": (req: any) => saved(req) } });
+  const r = await updateProductContent(
+    { id: 10, name: "Krabpaal Eik Nieuw", description: "<p>Nieuw</p>", short_description: "<p>Kort</p>", subtitle: "Massief eiken" },
+    ctx,
+  );
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].path, "/products/10");
+  assert.deepEqual(requests[0].body, {
+    name: "Krabpaal Eik Nieuw",
+    description: "<p>Nieuw</p>",
+    short_description: "<p>Kort</p>",
+    meta_data: [{ key: "_product_subtitle", value: "Massief eiken" }],
+  });
+  assert.deepEqual(r, {
+    id: 10,
+    name: "Krabpaal Eik Nieuw",
+    description: "<p>Nieuw</p>",
+    short_description: "<p>Kort</p>",
+    subtitle: "Massief eiken",
+    date_modified: "2026-12-15T13:00:00",
+  });
+}
+
+// Eén veld: de rest gaat niet mee; geen meta zonder subtitle; antwoord toont de huidige stand
+{
+  const { ctx, requests } = makeCtx({ routes: { "POST /products/10": (req: any) => saved(req) } });
+  const r = await updateProductContent({ id: 10, short_description: "" }, ctx);
+  assert.deepEqual(requests[0].body, { short_description: "" });
+  assert.equal(r.short_description, "");
+  assert.equal(r.name, "Krabpaal Eik");
+  assert.equal(r.description, "<p>Oud</p>");
+  assert.equal(r.subtitle, "Oude ondertitel");
+  assert.equal(JSON.stringify(r).includes("bol_"), false);
+  assert.deepEqual(Object.keys(r), ["id", "name", "description", "short_description", "subtitle", "date_modified"]);
+}
+
+// Ondertitel leegmaken; null-velden tellen als weglaten
+{
+  const { ctx, requests } = makeCtx({ routes: { "POST /products/10": (req: any) => saved(req) } });
+  const r = await updateProductContent({ id: 10, subtitle: "", name: null }, ctx);
+  assert.deepEqual(requests[0].body, { meta_data: [{ key: "_product_subtitle", value: "" }] });
+  assert.equal(r.subtitle, "");
+}
+
+// Product zonder ondertitel: subtitle null
+{
+  const { ctx } = makeCtx({ routes: { "POST /products/10": (req: any) => ({ ...saved(req), meta_data: [] }) } });
+  const r = await updateProductContent({ id: 10, name: "X" }, ctx);
+  assert.equal(r.subtitle, null);
+}
+
+// Onbekend product (WooCommerce geeft 400 met invalid_id) en foute invoer, zonder verzoek
+{
+  const { ctx } = makeCtx({
+    routes: { "POST /products/404": { __status: 400, body: { code: "woocommerce_rest_product_invalid_id", message: "Ongeldig ID." } } },
+  });
+  await fails(updateProductContent({ id: 404, name: "X" }, ctx), "not_found");
+  await fails(updateProductContent({ id: 405, name: "X" }, ctx), "not_found");
+
+  const { ctx: c2, requests } = makeCtx({ routes: {} });
+  await fails(updateProductContent({ id: "10", name: "X" }, c2), "invalid_input");
+  await fails(updateProductContent({ id: 10 }, c2), "invalid_input", /Nothing to change/);
+  await fails(updateProductContent({ id: 10, name: "  " }, c2), "invalid_input", /name cannot be empty/);
+  await fails(updateProductContent({ id: 10, description: 5 }, c2), "invalid_input");
+  await fails(updateProductContent({ id: 10, subtitle: "x".repeat(501) }, c2), "invalid_input", /too long/);
+  await fails(updateProductContent({ id: 10, meta_data: [{ key: "bol_ean", value: "1" }] }, c2), "invalid_input", /Nothing to change/);
+  assert.equal(requests.length, 0);
+}

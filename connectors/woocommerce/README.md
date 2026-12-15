@@ -17,7 +17,7 @@ Gebaseerd op de openbare REST API van WooCommerce; beschrijvingen zijn eigen tek
 | Niveau | Functies |
 | --- | --- |
 | `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, `get_dispatch_plan`, `list_maker_fees`, `list_order_sources`, `get_quote`, `list_posts`, `get_post`, `list_ai_visits`, en voor Apps (API) `list_orders_with_names` |
-| `write` | `create_order`, `create_quote`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `set_dispatch_date`, `update_order_status`, `add_order_note`, `update_product`, `save_post`, `publish_post` |
+| `write` | `create_order`, `create_quote`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `set_dispatch_date`, `update_order_status`, `add_order_note`, `update_product`, `update_product_content`, `save_post`, `publish_post` |
 | `admin` | `delete_product` (met bevestiging) |
 
 ## Een bestelling klaarzetten
@@ -166,6 +166,14 @@ Geen ruwe meta: velden van andere plug-ins (zoals `bol_*` van een oude bol-plug-
 
 `list_products` geeft de ids van upsells en cross-sells, de GTIN (`global_unique_id`) en de namen van de merken (`merken`), zonder extra verzoeken.
 
+## Productteksten aanpassen
+
+Sinds 0.21.0 past `update_product_content` de teksten van één product aan: `name`, `description` en `short_description` (HTML) en `subtitle` (meta `_product_subtitle`). Alleen meegegeven velden gaan naar de shop; `""` maakt een veld leeg (niet bij `name`), weglaten laat het staan. Andere meta schrijft de functie nooit.
+
+Eén verzoek: `POST /products/<id>`. WooCommerce werkt een product met POST net zo bij als met PUT. Bewust POST: `PUT /products/{id}` is het verzoek van `update_product` (prijs, voorraad, status), en een verzoek volgt het recht van de functie die het declareert. Wie alleen teksten mag aanpassen, heeft dat recht zo niet nodig.
+
+Antwoord: `{ id, name, description, short_description, subtitle, date_modified }`, zoals het product daarna in de winkel staat. `subtitle` is `null` als het product geen ondertitel heeft.
+
 ## Persoonsgegevens
 
 De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens: de beheerder kan per installatie alleen strenger maken.
@@ -184,6 +192,7 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 | `update_order` | `GET /orders/*`, `PUT /orders/*` |
 | `list_shipping_options` | `GET /shipping/zones`, `GET /shipping/zones/*/methods` |
 | `get_product` | `GET /products/*`, `GET /products` |
+| `update_product_content` | `POST /products/*` |
 | `list_order_statuses` | `GET /reports/orders/totals` |
 | `list_order_notes` | `GET /orders/*/notes` |
 | `get_order_fields` | `GET /orders/*` |
