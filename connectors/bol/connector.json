@@ -1,0 +1,1178 @@
+{
+  "presentation": {
+    "intro": {
+      "en": "See your bol offers and why they are offline, the orders you still need to ship and by when, returns, invoices, commission and how your offers perform.",
+      "nl": "Zie je aanbiedingen bij bol en waarom ze offline staan, de bestellingen die nog weg moeten en uiterlijk wanneer, retouren, facturen, commissie en hoe je aanbiedingen het doen."
+    },
+    "examples": [
+      {
+        "prompt": {
+          "en": "Which bol orders do I still need to ship, and what is the latest delivery date for each?",
+          "nl": "Welke bol-bestellingen moet ik nog versturen, en wat is per bestelling de uiterste leverdatum?"
+        },
+        "requires": [
+          "list_orders"
+        ]
+      },
+      {
+        "prompt": {
+          "en": "Which of my bol offers are not for sale, and why?",
+          "nl": "Welke van mijn aanbiedingen bij bol zijn niet te koop, en waarom?"
+        },
+        "requires": [
+          "list_offers",
+          "get_not_for_sale_reasons"
+        ]
+      },
+      {
+        "prompt": {
+          "en": "How much commission does bol charge if I sell this product for € 89.95?",
+          "nl": "Hoeveel commissie rekent bol als ik dit product voor € 89,95 verkoop?"
+        },
+        "requires": [
+          "get_commission"
+        ]
+      },
+      {
+        "prompt": {
+          "en": "How many visitors did my offers get on bol in the last four weeks?",
+          "nl": "Hoeveel bezoekers kregen mijn aanbiedingen bij bol de afgelopen vier weken?"
+        },
+        "requires": [
+          "list_offers",
+          "get_offer_insights"
+        ]
+      },
+      {
+        "prompt": {
+          "en": "Break down my latest bol invoice: turnover, commission and shipping costs.",
+          "nl": "Splits mijn laatste factuur van bol uit: omzet, commissie en verzendkosten."
+        },
+        "requires": [
+          "list_invoices",
+          "get_invoice_specification"
+        ]
+      },
+      {
+        "prompt": {
+          "en": "Do I meet bol's norms for cancellations, delivery on time and track and trace this week?",
+          "nl": "Haal ik deze week de normen van bol voor annuleringen, op tijd leveren en track-and-trace?"
+        },
+        "requires": [
+          "get_performance_indicators"
+        ]
+      }
+    ],
+    "whatsNew": {
+      "en": "bol: offers and why they are offline, orders with their latest delivery date, shipments, returns, invoices, commission, insights per offer, performance indicators and competing offers. Read only.",
+      "nl": "bol: aanbiedingen en waarom ze offline staan, bestellingen met uiterste leverdatum, zendingen, retouren, facturen, commissie, inzichten per aanbieding, prestatie-indicatoren en concurrerende aanbiedingen. Alleen lezen."
+    }
+  },
+  "$schema": "../../schemas/connector.json",
+  "id": "bol",
+  "name": "bol",
+  "version": "0.1.0",
+  "maturity": "beta",
+  "description": {
+    "en": "bol (Retailer API v10 and Offer API v11), read only: offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Without customer names or addresses in lists.",
+    "nl": "bol (Retailer API v10 en Offer API v11), alleen lezen: aanbiedingen met prijs, voorraad, levertijd en waarom ze niet te koop zijn, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie per EAN en prijs, bezoekers en koopblok per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijsstergrenzen en de status van een verwerking. Zonder namen of adressen van klanten in lijsten."
+  },
+  "homepage": "https://api.bol.com/retailer/public/Retailer-API/",
+  "category": "E-commerce",
+  "vars": [
+    {
+      "name": "CLIENT_ID",
+      "label": {
+        "en": "Client ID",
+        "nl": "Client-ID"
+      },
+      "description": {
+        "en": "The Client ID of the API credentials for the Retailer API, in the Seller Dashboard under Settings → API settings.",
+        "nl": "De Client-ID van de API-gegevens voor de Retailer API, in het verkopersdashboard onder Instellingen → API-instellingen."
+      },
+      "secret": false,
+      "required": true,
+      "pattern": "^[A-Za-z0-9-]{8,100}$",
+      "patternHint": "De Client-ID zoals bol hem toont, zonder spaties"
+    },
+    {
+      "name": "CLIENT_SECRET",
+      "label": {
+        "en": "Client secret",
+        "nl": "Client-secret"
+      },
+      "description": {
+        "en": "The secret of the same API credentials: click Show secret below the Client ID.",
+        "nl": "Het geheim van dezelfde API-gegevens: klik op Toon secret onder de Client-ID."
+      },
+      "required": true
+    }
+  ],
+  "setup": {
+    "minutes": 5,
+    "testWith": "list_offers",
+    "prerequisites": [
+      "Een verkopersaccount bij bol met toegang tot het verkopersdashboard (Seller Dashboard)",
+      "Toestemming om API-gegevens te maken (de hoofdgebruiker van het account)"
+    ],
+    "steps": [
+      {
+        "id": "api-credentials",
+        "title": "API-gegevens maken in het verkopersdashboard",
+        "instruction": "Log in op het verkopersdashboard van bol, open je profiel en kies Instellingen → Diensten → API-instellingen. Vul eerst een technisch contactpersoon in en sla op. Klik daarna bij Client credentials voor de Retailer API op Aanmaken, geef een naam (bijv. Tailr Core) en klik op Aanmaken. Klik onder de nieuwe Client-ID op Toon secret: de Client-ID en het secret plak je op de invulpagina.",
+        "url": "https://partner.bol.com/sdd/preferences/services/api",
+        "note": "API-gegevens met client credentials mogen bij bol alles, ook wijzigen. Deze koppeling gebruikt alleen leesfuncties; behandel het secret als een wachtwoord."
+      }
+    ]
+  },
+  "limits": {
+    "perMinute": 120,
+    "concurrency": 2,
+    "retries": 2,
+    "cacheTtlSeconds": 60,
+    "note": "bol stelt per endpoint een eigen limiet in en stuurt bij elk antwoord X-RateLimit-Limit, X-RateLimit-Remaining en X-RateLimit-Reset (seconden tot de reset); te veel geeft 429. Strengste leesfuncties: bestellingen (lijst) en zendingen 25 per minuut, retouren 20 per minuut, facturen 24 per minuut, factuurspecificatie 9 per minuut, prestatie-indicatoren 20 per minuut; één bestelling, aanbiedingen en inzichten 10 tot 50 per seconde. Een token haalt Tailr Core één keer per vijf minuten: bol blokkeert het IP-adres bij te veel tokenaanvragen. Actuele lijst: https://api.bol.com/retailer/public/ratelimits"
+  },
+  "type": "rest",
+  "baseUrl": "https://api.bol.com",
+  "hosts": [
+    "login.bol.com"
+  ],
+  "auth": {
+    "type": "oauth2",
+    "flow": "client_credentials",
+    "tokenUrl": "https://login.bol.com/token",
+    "tokenAuth": "basic",
+    "clientId": "{{CLIENT_ID}}",
+    "clientSecret": "{{CLIENT_SECRET}}"
+  },
+  "headers": {
+    "Accept": "application/vnd.retailer.v10+json"
+  },
+  "tools": [
+    {
+      "name": "get_order",
+      "title": {
+        "nl": "Bestelling bekijken",
+        "en": "View order"
+      },
+      "summary": {
+        "nl": "Eén bestelling bij bol met regels, prijzen, commissie en uiterste leverdatum; de klant als schuilnaam, zonder e-mail, telefoon en straat.",
+        "en": "One bol order with lines, prices, commission and latest delivery date; the customer as a pseudonym, without email, phone and street."
+      },
+      "description": "Eén bestelling op orderId. orderItems met per regel orderItemId, product (ean, title), offer (offerId, reference), quantity, quantityShipped, quantityCancelled, unitPrice en totalPrice (inclusief btw), commission, cancellationRequest en fulfilment: method (FBR = de winkel verstuurt, FBB = bol verstuurt), distributionParty, latestDeliveryDate (uiterlijk bij de klant), exactDeliveryDate (bij een afspraak), expiryDate (daarna annuleert bol de regel) en timeFrameType. Van de klant alleen naam, postcode, plaats en land, als schuilnaam; e-mail, telefoon, straat en huisnummer zitten er niet in. Kiest de klant voor verbergen, dan geeft bol ANONYMISED. Voor een overzicht van open bestellingen: list_orders.",
+      "level": "read",
+      "method": "GET",
+      "path": "/retailer/orders/{order-id}",
+      "params": {
+        "order_id": {
+          "in": "path",
+          "apiName": "order-id",
+          "type": "string",
+          "required": true,
+          "description": "orderId van de bestelling, uit list_orders"
+        }
+      },
+      "transform": {
+        "exclude": [
+          "shipmentDetails.email",
+          "shipmentDetails.deliveryPhoneNumber",
+          "shipmentDetails.streetName",
+          "shipmentDetails.houseNumber",
+          "shipmentDetails.houseNumberExtension",
+          "shipmentDetails.extraAddressInformation",
+          "billingDetails.email",
+          "billingDetails.streetName",
+          "billingDetails.houseNumber",
+          "billingDetails.houseNumberExtension",
+          "billingDetails.extraAddressInformation",
+          "billingDetails.vatNumber",
+          "billingDetails.kvkNumber",
+          "billingDetails.orderReference"
+        ],
+        "onError": "fail"
+      },
+      "privacy": {
+        "sensitivity": {
+          "orderId": "none",
+          "pickupPoint": "none",
+          "orderPlacedDateTime": "none",
+          "orderItems": "none",
+          "shipmentDetails.pickupPointName": "none",
+          "shipmentDetails.salutation": "personal",
+          "shipmentDetails.firstName": "personal",
+          "shipmentDetails.surname": "personal",
+          "shipmentDetails.zipCode": "personal",
+          "shipmentDetails.city": "personal",
+          "shipmentDetails.company": "personal",
+          "shipmentDetails.countryCode": "none",
+          "shipmentDetails.language": "none",
+          "billingDetails.salutation": "personal",
+          "billingDetails.firstName": "personal",
+          "billingDetails.surname": "personal",
+          "billingDetails.zipCode": "personal",
+          "billingDetails.city": "personal",
+          "billingDetails.company": "personal",
+          "billingDetails.countryCode": "none"
+        },
+        "subject": "orderId",
+        "lookup": [
+          "order_id"
+        ],
+        "label": "Klant",
+        "chat": {
+          "allowReal": [
+            "shipmentDetails.firstName",
+            "shipmentDetails.surname"
+          ]
+        }
+      }
+    },
+    {
+      "name": "list_shipments",
+      "title": {
+        "nl": "Zendingen",
+        "en": "Shipments"
+      },
+      "summary": {
+        "nl": "Verstuurde zendingen bij bol, nieuwste eerst, zonder klantgegevens.",
+        "en": "Shipments sent on bol, newest first, without customer details."
+      },
+      "description": "Zendingen, 50 per pagina, nieuwste eerst: shipments met shipmentId, shipmentDateTime, shipmentReference, order (orderId, orderPlacedDateTime), shipmentItems (orderItemId, ean) en transport (transportId). Filter op fulfilment_method (FBR standaard, FBB) of order_id. Zonder klantgegevens. Track-and-trace en vervoerder staan bij get_shipment.",
+      "level": "read",
+      "method": "GET",
+      "path": "/retailer/shipments",
+      "params": {
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "description": "Pagina, vanaf 1 (50 per pagina)"
+        },
+        "fulfilment_method": {
+          "in": "query",
+          "apiName": "fulfilment-method",
+          "type": "string",
+          "enum": [
+            "FBR",
+            "FBB"
+          ],
+          "description": "FBR (standaard): de winkel verstuurt; FBB: bol verstuurt"
+        },
+        "order_id": {
+          "in": "query",
+          "apiName": "order-id",
+          "type": "string",
+          "description": "Alleen zendingen van deze bestelling (orderId)"
+        }
+      }
+    },
+    {
+      "name": "get_shipment",
+      "title": {
+        "nl": "Zending bekijken",
+        "en": "View shipment"
+      },
+      "summary": {
+        "nl": "Eén zending met regels, vervoerder en track-and-trace; de klant als schuilnaam.",
+        "en": "One shipment with lines, carrier and track and trace; the customer as a pseudonym."
+      },
+      "description": "Eén zending op shipmentId: shipmentDateTime, shipmentReference, order, shipmentItems (orderItemId, product, offer, quantity, unitPrice, commission, fulfilment met latestDeliveryDate) en transport (transporterCode, trackAndTrace, shippingLabelId, transportEvents). Van de klant alleen naam, postcode, plaats en land, als schuilnaam; geen e-mail, telefoon of straat.",
+      "level": "read",
+      "method": "GET",
+      "path": "/retailer/shipments/{shipment-id}",
+      "params": {
+        "shipment_id": {
+          "in": "path",
+          "apiName": "shipment-id",
+          "type": "string",
+          "required": true,
+          "description": "shipmentId, uit list_shipments"
+        }
+      },
+      "transform": {
+        "exclude": [
+          "shipmentDetails.email",
+          "shipmentDetails.deliveryPhoneNumber",
+          "shipmentDetails.streetName",
+          "shipmentDetails.houseNumber",
+          "shipmentDetails.houseNumberExtension",
+          "shipmentDetails.extraAddressInformation",
+          "billingDetails.email",
+          "billingDetails.streetName",
+          "billingDetails.houseNumber",
+          "billingDetails.houseNumberExtension",
+          "billingDetails.extraAddressInformation",
+          "billingDetails.vatNumber",
+          "billingDetails.kvkNumber",
+          "billingDetails.orderReference"
+        ],
+        "onError": "fail"
+      },
+      "privacy": {
+        "sensitivity": {
+          "shipmentId": "none",
+          "shipmentDateTime": "none",
+          "shipmentReference": "none",
+          "pickupPoint": "none",
+          "order": "none",
+          "shipmentItems": "none",
+          "transport": "none",
+          "shipmentDetails.salutation": "personal",
+          "shipmentDetails.firstName": "personal",
+          "shipmentDetails.surname": "personal",
+          "shipmentDetails.zipCode": "personal",
+          "shipmentDetails.city": "personal",
+          "shipmentDetails.company": "personal",
+          "shipmentDetails.countryCode": "none",
+          "billingDetails.salutation": "personal",
+          "billingDetails.firstName": "personal",
+          "billingDetails.surname": "personal",
+          "billingDetails.zipCode": "personal",
+          "billingDetails.city": "personal",
+          "billingDetails.company": "personal",
+          "billingDetails.countryCode": "none"
+        },
+        "subject": "shipmentId",
+        "lookup": [
+          "shipment_id"
+        ],
+        "label": "Klant"
+      }
+    },
+    {
+      "name": "list_returns",
+      "title": {
+        "nl": "Retouren",
+        "en": "Returns"
+      },
+      "summary": {
+        "nl": "Retouren bij bol met reden en of ze al afgehandeld zijn, zonder klantgegevens.",
+        "en": "Returns on bol with the reason and whether they are handled, without customer details."
+      },
+      "description": "Retouren, 50 per pagina: returns met returnId, registrationDateTime, fulfilmentMethod en returnItems (rmaId, orderId, ean, expectedQuantity, returnReason met mainReason en detailedReason, handled, processingResults). handled false (standaard bij bol) geeft de retouren die de winkel nog moet afhandelen, true de afgehandelde. De opmerking van de klant en de klantgegevens zitten er niet in: zie get_return.",
+      "level": "read",
+      "method": "GET",
+      "path": "/retailer/returns",
+      "params": {
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "description": "Pagina, vanaf 1 (50 per pagina)"
+        },
+        "handled": {
+          "in": "query",
+          "type": "boolean",
+          "description": "false: nog af te handelen; true: afgehandeld"
+        },
+        "fulfilment_method": {
+          "in": "query",
+          "apiName": "fulfilment-method",
+          "type": "string",
+          "enum": [
+            "FBR",
+            "FBB"
+          ],
+          "description": "FBR (standaard) of FBB"
+        }
+      },
+      "transform": {
+        "exclude": [
+          "returns.returnItems.returnReason.customerComments"
+        ],
+        "onError": "fail"
+      }
+    },
+    {
+      "name": "get_return",
+      "title": {
+        "nl": "Retour bekijken",
+        "en": "View return"
+      },
+      "summary": {
+        "nl": "Eén retour met product, reden, opmerking van de klant, track-and-trace en afhandeling; de klant als schuilnaam.",
+        "en": "One return with product, reason, customer comment, track and trace and handling; the customer as a pseudonym."
+      },
+      "description": "Eén retour op returnId: returnItems met rmaId, orderId, ean, title, expectedQuantity, returnReason (mainReason, detailedReason, customerComments: de opmerking van de klant, als schuilnaam), trackAndTrace, transporterName, handled en processingResults (processingResult, handlingResult, processingDateTime). Van de klant alleen naam, postcode, plaats en land, als schuilnaam; geen e-mail, telefoon of straat.",
+      "level": "read",
+      "method": "GET",
+      "path": "/retailer/returns/{return-id}",
+      "params": {
+        "return_id": {
+          "in": "path",
+          "apiName": "return-id",
+          "type": "string",
+          "required": true,
+          "description": "returnId, uit list_returns"
+        }
+      },
+      "transform": {
+        "exclude": [
+          "returnItems.customerDetails.email",
+          "returnItems.customerDetails.deliveryPhoneNumber",
+          "returnItems.customerDetails.streetName",
+          "returnItems.customerDetails.houseNumber",
+          "returnItems.customerDetails.houseNumberExtension",
+          "returnItems.customerDetails.extraAddressInformation",
+          "returnItems.customerDetails.vatNumber"
+        ],
+        "onError": "fail"
+      },
+      "privacy": {
+        "sensitivity": {
+          "returnId": "none",
+          "registrationDateTime": "none",
+          "fulfilmentMethod": "none",
+          "returnItems.rmaId": "none",
+          "returnItems.orderId": "none",
+          "returnItems.ean": "none",
+          "returnItems.title": "none",
+          "returnItems.expectedQuantity": "none",
+          "returnItems.returnReason.mainReason": "none",
+          "returnItems.returnReason.detailedReason": "none",
+          "returnItems.returnReason.customerComments": "personal",
+          "returnItems.trackAndTrace": "none",
+          "returnItems.transporterName": "none",
+          "returnItems.handled": "none",
+          "returnItems.processingResults": "none",
+          "returnItems.customerDetails.salutation": "personal",
+          "returnItems.customerDetails.firstName": "personal",
+          "returnItems.customerDetails.surname": "personal",
+          "returnItems.customerDetails.zipCode": "personal",
+          "returnItems.customerDetails.city": "personal",
+          "returnItems.customerDetails.company": "personal",
+          "returnItems.customerDetails.countryCode": "none"
+        },
+        "subject": "returnId",
+        "lookup": [
+          "return_id"
+        ],
+        "label": "Klant"
+      }
+    },
+    {
+      "name": "get_commission",
+      "title": {
+        "nl": "Commissie berekenen",
+        "en": "Calculate commission"
+      },
+      "summary": {
+        "nl": "Wat bol aan commissie rekent voor een product (EAN) bij een verkoopprijs, met eventuele kortingen.",
+        "en": "What bol charges in commission for a product (EAN) at a selling price, with any reductions."
+      },
+      "description": "Commissie voor één EAN bij een verkoopprijs (inclusief btw): fixedAmount (vast bedrag per stuk), percentage, totalCost (de commissie bij deze prijs, inclusief eventuele korting), totalCostWithoutReduction en reductions (maximumPrice, costReduction, startDate, endDate: een tijdelijke korting op de commissie onder een maximumprijs). Bedragen in euro inclusief btw. Een EAN die bol niet kent geeft 404.",
+      "level": "read",
+      "method": "GET",
+      "path": "/retailer/commission/{ean}",
+      "params": {
+        "ean": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "EAN van het product"
+        },
+        "unit_price": {
+          "in": "query",
+          "apiName": "unit-price",
+          "type": "number",
+          "required": true,
+          "description": "Verkoopprijs per stuk inclusief btw, met punt als decimaalteken, bijv. 89.95"
+        },
+        "condition": {
+          "in": "query",
+          "type": "string",
+          "enum": [
+            "NEW",
+            "AS_NEW",
+            "GOOD",
+            "REASONABLE",
+            "MODERATE"
+          ],
+          "description": "Staat van het product; standaard NEW"
+        }
+      },
+      "cacheTtlSeconds": 3600
+    },
+    {
+      "name": "get_offer_insights",
+      "title": {
+        "nl": "Inzichten per aanbieding",
+        "en": "Offer insights"
+      },
+      "summary": {
+        "nl": "Bezoekers van een aanbieding of het aandeel in het koopblok, per dag, week of maand en per land.",
+        "en": "Visitors of an offer or its buy box share, per day, week or month and per country."
+      },
+      "description": "Inzichten voor één aanbieding (offerId uit list_offers): name PRODUCT_VISITS (bezoekers van de productpagina) of BUY_BOX_PERCENTAGE (hoe vaak deze aanbieding in het koopblok stond). period DAY, WEEK of MONTH, number_of_periods terug in de tijd (hooguit 730 dagen, 104 weken of 24 maanden). Antwoord: offerInsights met per inzicht total, countries (NL, BE) en periods (period met day/week/month/year, total, countries).",
+      "level": "read",
+      "method": "GET",
+      "path": "/retailer/insights/offer",
+      "params": {
+        "offer_id": {
+          "in": "query",
+          "apiName": "offer-id",
+          "type": "string",
+          "required": true,
+          "description": "offerId van de aanbieding"
+        },
+        "name": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "PRODUCT_VISITS",
+            "BUY_BOX_PERCENTAGE"
+          ],
+          "description": "PRODUCT_VISITS of BUY_BOX_PERCENTAGE"
+        },
+        "period": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "DAY",
+            "WEEK",
+            "MONTH"
+          ],
+          "description": "Eenheid: DAY, WEEK of MONTH"
+        },
+        "number_of_periods": {
+          "in": "query",
+          "apiName": "number-of-periods",
+          "type": "integer",
+          "required": true,
+          "description": "Aantal perioden terug, bijv. 4 (weken)"
+        }
+      },
+      "cacheTtlSeconds": 3600
+    },
+    {
+      "name": "get_sales_forecast",
+      "title": {
+        "nl": "Verkoopverwachting",
+        "en": "Sales forecast"
+      },
+      "summary": {
+        "nl": "De verwachting van bol voor de verkoop van een aanbieding in de komende weken, als bandbreedte.",
+        "en": "bol's forecast of the sales of an offer in the coming weeks, as a range."
+      },
+      "description": "Verkoopverwachting voor één aanbieding (offerId) voor weeks_ahead weken vooruit (1 tot 12): total (minimum en maximum aantal stuks), countries en periods (per week weeksAhead met total en countries). Het is een schatting van bol, geen belofte.",
+      "level": "read",
+      "method": "GET",
+      "path": "/retailer/insights/sales-forecast",
+      "params": {
+        "offer_id": {
+          "in": "query",
+          "apiName": "offer-id",
+          "type": "string",
+          "required": true,
+          "description": "offerId van de aanbieding"
+        },
+        "weeks_ahead": {
+          "in": "query",
+          "apiName": "weeks-ahead",
+          "type": "integer",
+          "required": true,
+          "description": "Aantal weken vooruit, 1 tot 12"
+        }
+      },
+      "cacheTtlSeconds": 3600
+    },
+    {
+      "name": "get_search_terms",
+      "title": {
+        "nl": "Zoekvolume",
+        "en": "Search volume"
+      },
+      "summary": {
+        "nl": "Hoe vaak klanten op bol op een zoekterm zochten, per periode en land, met verwante zoektermen.",
+        "en": "How often customers searched for a term on bol, per period and country, with related terms."
+      },
+      "description": "Zoekvolume op bol voor één zoekterm: searchTerms met searchTerm, total, countries (NL, BE), periods (per week/maand/dag total en countries) en met related_search_terms true ook relatedSearchTerms (searchTerm en total). period DAY, WEEK of MONTH; number_of_periods terug in de tijd.",
+      "level": "read",
+      "method": "GET",
+      "path": "/retailer/insights/search-terms",
+      "params": {
+        "search_term": {
+          "in": "query",
+          "apiName": "search-term",
+          "type": "string",
+          "required": true,
+          "description": "De zoekterm, bijv. krabpaal"
+        },
+        "period": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "DAY",
+            "WEEK",
+            "MONTH"
+          ],
+          "description": "DAY, WEEK of MONTH"
+        },
+        "number_of_periods": {
+          "in": "query",
+          "apiName": "number-of-periods",
+          "type": "integer",
+          "required": true,
+          "description": "Aantal perioden terug"
+        },
+        "related_search_terms": {
+          "in": "query",
+          "apiName": "related-search-terms",
+          "type": "boolean",
+          "description": "Ook verwante zoektermen (trager)"
+        }
+      },
+      "cacheTtlSeconds": 3600
+    },
+    {
+      "name": "get_performance_indicators",
+      "title": {
+        "nl": "Prestatie-indicatoren",
+        "en": "Performance indicators"
+      },
+      "summary": {
+        "nl": "Hoe de winkel scoort op de normen van bol (annuleringen, op tijd leveren, track-and-trace, retouren, reviews) in een week.",
+        "en": "How the shop scores on bol's norms (cancellations, delivery on time, track and trace, returns, reviews) in a week."
+      },
+      "description": "Prestatie-indicatoren voor één ISO-week. name: één of meer van CANCELLATIONS, FULFILMENT, PHONE_AVAILABILITY, RESPONSE_TIME, CASE_ITEM_RATIO, TRACK_AND_TRACE, RETURNS, REVIEWS, gescheiden door komma's. Antwoord: performanceIndicators met per indicator name, type (PERCENTAGE of AVERAGE) en details: period, score (value, numerator, denominator, conforms: haalt de norm, distanceToNorm) en norm (condition <= of >=, value). Een week die nog loopt kan sterk veranderen.",
+      "level": "read",
+      "method": "GET",
+      "path": "/retailer/insights/performance/indicator",
+      "params": {
+        "name": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "description": "Indicatoren, gescheiden door komma's, bijv. CANCELLATIONS,FULFILMENT,TRACK_AND_TRACE"
+        },
+        "year": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "description": "ISO-jaar, bijv. 2026"
+        },
+        "week": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "description": "ISO-weeknummer, bijv. 50"
+        }
+      },
+      "cacheTtlSeconds": 3600
+    },
+    {
+      "name": "list_competing_offers",
+      "title": {
+        "nl": "Concurrerende aanbiedingen",
+        "en": "Competing offers"
+      },
+      "summary": {
+        "nl": "Alle aanbiedingen op bol voor een EAN, van alle verkopers, met prijs, levertijd en wie het koopblok heeft.",
+        "en": "All offers on bol for an EAN, from all retailers, with price, delivery time and who has the buy box."
+      },
+      "description": "Aanbiedingen van alle verkopers voor één EAN, 50 per pagina: offers met offerId, retailerId, countryCode, bestOffer (in het koopblok), price (inclusief btw), fulfilmentMethod, condition, ultimateOrderTime, minDeliveryDate en maxDeliveryDate. Filter op country_code (NL, BE), best_offer_only en condition (standaard NEW). De eigen aanbieding herken je aan het offerId uit list_offers.",
+      "level": "read",
+      "method": "GET",
+      "path": "/retailer/products/{ean}/offers",
+      "params": {
+        "ean": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "EAN van het product"
+        },
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "description": "Pagina, 1 tot 200 (50 per pagina)"
+        },
+        "country_code": {
+          "in": "query",
+          "apiName": "country-code",
+          "type": "string",
+          "enum": [
+            "NL",
+            "BE"
+          ],
+          "description": "Alleen dit land"
+        },
+        "best_offer_only": {
+          "in": "query",
+          "apiName": "best-offer-only",
+          "type": "boolean",
+          "description": "Alleen de aanbieding in het koopblok"
+        },
+        "condition": {
+          "in": "query",
+          "type": "string",
+          "enum": [
+            "ALL",
+            "NEW",
+            "AS_NEW",
+            "GOOD",
+            "REASONABLE",
+            "MODERATE",
+            "BAD"
+          ],
+          "description": "Staat; standaard NEW"
+        }
+      },
+      "cacheTtlSeconds": 300
+    },
+    {
+      "name": "get_price_star_boundaries",
+      "title": {
+        "nl": "Prijssterren",
+        "en": "Price star boundaries"
+      },
+      "summary": {
+        "nl": "Bij welke prijs een product op bol één tot vijf prijssterren krijgt.",
+        "en": "At which price a product gets one to five price stars on bol."
+      },
+      "description": "Prijsstergrenzen voor één EAN: priceStarBoundaryLevels met per level (1 tot 5 sterren) de boundaryPrice: de hoogste prijs (inclusief btw) waarbij de aanbieding dat aantal sterren krijgt; meer sterren is een scherpere prijs ten opzichte van de markt. lastModifiedDateTime zegt wanneer bol de grenzen bijwerkte. Een EAN zonder grenzen geeft 404.",
+      "level": "read",
+      "method": "GET",
+      "path": "/retailer/products/{ean}/price-star-boundaries",
+      "params": {
+        "ean": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "EAN van het product"
+        }
+      },
+      "cacheTtlSeconds": 3600
+    },
+    {
+      "name": "get_process_status",
+      "title": {
+        "nl": "Verwerkingsstatus",
+        "en": "Process status"
+      },
+      "summary": {
+        "nl": "Of een opdracht aan bol (bijv. een zending of prijswijziging) gelukt is.",
+        "en": "Whether a request to bol (such as a shipment or price change) succeeded."
+      },
+      "description": "De status van één verwerking op processStatusId: entityId, eventType (bijv. CREATE_SHIPMENT, UPDATE_OFFER_PRICE), description, status (PENDING, SUCCESS, FAILURE, TIMEOUT), errorMessage en createTimestamp. bol verwerkt veel opdrachten later: alleen SUCCESS betekent dat het gelukt is.",
+      "level": "read",
+      "method": "GET",
+      "path": "/shared/process-status/{process-status-id}",
+      "params": {
+        "process_status_id": {
+          "in": "path",
+          "apiName": "process-status-id",
+          "type": "string",
+          "required": true,
+          "description": "processStatusId uit het antwoord van bol op een opdracht"
+        }
+      },
+      "cacheTtlSeconds": 0
+    },
+    {
+      "name": "find_process_status",
+      "title": {
+        "nl": "Verwerkingen zoeken",
+        "en": "Find process status"
+      },
+      "summary": {
+        "nl": "Verwerkingen bij bol voor één bestelregel, aanbieding of zending, met hun status.",
+        "en": "Processes at bol for one order item, offer or shipment, with their status."
+      },
+      "description": "Verwerkingen voor één entity_id (bijv. een orderItemId of offerId) en event_type, 50 per pagina: processStatuses met processStatusId, eventType, status (PENDING, SUCCESS, FAILURE, TIMEOUT), errorMessage en createTimestamp. bol staat hier maar twee verzoeken per seconde toe.",
+      "level": "read",
+      "method": "GET",
+      "path": "/shared/process-status",
+      "params": {
+        "entity_id": {
+          "in": "query",
+          "apiName": "entity-id",
+          "type": "string",
+          "required": true,
+          "description": "Id van de bestelregel, aanbieding, zending of ander object"
+        },
+        "event_type": {
+          "in": "query",
+          "apiName": "event-type",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "CREATE_SHIPMENT",
+            "CANCEL_ORDER",
+            "CHANGE_TRANSPORT",
+            "HANDLE_RETURN_ITEM",
+            "CREATE_RETURN_ITEM",
+            "CREATE_OFFER",
+            "UPDATE_OFFER",
+            "UPDATE_OFFER_STOCK",
+            "UPDATE_OFFER_PRICE",
+            "DELETE_OFFER",
+            "CREATE_OFFER_EXPORT",
+            "UNPUBLISHED_OFFER_REPORT",
+            "CREATE_PRODUCT_CONTENT",
+            "CREATE_SHIPPING_LABEL",
+            "UPLOAD_INVOICE"
+          ],
+          "description": "Soort opdracht"
+        },
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "description": "Pagina, vanaf 1"
+        }
+      },
+      "cacheTtlSeconds": 0
+    }
+  ],
+  "scripts": [
+    {
+      "name": "list_offers",
+      "title": {
+        "nl": "Aanbiedingen",
+        "en": "Offers"
+      },
+      "summary": {
+        "nl": "Aanbiedingen van de winkel bij bol met prijs, voorraad, levertijd en per land of ze te koop zijn.",
+        "en": "The shop's offers on bol with price, stock, delivery promise and per country whether they are for sale."
+      },
+      "description": "Aanbiedingen (Offer API v11), één pagina per aanroep (page_size 1 tot 100, standaard 50; volgende pagina met next_cursor). Filter op ean (één of meer EAN's), reference (eigen referentie, vaak de SKU), for_sale (true of false) of modified_since (ISO-datum of -tijd). Per aanbieding: offer_id (sleutel voor de andere functies), ean, reference, unknown_product_title, bol_product_id, condition, price (per stuk inclusief btw), bundle_prices (staffels), stock (amount, corrected: na open bestellingen, managed_by_retailer), fulfilment (method FBR/FBB, schedule, profile_id, delivery_promise met min_days, max_days, ultimate_order_time), on_hold_by_retailer, for_sale per land ({NL: true, BE: false}), economic_operator_id en last_modified. Waarom niet te koop: get_not_for_sale_reasons.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_offers.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/retailer/offers"
+        }
+      ],
+      "params": {
+        "ean": {
+          "in": "body",
+          "type": "array",
+          "description": "Alleen aanbiedingen voor deze EAN's (hooguit 50)",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "reference": {
+          "in": "body",
+          "type": "string",
+          "description": "Alleen de aanbieding met deze eigen referentie"
+        },
+        "for_sale": {
+          "in": "body",
+          "type": "boolean",
+          "description": "true: alleen te koop; false: alleen niet te koop (offline)"
+        },
+        "modified_since": {
+          "in": "body",
+          "type": "string",
+          "description": "Alleen gewijzigd sinds, ISO 8601 in UTC, bijv. 2026-12-01T00:00:00Z"
+        },
+        "page_size": {
+          "in": "body",
+          "type": "integer",
+          "description": "Aantal per pagina, 1 tot 100 (standaard 50)"
+        },
+        "cursor": {
+          "in": "body",
+          "type": "string",
+          "description": "next_cursor uit het vorige antwoord"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "get_offer",
+      "title": {
+        "nl": "Aanbieding bekijken",
+        "en": "View offer"
+      },
+      "summary": {
+        "nl": "Eén aanbieding bij bol, en als hij niet te koop is ook waarom.",
+        "en": "One offer on bol, and if it is not for sale, also why."
+      },
+      "description": "Eén aanbieding (Offer API v11) op offer_id, met dezelfde velden als list_offers. Staat hij in een land niet te koop, dan ook not_for_sale: per land de redenen (category, code, description, missing_attributes). with_reasons false slaat dat over.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_offer.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/retailer/offers/*"
+        },
+        {
+          "method": "GET",
+          "path": "/retailer/offers/*/not-for-sale-reasons"
+        }
+      ],
+      "params": {
+        "offer_id": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "offer_id uit list_offers"
+        },
+        "with_reasons": {
+          "in": "body",
+          "type": "boolean",
+          "description": "Ook de redenen als hij niet te koop is (standaard true)"
+        }
+      },
+      "limits": {
+        "maxCalls": 2,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "get_not_for_sale_reasons",
+      "title": {
+        "nl": "Waarom niet te koop",
+        "en": "Not for sale reasons"
+      },
+      "summary": {
+        "nl": "Waarom een aanbieding bij bol offline staat, per land, en wat er ontbreekt.",
+        "en": "Why an offer is offline on bol, per country, and what is missing."
+      },
+      "description": "Redenen waarom een aanbieding (offer_id) niet te koop is, per land: countries met country en reasons (category: CONTENT, PRICE, STOCK, SHOP_STATUS, SELLING_RIGHTS, ACCOUNT_RIGHTS, ON_HOLD, ASSORTMENT_POLICY of OFFER; code; description van bol; missing_attributes bij CONTENT). bol toont de belangrijkste reden eerst; is die opgelost, dan kan er een nieuwe verschijnen. reason_count 0: de aanbieding is overal te koop.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_not_for_sale_reasons.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/retailer/offers/*/not-for-sale-reasons"
+        }
+      ],
+      "params": {
+        "offer_id": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "offer_id uit list_offers"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "list_orders",
+      "title": {
+        "nl": "Bestellingen",
+        "en": "Orders"
+      },
+      "summary": {
+        "nl": "Bestellingen bij bol (standaard open en zelf te versturen) met product, prijs en uiterste leverdatum, zonder klantgegevens.",
+        "en": "Orders on bol (by default open and shipped by the shop) with product, price and latest delivery date, without customer details."
+      },
+      "description": "Bestellingen, één pagina van hooguit 50 per aanroep (volgende met next_page). status OPEN (standaard: nog te versturen), SHIPPED of ALL; fulfilment_method FBR (standaard), FBB of ALL; changed_since (JJJJ-MM-DD, hooguit drie maanden terug) of changed_in_last_minutes (1 tot 60). Per bestelling order_id, placed en items (order_item_id, ean, fulfilment_status OPEN/HANDLED, quantity, quantity_shipped, quantity_cancelled, cancellation_request). Met details (standaard true) per bestelling ook country, pickup_point, deliver_by (vroegste uiterste datum van de open regels) en per regel title, offer_id, offer_reference, unit_price en total_price (inclusief btw), commission, latest_delivery_date, exact_delivery_date, expiry_date en time_frame_type; open bestellingen staan dan op deliver_by, vroegste eerst. Geen naam, adres, e-mail of telefoon van de klant: zie get_order voor één bestelling. cancellation_request true: de klant wil annuleren.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_orders.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/retailer/orders"
+        },
+        {
+          "method": "GET",
+          "path": "/retailer/orders/*"
+        }
+      ],
+      "params": {
+        "status": {
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "OPEN",
+            "SHIPPED",
+            "ALL"
+          ],
+          "description": "OPEN (standaard), SHIPPED of ALL"
+        },
+        "fulfilment_method": {
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "FBR",
+            "FBB",
+            "ALL"
+          ],
+          "description": "FBR (standaard): de winkel verstuurt; FBB: bol; ALL"
+        },
+        "page": {
+          "in": "body",
+          "type": "integer",
+          "description": "Pagina, vanaf 1 (50 per pagina)"
+        },
+        "changed_since": {
+          "in": "body",
+          "type": "string",
+          "description": "Alleen regels gewijzigd op of na deze datum, JJJJ-MM-DD"
+        },
+        "changed_in_last_minutes": {
+          "in": "body",
+          "type": "integer",
+          "description": "Alleen regels gewijzigd in de laatste 1 tot 60 minuten"
+        },
+        "details": {
+          "in": "body",
+          "type": "boolean",
+          "description": "Ook titel, prijs en uiterste leverdatum per regel (standaard true; één extra verzoek per bestelling)"
+        }
+      },
+      "limits": {
+        "maxCalls": 51,
+        "timeoutSeconds": 120
+      }
+    },
+    {
+      "name": "list_invoices",
+      "title": {
+        "nl": "Facturen",
+        "en": "Invoices"
+      },
+      "summary": {
+        "nl": "Facturen van bol over een periode met bedragen en wat bol uitbetaalt.",
+        "en": "bol invoices over a period with amounts and what bol pays out."
+      },
+      "description": "Facturen van bol, standaard over de afgelopen vier weken; met start_date en end_date (JJJJ-MM-DD, samen, hooguit 31 dagen) een andere periode. Per factuur: invoice_id, type (ALL_IN_ONE = de factuur van de winkel, ADVERTISING_VIA_BOL = advertenties), issue_date, period (start, end), currency, amount_excl_vat, amount_incl_vat, line_total, payable_amount (negatief: bol betaalt aan de winkel; positief: de winkel betaalt) en of JSON beschikbaar is voor de factuur en de specificatie. Nieuwste eerst. Regels: get_invoice; transacties: get_invoice_specification.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_invoices.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/retailer/invoices"
+        }
+      ],
+      "params": {
+        "start_date": {
+          "in": "body",
+          "type": "string",
+          "description": "Eerste dag, JJJJ-MM-DD (samen met end_date)"
+        },
+        "end_date": {
+          "in": "body",
+          "type": "string",
+          "description": "Laatste dag, JJJJ-MM-DD (hooguit 31 dagen na start_date)"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "get_invoice",
+      "title": {
+        "nl": "Factuur bekijken",
+        "en": "View invoice"
+      },
+      "summary": {
+        "nl": "Eén factuur van bol met totalen en per regel omzet, commissie, verzendkosten en btw.",
+        "en": "One bol invoice with totals and per line turnover, commission, shipping costs and VAT."
+      },
+      "description": "Eén factuur (invoice_id uit list_invoices), uit het UBL-formaat van bol compact gemaakt: invoice_id, issue_date, type_code, currency, period, retailer (naam van de winkel), totals (line_total, amount_excl_vat, amount_incl_vat, payable_amount, vat_amount) en lines met per regel type (bijv. TURNOVER = verkoop, COMMISSION, OUTBOUND = verzendkosten, PICK_PACK, STOCK), description (Nederlands), quantity, amount_excl_vat, vat_percent en vat_amount. Vanuit bol gezien: verkoop is negatief (bol betaalt uit), kosten zijn positief. Per bestelling of EAN: get_invoice_specification.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_invoice.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/retailer/invoices/*"
+        }
+      ],
+      "params": {
+        "invoice_id": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "invoice_id uit list_invoices"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "get_invoice_specification",
+      "title": {
+        "nl": "Factuurspecificatie",
+        "en": "Invoice specification"
+      },
+      "summary": {
+        "nl": "Alle transacties van een factuur van bol, per soort, bestelling of EAN opgeteld.",
+        "en": "All transactions of a bol invoice, summed per type, order or EAN."
+      },
+      "description": "Transacties van één factuur (invoice_id), één pagina van bol per aanroep (page, hooguit 25.000 transacties). Antwoord: totals (amount_excl_vat, vat_amount) en summary per group_by (type standaard, order of ean) met count, amount_excl_vat en vat_amount, grootste bedragen eerst (hooguit 500 groepen); daarna transactions (hooguit limit, standaard 200, 0 voor alleen de samenvatting) met id, invoice_line, type, description, order_id, ean, quantity, amount_excl_vat, vat_amount, vat_percent en properties (overige gegevens van bol, bijv. track-and-trace). Filter op type (bijv. COMMISSION) of order_id. Vanuit bol gezien: verkoop negatief, kosten positief. bol staat hier maar 9 verzoeken per minuut toe.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_invoice_specification.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/retailer/invoices/*/specification"
+        }
+      ],
+      "params": {
+        "invoice_id": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "invoice_id uit list_invoices"
+        },
+        "page": {
+          "in": "body",
+          "type": "integer",
+          "description": "Pagina van bol, vanaf 1"
+        },
+        "group_by": {
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "type",
+            "order",
+            "ean"
+          ],
+          "description": "Samenvatting per type (standaard), order of ean"
+        },
+        "type": {
+          "in": "body",
+          "type": "string",
+          "description": "Alleen transacties van deze soort, bijv. TURNOVER of COMMISSION"
+        },
+        "order_id": {
+          "in": "body",
+          "type": "string",
+          "description": "Alleen transacties van deze bestelling"
+        },
+        "limit": {
+          "in": "body",
+          "type": "integer",
+          "description": "Hoeveel transacties in het antwoord, 0 tot 2.000 (standaard 200)"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 60
+      }
+    }
+  ]
+}

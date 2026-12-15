@@ -2,6 +2,11 @@
   "name": "Tailr",
   "adapters": [
     {
+      "id": "bol",
+      "file": "bol/connector.json",
+      "version": "0.1.0"
+    },
+    {
       "id": "exact-online",
       "file": "exact-online/connector.json",
       "version": "0.13.1"

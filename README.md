@@ -19,6 +19,7 @@ schemas/        JSON schemas for connector.json, plugin.json, translation files 
 
 | Connector | What |
 | --- | --- |
+| [bol](connectors/bol/) | Offers and why they are offline, orders with the latest delivery date, shipments, returns, invoices, commission, insights, performance indicators and competing offers, read only (Retailer API v10, Offer API v11, client credentials, code functions) |
 | [Exact Online](connectors/exact-online) | General ledger, entries, matching status, bank lines (OAuth2, code functions) |
 | [GitHub](connectors/github.json) | Repositories, files, issues and pull requests |
 | [Google Analytics 4](connectors/google-analytics) | Reports, realtime visitors, pivot tables, funnels and a search through all dimensions and metrics (Data API), the setup of the property such as key events and custom dimensions (Admin API), annotations and quota (alpha APIs); read only (service account, code functions; [signing in with your own Google account](connectors/google-analytics-signin) as a variant) |
