@@ -670,6 +670,172 @@ function photoShop() {
   assert.equal(r.images[2].alt, "");
 }
 
+// ---- set_product_images ----
+const setImages = (await import(tools + "set_product_images.ts")).default;
+const { srcProblem } = await import(tools + "set_product_images.ts");
+
+// Een nagebootste winkel zoals set_product_images in de REST-controller van WooCommerce: de lijst vervangt
+// alle foto's, de eerste is de hoofdfoto, een src wordt een nieuwe bijlage; weggehaalde bijlagen blijven bestaan.
+function imageShop(opts: { refuse?: string } = {}) {
+  const library = new Map<number, { id: number; src: string; alt: string }>([
+    [701, { id: 701, src: "https://shop.example/a.jpg", alt: "Voorkant" }],
+    [702, { id: 702, src: "https://shop.example/b.jpg", alt: "" }],
+    [703, { id: 703, src: "https://shop.example/c.jpg", alt: "Zijkant" }],
+    [801, { id: 801, src: "https://shop.example/ander.jpg", alt: "" }],
+  ]);
+  let images = [701, 702, 703];
+  let next = 900;
+  const routes = {
+    "GET /products/199": () => ({ id: 199, images: images.map((i) => ({ ...library.get(i)!, name: "x" })) }),
+    "POST /products/199": (req: any) => {
+      const list = req.body.images;
+      const out: number[] = [];
+      for (const img of list) {
+        if (img.id) {
+          if (!library.has(img.id)) return { __status: 400, body: { code: "woocommerce_product_invalid_image_id", message: `#${img.id} is an invalid image ID.` } };
+          out.push(img.id);
+        } else {
+          if (opts.refuse && img.src.includes(opts.refuse)) return { __status: 400, body: { code: "woocommerce_product_image_upload_error", message: "Error getting remote image." } };
+          const id = next++;
+          library.set(id, { id, src: `https://shop.example/uploads/${id}.jpg`, alt: img.alt ?? "" });
+          out.push(id);
+        }
+      }
+      images = out;
+      return { id: 199 };
+    },
+  };
+  return { routes, library, get images() { return images; } };
+}
+
+// Volgorde wijzigen, een foto toevoegen en een foto weghalen in één keer; via POST, nooit PUT
+{
+  const shop = imageShop();
+  const { ctx, requests } = makeCtx({ routes: shop.routes });
+  const r = await setImages({ id: 199, images: [{ id: 703 }, { src: " https://cdn.example.com/nieuw.jpg ", alt: " Krabpaal van eikenhout " }, { id: 701 }] }, ctx);
+  assert.deepEqual(requests.map((q) => `${q.method} ${q.path}`), ["GET /products/199", "POST /products/199", "GET /products/199"]);
+  assert.deepEqual(requests[1].body, { images: [{ id: 703 }, { src: "https://cdn.example.com/nieuw.jpg", alt: "Krabpaal van eikenhout" }, { id: 701 }] });
+  assert.deepEqual(r, {
+    id: 199,
+    images: [
+      { id: 703, src: "https://shop.example/c.jpg", alt: "Zijkant", position: 0 },
+      { id: 900, src: "https://shop.example/uploads/900.jpg", alt: "Krabpaal van eikenhout", position: 1 },
+      { id: 701, src: "https://shop.example/a.jpg", alt: "Voorkant", position: 2 },
+    ],
+    added: [900],
+    removed: [702],
+  });
+  // Weggehaald van het product, niet uit de mediabibliotheek
+  assert.ok(shop.library.has(702));
+}
+
+// Nieuwe foto zonder alt; lege alt gaat niet mee; [] haalt alle foto's weg
+{
+  const shop = imageShop();
+  const { ctx, requests } = makeCtx({ routes: shop.routes });
+  await setImages({ id: 199, images: [{ id: 701 }, { src: "https://cdn.example.com/x.webp", alt: "  " }] }, ctx);
+  assert.deepEqual(requests[1].body, { images: [{ id: 701 }, { src: "https://cdn.example.com/x.webp" }] });
+  const r = await setImages({ id: 199, images: [] }, ctx);
+  assert.deepEqual(r.images, []);
+  assert.deepEqual(r.removed, [701, 900]);
+}
+
+// Een foto van een ander product (ook als hij in de mediabibliotheek staat): fout en niets geschreven
+{
+  const shop = imageShop();
+  const { ctx, requests } = makeCtx({ routes: shop.routes });
+  await fails(setImages({ id: 199, images: [{ id: 701 }, { id: 801 }] }, ctx), "invalid_input", /801 does not belong to product 199 \(its images: 701, 702, 703\).*nothing was written/);
+  assert.deepEqual(requests.map((q) => `${q.method} ${q.path}`), ["GET /products/199"]);
+  assert.deepEqual(shop.images, [701, 702, 703]);
+}
+
+// De winkel kan een src niet ophalen: invalid_input, foto's ongewijzigd
+{
+  const shop = imageShop({ refuse: "kapot" });
+  const { ctx } = makeCtx({ routes: shop.routes });
+  await fails(setImages({ id: 199, images: [{ id: 701 }, { src: "https://cdn.example.com/kapot.jpg" }] }, ctx), "invalid_input", /woocommerce_product_image_upload_error.*Error getting remote image.*not changed/);
+  assert.deepEqual(shop.images, [701, 702, 703]);
+}
+
+// Onbekend product
+{
+  const { ctx } = makeCtx({ routes: {} });
+  await fails(setImages({ id: 5, images: [{ id: 1 }] }, ctx), "not_found", /No product with id 5/);
+}
+
+// De winkel neemt de volgorde niet over: source_error
+{
+  const shop = imageShop();
+  const { ctx } = makeCtx({ routes: { ...shop.routes, "POST /products/199": { id: 199 } } });
+  await fails(setImages({ id: 199, images: [{ id: 703 }, { id: 701 }] }, ctx), "source_error", /asked 2, now 3; not in place: 703, 701/);
+}
+
+// Ongeldige invoer: niets gevraagd
+{
+  const { ctx, requests } = makeCtx({ routes: {} });
+  const bad = (images: unknown, re: RegExp) => fails(setImages({ id: 199, images }, ctx), "invalid_input", re);
+  await fails(setImages({ images: [] }, ctx), "invalid_input", /^id/);
+  await fails(setImages({ id: 199 }, ctx), "invalid_input", /full list/);
+  await bad("701", /full list/);
+  await bad(Array.from({ length: 31 }, (_, i) => ({ id: i + 1 })), /31 items; at most 30/);
+  await bad(Array.from({ length: 11 }, (_, i) => ({ src: `https://cdn.example.com/${i}.jpg` })), /11 new images.*at most 10/);
+  await bad([701], /images\[0\] must be/);
+  await bad([{ id: 701 }, { id: 701 }], /twice/);
+  await bad([{ id: 0 }], /images\[0\]\.id/);
+  await bad([{ id: 701, alt: "x" }], /not both.*update_product_image_alt/);
+  await bad([{ id: 701, src: "https://cdn.example.com/a.jpg" }], /not both/);
+  await bad([{ alt: "x" }], /needs id/);
+  await bad([{ src: "https://cdn.example.com/a.jpg", position: 0 }], /unknown field "position"/);
+  await bad([{ src: "https://cdn.example.com/a.jpg" }, { src: "https://cdn.example.com/a.jpg" }], /src is given twice/);
+  await bad([{ src: "https://cdn.example.com/a.jpg", alt: "a\nb" }], /single line/);
+  await bad([{ src: "https://cdn.example.com/a.jpg", alt: "x".repeat(301) }], /at most 300/);
+  await bad([{ src: "https://cdn.example.com/a.jpg", alt: 5 }], /alt must be text/);
+  await bad([{ src: "http://cdn.example.com/a.jpg" }], /https/);
+  await bad([{ src: "https://10.0.0.5/a.jpg" }], /private or reserved/);
+  assert.equal(requests.length, 0);
+}
+
+// Welke src mag
+{
+  for (const ok of ["https://cdn.example.com/a.jpg", "https://www.krabpalen.nl/wp-content/uploads/x.jpg?v=2", "https://8.8.8.8/a.png", "https://xn--bcher-kva.example/a.jpg", "https://shop.example./a.jpg"]) {
+    assert.equal(srcProblem(ok), null, ok);
+  }
+  const no: [string, RegExp][] = [
+    ["http://cdn.example.com/a.jpg", /https/],
+    ["ftp://cdn.example.com/a.jpg", /https/],
+    ["file:///etc/passwd", /https/],
+    ["https://", /no host/],
+    ["https:///a.jpg", /no host/],
+    ["https://user:pw@cdn.example.com/a.jpg", /user name/],
+    ["https://cdn.example.com:8443/a.jpg", /port/],
+    ["https://[::1]/a.jpg", /not an IP/],
+    ["https://[fd00::1]/a.jpg", /not an IP/],
+    ["https://127.0.0.1/a.jpg", /private or reserved/],
+    ["https://10.1.2.3/a.jpg", /private or reserved/],
+    ["https://172.20.0.1/a.jpg", /private or reserved/],
+    ["https://192.168.1.10/a.jpg", /private or reserved/],
+    ["https://169.254.169.254/latest/meta-data", /private or reserved/],
+    ["https://100.64.0.1/a.jpg", /private or reserved/],
+    ["https://0.0.0.0/a.jpg", /private or reserved/],
+    ["https://2130706433/a.jpg", /numeric/],
+    ["https://0x7f.1/a.jpg", /numeric/],
+    ["https://0177.0.0.1/a.jpg", /numeric/],
+    ["https://localhost/a.jpg", /public host name/],
+    ["https://shop.localhost/a.jpg", /internal/],
+    ["https://nas.local/a.jpg", /internal/],
+    ["https://metadata.google.internal/a.jpg", /internal/],
+    ["https://router.home.arpa/a.jpg", /internal/],
+    ["https://bücher.example/a.jpg", /public host name/],
+    ["https://cdn.example.com/a b.jpg", /spaces/],
+    ["https://-bad.example.com/a.jpg", /invalid host/],
+    ["https://cdn.example.com/" + "a".repeat(2000), /longer than 2000/],
+  ];
+  for (const [src, re] of no) {
+    const p = srcProblem(src);
+    assert.ok(p && re.test(p), `${src}: ${p}`);
+  }
+}
+
 // ---- update_product_details ----
 const details = (await import(tools + "update_product_details.ts")).default;
 

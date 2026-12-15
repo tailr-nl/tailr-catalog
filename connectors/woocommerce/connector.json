@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Connected apps can now edit prices, sale dates, status, visibility, stock, categories, tags, shipping class, slug and SKU of a product, and read tags and shipping classes.",
-      "nl": "Gekoppelde apps kunnen nu prijs, actiedatums, status, zichtbaarheid, voorraad, categorieën, tags, verzendklasse, slug en SKU van een product aanpassen, en tags en verzendklassen opvragen."
+      "en": "Connected apps can now set the images of a product: add an image from a public https address, change the order and the main image, and remove an image from the product.",
+      "nl": "Gekoppelde apps kunnen nu de foto's van een product zetten: een foto toevoegen vanaf een openbaar https-adres, de volgorde en de hoofdfoto wijzigen en een foto van het product halen."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -2848,6 +2848,69 @@
       "limits": {
         "maxCalls": 3,
         "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "set_product_images",
+      "title": {
+        "nl": "Productfoto's zetten",
+        "en": "Set product images"
+      },
+      "summary": {
+        "nl": "Zet de foto's van één product in een nieuwe volgorde: toevoegen vanaf een URL, hoofdfoto kiezen of een foto weghalen.",
+        "en": "Sets the images of one product in a new order: add from a URL, choose the main image or remove an image."
+      },
+      "description": "Zet de foto's van één product: de VOLLEDIGE lijst in de nieuwe volgorde. De eerste foto is de hoofdfoto, de rest de galerij. id: het product; images: hooguit 30 items, elk { id } of { src, alt? }. { id } is een foto die het product al heeft (id zoals in images van get_product); een id van een ander product geeft invalid_input en er wordt niets geschreven. { src, alt? } is een nieuwe foto: de winkel haalt hem op van src, een openbaar https-adres met een hostnaam (geen IP-adres, localhost of interne naam, geen poort of inlog), hooguit 10 nieuwe per aanroep; alt hooguit 300 tekens op één regel. Een foto die je weglaat, gaat van het product af maar blijft in de mediabibliotheek van de shop; [] haalt alle foto's van het product. Lees dus eerst get_product en geef alle foto's terug die moeten blijven. De alt-tekst van een bestaande foto wijzig je met update_product_image_alt. Weigert de winkel een foto (bijv. omdat hij src niet kan ophalen), dan invalid_input en blijven de foto's van het product zoals ze waren. Antwoord: { id, images: [{ id, src, alt, position }], added, removed } met alle foto's zoals ze daarna in de winkel staan (position 0 = hoofdfoto); added = ids van de nieuwe foto's, removed = ids die van het product af zijn. Laat de gebruiker de nieuwe volgorde eerst zien en wacht op een ja: de wijziging staat meteen live.",
+      "version": "0.1.0",
+      "level": "write",
+      "file": "tools/set_product_images.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/products/*"
+        },
+        {
+          "method": "POST",
+          "path": "/products/*"
+        }
+      ],
+      "params": {
+        "id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Het product (id, zoals in list_products)."
+        },
+        "images": {
+          "in": "body",
+          "type": "array",
+          "required": true,
+          "description": "Alle foto's van het product in de nieuwe volgorde, de eerste is de hoofdfoto: [{ id }] voor een bestaande foto, [{ src, alt? }] voor een nieuwe. Hooguit 30; [] haalt alle foto's weg.",
+          "schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "description": "Id van een foto die het product al heeft, zoals in images van get_product."
+                },
+                "src": {
+                  "type": "string",
+                  "description": "Openbaar https-adres van een nieuwe foto; de winkel haalt hem op."
+                },
+                "alt": {
+                  "type": "string",
+                  "description": "Alt-tekst van een nieuwe foto, hooguit 300 tekens. Alleen bij src."
+                }
+              }
+            }
+          }
+        }
+      },
+      "limits": {
+        "maxCalls": 3,
+        "timeoutSeconds": 120
       }
     },
     {
