@@ -35,16 +35,6 @@
       },
       {
         "prompt": {
-          "en": "How many visitors did my offers get on bol in the last four weeks?",
-          "nl": "Hoeveel bezoekers kregen mijn aanbiedingen bij bol de afgelopen vier weken?"
-        },
-        "requires": [
-          "list_offers",
-          "get_offer_insights"
-        ]
-      },
-      {
-        "prompt": {
           "en": "Break down my latest bol invoice: turnover, commission and shipping costs.",
           "nl": "Splits mijn laatste factuur van bol uit: omzet, commissie en verzendkosten."
         },
