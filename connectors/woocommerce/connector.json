@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "en": "get_product now shows how a product links to others and its marketing data: upsells and cross-sells with names, GTIN (global_unique_id) and brands, and, when the shop has the plugin for it, the subtitle, the specifications table, Visual Upsells extras and alternatives, maker and maker fee, and the Google for WooCommerce attributes and channel visibility. list_products adds the upsell and cross-sell ids, GTIN and brands.",
-      "nl": "get_product laat nu zien hoe een product aan andere hangt en welke marketinggegevens er zijn: upsells en cross-sells met naam, GTIN (global_unique_id) en merken, en als de shop de plug-in ervoor heeft de ondertitel, de eigenschappentabel, extra's en alternatieven van Visual Upsells, maker en makersvergoeding, en de velden en kanaalzichtbaarheid van Google for WooCommerce. list_products geeft er de ids van upsells en cross-sells, de GTIN en de merken bij."
+      "en": "update_product_content changes the texts of a product: name, description, short description and subtitle. Only the fields you give change; the answer shows the texts as they now are in the shop.",
+      "nl": "update_product_content past de teksten van een product aan: naam, beschrijving, korte beschrijving en ondertitel. Alleen de velden die je meegeeft veranderen; het antwoord toont de teksten zoals ze nu in de winkel staan."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -670,6 +670,60 @@
           "status": "status"
         },
         "onError": "fail"
+      }
+    },
+    {
+      "name": "update_product_content",
+      "title": {
+        "nl": "Productteksten aanpassen",
+        "en": "Edit product texts"
+      },
+      "summary": {
+        "nl": "Wijzigt naam, beschrijving, korte beschrijving of ondertitel van een product.",
+        "en": "Changes the name, description, short description or subtitle of a product."
+      },
+      "description": "Wijzig de teksten van één product: name, description (lange beschrijving, HTML), short_description (korte beschrijving, HTML) en/of subtitle (ondertitel, meta _product_subtitle). Alleen wat je meegeeft verandert; \"\" maakt een veld leeg (niet bij name), weglaten laat het staan. Geef minstens één veld. Andere meta van het product blijft onaangeroerd. Het antwoord geeft { id, name, description, short_description, subtitle, date_modified } zoals ze daarna in de winkel staan; subtitle null = geen ondertitel. Laat de gebruiker de nieuwe tekst eerst zien: de wijziging staat meteen live. Verzin geen productfeiten (maten, materiaal, prijzen): alleen wat de gebruiker of de shop geeft.",
+      "version": "0.1.0",
+      "level": "write",
+      "file": "tools/update_product_content.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/products/*"
+        }
+      ],
+      "params": {
+        "id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Het product (id, zoals in list_products)."
+        },
+        "name": {
+          "in": "body",
+          "type": "string",
+          "description": "Nieuwe productnaam (hooguit 300 tekens, niet leeg). Weglaten = niet veranderen."
+        },
+        "description": {
+          "in": "body",
+          "type": "string",
+          "description": "Nieuwe lange beschrijving, HTML (hooguit 100000 tekens). \"\" = leegmaken, weglaten = niet veranderen."
+        },
+        "short_description": {
+          "in": "body",
+          "type": "string",
+          "description": "Nieuwe korte beschrijving, HTML (hooguit 20000 tekens). \"\" = leegmaken, weglaten = niet veranderen."
+        },
+        "subtitle": {
+          "in": "body",
+          "type": "string",
+          "description": "Nieuwe ondertitel (meta _product_subtitle, hooguit 500 tekens). \"\" = leegmaken, weglaten = niet veranderen."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
       }
     },
     {
