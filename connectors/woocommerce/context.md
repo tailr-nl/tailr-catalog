@@ -27,6 +27,7 @@ Statussen, herkomst en eigen velden van de shop:
 Google-titels en maatwerk (alleen als de shop de plug-in daarvoor heeft; anders not_found):
 - get_seo toont titel en omschrijving voor Google van een pagina, product of categorie (path, of type en id). set_seo zet ze meteen live: laat de nieuwe tekst eerst zien en wacht op een ja. Houd titels rond 60 en omschrijvingen rond 155 tekens en verzin geen feiten.
 - set_seo zet ook de FAQ van een pagina, product of productcategorie (faq: de hele lijst [{ question, answer }], [] = weg; faq_visible: zichtbaar op de pagina). Haal eerst get_seo op, laat de vragen en antwoorden zien en wacht op een ja. Antwoorden alleen met feiten van de site of de gebruiker; verzin geen maten, prijzen of levertijden. Zet faq_visible aan tenzij de vragen al in de tekst staan.
+- set_product_identifiers zet de GTIN/EAN (gtin) en het merk (brand) van één product meteen live. Gebruik alleen een GTIN van de gebruiker of de eigen administratie, nooit een verzonnen nummer. Zoek het merk met list_brands; maak een nieuw merk (create_brand: true) alleen als de gebruiker dat wil. Laat de waarden eerst zien en wacht op een ja.
 - list_custom_requests toont maatwerkaanvragen zonder contactgegevens. Antwoorden aan de klant gaat via het beheer van de shop (beheer_url), niet via jou.
 
 Verzenddag en makersvergoeding (alleen als de shop de plug-in daarvoor heeft):
@@ -47,4 +48,3 @@ Blogberichten (alleen als de shop de plug-in daarvoor heeft; anders not_found):
 
 Opgevraagd door AI (alleen als de shop de plug-in daarvoor heeft):
 - list_ai_visits geeft per dag, soort bezoeker en pad hoe vaak AI-diensten een pagina ophaalden. Soorten met -user halen een pagina op omdat iemand nu iets vraagt; searchbot bouwt een zoekindex; gptbot en claudebot verzamelen trainingstekst. Houd ze apart als je conclusies trekt. Tel vanaf geteld_sinds; daarvoor is er niets gemeten.
-- set_product_identifiers zet de GTIN/EAN (gtin) en het merk (brand) van één product meteen live. Gebruik alleen een GTIN van de gebruiker of de eigen administratie, nooit een verzonnen nummer. Zoek het merk met list_brands; maak een nieuw merk (create_brand: true) alleen als de gebruiker dat wil. Laat de waarden eerst zien en wacht op een ja.
