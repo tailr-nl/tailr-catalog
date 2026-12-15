@@ -452,3 +452,218 @@ assert.equal(validGtin("400638133393"), false);
   await fails(listBrands({}, c3), "not_found", /no product brands/);
   await fails(listBrands({ search: 5 }, c3), "invalid_input");
 }
+
+// ---- list_product_reviews ----
+const listReviews = (await import(tools + "list_product_reviews.ts")).default;
+const { plainText } = await import(tools + "list_product_reviews.ts");
+
+const rawReviews = [
+  {
+    id: 501,
+    date_created: "2026-12-01T10:00:00",
+    date_created_gmt: "2026-12-01T09:00:00",
+    product_id: 199,
+    product_name: "Kattenbak ombouw Pers",
+    product_permalink: "https://shop.example/product/pers/",
+    status: "approved",
+    reviewer: "Anna de Vries",
+    reviewer_email: "anna@example.com",
+    review: "<p>Prachtig gemaakt &amp; stevig.</p>\n<p>Onze kat&#039;s favoriet!</p>",
+    rating: 5,
+    verified: true,
+    reviewer_avatar_urls: { "24": "https://secure.gravatar.com/avatar/x" },
+    _links: {},
+  },
+  { id: 502, date_created: "2026-11-20T08:00:00", product_id: 205, status: "approved", reviewer: "B", reviewer_email: "b@example.com", review: "Goed<br>verpakt", rating: 4, verified: false },
+];
+
+// Standaard: approved, 20 per pagina; nooit naam, e-mail of avatar; tekst zonder HTML; totaal uit de kop
+{
+  const { ctx, requests } = makeCtx({
+    routes: { "GET /products/reviews": { __headers: { "x-wp-total": "23", "x-wp-totalpages": "2" }, data: rawReviews } },
+  });
+  const r = await listReviews({ product: [199, 205, 199] }, ctx);
+  assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0].query, { product: "199,205", status: "approved", per_page: 20, page: 1, orderby: "date_gmt", order: "desc" });
+  assert.deepEqual(r.reviews[0], {
+    id: 501,
+    product_id: 199,
+    product_name: "Kattenbak ombouw Pers",
+    rating: 5,
+    review: "Prachtig gemaakt & stevig.\n\nOnze kat's favoriet!",
+    date_created: "2026-12-01T10:00:00",
+    verified: true,
+    status: "approved",
+  });
+  assert.equal(r.reviews[1].review, "Goed\nverpakt");
+  assert.equal(r.reviews[1].verified, false);
+  assert.equal(r.reviews[1].product_name, null);
+  const text = JSON.stringify(r);
+  assert.doesNotMatch(text, /Anna|example\.com|gravatar|reviewer/);
+  assert.equal(r.total, 23);
+  assert.equal(r.total_pages, 2);
+  assert.equal(r.complete, false);
+  assert.equal(r.page, 1);
+  assert.equal(r.per_page, 20);
+}
+
+// Eén product als getal, eigen status en pagina; laatste pagina = compleet; zonder kop total null
+{
+  const { ctx, requests } = makeCtx({ routes: { "GET /products/reviews": { __headers: { "X-WP-Total": "3", "X-WP-TotalPages": "1" }, data: [rawReviews[1]] } } });
+  const r = await listReviews({ product: 205, status: "hold", per_page: 5, page: 1 }, ctx);
+  assert.equal(requests[0].query.product, "205");
+  assert.equal(requests[0].query.status, "hold");
+  assert.equal(r.complete, true);
+  const { ctx: c2, requests: q2 } = makeCtx({ routes: { "GET /products/reviews": [] } });
+  const r2 = await listReviews({}, c2);
+  assert.equal(q2[0].query.product, undefined);
+  assert.deepEqual(r2, { reviews: [], total: null, total_pages: null, page: 1, per_page: 20, complete: true });
+}
+
+// Ongeldige invoer: niets gevraagd
+{
+  const { ctx, requests } = makeCtx({ routes: {} });
+  await fails(listReviews({ product: "199" }, ctx), "invalid_input");
+  await fails(listReviews({ product: [] }, ctx), "invalid_input");
+  await fails(listReviews({ product: [1.5] }, ctx), "invalid_input", /product\[0\]/);
+  await fails(listReviews({ product: Array.from({ length: 101 }, (_, i) => i + 1) }, ctx), "invalid_input");
+  await fails(listReviews({ status: "pending" }, ctx), "invalid_input");
+  await fails(listReviews({ per_page: 101 }, ctx), "invalid_input");
+  await fails(listReviews({ page: 0 }, ctx), "invalid_input");
+  assert.equal(requests.length, 0);
+}
+
+// HTML naar tekst
+assert.equal(plainText("<b>Top</b> &lt;3 &#x1F431; <script>x</script>"), "Top <3 🐱 x");
+assert.equal(plainText(null), "");
+assert.equal(plainText("&#0; &bogus;"), "&#0; &bogus;");
+
+// ---- get_product: foto's met afmetingen ----
+{
+  const images = [
+    { id: 701, src: "https://shop.example/a.jpg", name: "a", alt: "Wooden structure", srcset: "", sizes: "" },
+    { id: 702, src: "https://shop.example/b.png", name: "b", alt: "", srcset: "", sizes: "" },
+  ];
+  const { ctx, requests } = makeCtx({
+    routes: {
+      "GET /products/10": product([], { upsell_ids: [], cross_sell_ids: [], images }),
+      "GET /kph/productfotos": {
+        product_id: 10,
+        fotos: [
+          { id: 701, rol: "hoofdfoto", src: "https://shop.example/a.jpg", alt: "Wooden structure", breedte: 2400, hoogte: 1800, mime_type: "image/jpeg", bestandsgrootte: 512000 },
+          { id: 702, rol: "galerij", breedte: 0, hoogte: "800", mime_type: "nonsense", bestandsgrootte: null },
+        ],
+      },
+    },
+  });
+  const r = await getProduct({ id: 10 }, ctx);
+  assert.deepEqual(requests.map((q) => `${q.method} ${q.path}`), ["GET /products/10", "GET /kph/productfotos"]);
+  assert.deepEqual(requests[1].query, { product_id: 10 });
+  assert.deepEqual(r.images[0], { ...images[0], width: 2400, height: 1800, mime_type: "image/jpeg", filesize: 512000 });
+  assert.deepEqual(r.images[1], { ...images[1], width: null, height: null, mime_type: null, filesize: null });
+  assert.equal(r.toelichting, undefined);
+
+  // Zonder de plug-in: velden null, met toelichting; de rest van het product blijft
+  const { ctx: c2 } = makeCtx({ routes: { "GET /products/10": product([], { upsell_ids: [], cross_sell_ids: [], images }) } });
+  const r2 = await getProduct({ id: 10 }, c2);
+  assert.equal(r2.images.length, 2);
+  assert.equal(r2.images[0].width, null);
+  assert.equal(r2.name, "Krabpaal Eik");
+  assert.match(r2.toelichting, /kph\/productfotos/);
+
+  // Zonder foto's: geen extra verzoek
+  const { ctx: c3, requests: q3 } = makeCtx({ routes: { "GET /products/10": product([], { upsell_ids: [], cross_sell_ids: [], images: [] }) } });
+  await getProduct({ id: 10 }, c3);
+  assert.equal(q3.length, 1);
+}
+
+// ---- update_product_image_alt ----
+const updateAlt = (await import(tools + "update_product_image_alt.ts")).default;
+
+function photoShop() {
+  const images = [
+    { id: 701, src: "https://shop.example/a.jpg", name: "a", alt: "Wooden structure with blue fabric top" },
+    { id: 702, src: "https://shop.example/b.jpg", name: "b", alt: "" },
+    { id: 703, src: "https://shop.example/c.jpg", name: "c", alt: "Zijkant" },
+  ];
+  const routes = {
+    "GET /products/199": () => ({ id: 199, images: images.map((i) => ({ ...i })) }),
+    "POST /kph/productfotos": (req: any) => {
+      for (const f of req.body.fotos) {
+        const img = images.find((i) => i.id === f.id);
+        if (!img) return { __status: 400, message: "Bijlage hoort niet bij dit product" };
+        img.alt = f.alt;
+      }
+      return { product_id: 199, fotos: [] };
+    },
+  };
+  return { images, routes };
+}
+
+// Alleen de alt-tekst, via de plug-in-route; nooit PUT of POST /products/<id>; antwoord = stand daarna
+{
+  const { routes } = photoShop();
+  const { ctx, requests } = makeCtx({ routes });
+  const r = await updateAlt({ id: 199, images: [{ id: 701, alt: "  Kattenbakombouw Pers van eikenhout met blauw kussen  " }, { id: 702, alt: "Voorkant" }] }, ctx);
+  assert.deepEqual(requests.map((q) => `${q.method} ${q.path}`), ["GET /products/199", "POST /kph/productfotos", "GET /products/199"]);
+  assert.deepEqual(requests[1].body, {
+    product_id: 199,
+    fotos: [
+      { id: 701, alt: "Kattenbakombouw Pers van eikenhout met blauw kussen" },
+      { id: 702, alt: "Voorkant" },
+    ],
+  });
+  assert.ok(!requests.some((q) => q.path.startsWith("/products/") && q.method !== "GET"));
+  assert.deepEqual(r, {
+    id: 199,
+    images: [
+      { id: 701, src: "https://shop.example/a.jpg", alt: "Kattenbakombouw Pers van eikenhout met blauw kussen" },
+      { id: 702, src: "https://shop.example/b.jpg", alt: "Voorkant" },
+      { id: 703, src: "https://shop.example/c.jpg", alt: "Zijkant" },
+    ],
+    updated: [701, 702],
+  });
+}
+
+// Een foto van een ander product: fout en niets geschreven
+{
+  const { routes, images } = photoShop();
+  const { ctx, requests } = makeCtx({ routes });
+  await fails(updateAlt({ id: 199, images: [{ id: 701, alt: "Nieuw" }, { id: 999, alt: "Ander" }] }, ctx), "invalid_input", /999 does not belong to product 199.*nothing was written/);
+  assert.deepEqual(requests.map((q) => `${q.method} ${q.path}`), ["GET /products/199"]);
+  assert.equal(images[0].alt, "Wooden structure with blue fabric top");
+}
+
+// Onbekend product; shop zonder de plug-in-route; weigering van de route
+{
+  const { ctx } = makeCtx({ routes: {} });
+  await fails(updateAlt({ id: 5, images: [{ id: 1, alt: "x" }] }, ctx), "not_found", /No product with id 5/);
+  const { routes } = photoShop();
+  const { ctx: c2 } = makeCtx({ routes: { "GET /products/199": routes["GET /products/199"] } });
+  await fails(updateAlt({ id: 199, images: [{ id: 701, alt: "x" }] }, c2), "not_found", /kph\/productfotos.*nothing was written/);
+  const { ctx: c3 } = makeCtx({ routes: { "GET /products/199": routes["GET /products/199"], "POST /kph/productfotos": { __status: 400, message: "Alt-tekst te lang" } } });
+  await fails(updateAlt({ id: 199, images: [{ id: 701, alt: "x" }] }, c3), "invalid_input", /Alt-tekst te lang/);
+}
+
+// Ongeldige invoer: niets gevraagd
+{
+  const { ctx, requests } = makeCtx({ routes: {} });
+  await fails(updateAlt({ images: [{ id: 1, alt: "x" }] }, ctx), "invalid_input", /^id/);
+  await fails(updateAlt({ id: 199 }, ctx), "invalid_input", /images/);
+  await fails(updateAlt({ id: 199, images: [] }, ctx), "invalid_input");
+  await fails(updateAlt({ id: 199, images: ["701"] }, ctx), "invalid_input", /images\[0\]/);
+  await fails(updateAlt({ id: 199, images: [{ id: 701 }] }, ctx), "invalid_input", /alt must be text/);
+  await fails(updateAlt({ id: 199, images: [{ id: 701, alt: "a\nb" }] }, ctx), "invalid_input", /single line/);
+  await fails(updateAlt({ id: 199, images: [{ id: 701, alt: "x".repeat(301) }] }, ctx), "invalid_input", /at most 300/);
+  await fails(updateAlt({ id: 199, images: [{ id: 701, alt: "a" }, { id: 701, alt: "b" }] }, ctx), "invalid_input", /twice/);
+  await fails(updateAlt({ id: 199, images: Array.from({ length: 51 }, (_, i) => ({ id: i + 1, alt: "x" })) }, ctx), "invalid_input");
+  assert.equal(requests.length, 0);
+}
+
+// "" maakt de alt-tekst leeg
+{
+  const { routes } = photoShop();
+  const { ctx } = makeCtx({ routes });
+  const r = await updateAlt({ id: 199, images: [{ id: 703, alt: "" }] }, ctx);
+  assert.equal(r.images[2].alt, "");
+}

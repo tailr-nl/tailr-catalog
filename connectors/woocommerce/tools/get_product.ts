@@ -1,3 +1,5 @@
+import { PHOTOS_PATH, photoInfo, photosById } from "./lib/photos";
+
 type Row = Record<string, any>;
 
 /**
@@ -5,6 +7,9 @@ type Row = Record<string, any>;
  * nette, benoemde velden: upsells en cross-sells met naam, GTIN en merken, en een vaste lijst
  * meta-sleutels van bekende plug-ins (ondertitel, eigenschappentabel, Visual Upsells, maker en
  * vergoeding, bol-plaatsvervanger, Google for WooCommerce).
+ *
+ * Per foto in images ook width, height, mime_type en filesize van het origineel, als de shop de plug-in
+ * met de route wc/v3/kph/productfotos heeft; anders zijn ze null.
  *
  * Nooit de ruwe meta_data: andere plug-ins kunnen er geheimen of interne gegevens in zetten. Een veld
  * van een plug-in die de shop niet heeft, ontbreekt gewoon (of is null bij Google).
@@ -174,6 +179,25 @@ export default async function getProduct(args: Row, ctx: any) {
     };
   }
 
-  if (namesMissing) out.toelichting = "The names of linked products could not be fetched; only their ids are given.";
+  // Afmetingen, type en grootte per foto, uit de plug-in van de shop. Lukt dat niet, dan null.
+  let photosMissing = false;
+  if (Array.isArray(product.images) && product.images.length) {
+    let info = new Map<number, Row>();
+    try {
+      info = photosById((await ctx.request({ method: "GET", path: PHOTOS_PATH, query: { product_id: id } })).data ?? {});
+    } catch {
+      photosMissing = true;
+    }
+    out.images = product.images.map((img: Row) => {
+      const f = img && Number.isInteger(img.id) ? info.get(img.id) : undefined;
+      if (img && Number.isInteger(img.id) && !f && !photosMissing) photosMissing = true;
+      return { ...img, ...photoInfo(f ?? {}) };
+    });
+  }
+
+  const notes: string[] = [];
+  if (namesMissing) notes.push("The names of linked products could not be fetched; only their ids are given.");
+  if (photosMissing) notes.push("The size of some images is unknown (width, height, mime_type, filesize null): the shop lacks the plugin route wc/v3/kph/productfotos or it did not answer.");
+  if (notes.length) out.toelichting = notes.join(" ");
   return out;
 }

@@ -36,6 +36,7 @@ export function makeCtx(opts: { vars?: Record<string, string>; now?: string; rou
         e.data = data.body;
         throw e;
       }
+      if (data && data.__headers) return { status: 200, headers: data.__headers, data: data.data };
       return { status: 200, headers: {}, data };
     },
     async call(name: string, args: any) {

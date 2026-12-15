@@ -16,8 +16,8 @@ Gebaseerd op de openbare REST API van WooCommerce; beschrijvingen zijn eigen tek
 
 | Niveau | Functies |
 | --- | --- |
-| `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `list_brands`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, `get_dispatch_plan`, `list_maker_fees`, `list_order_sources`, `get_quote`, `list_posts`, `get_post`, `list_ai_visits`, en voor Apps (API) `list_orders_with_names` |
-| `write` | `create_order`, `create_quote`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `set_dispatch_date`, `update_order_status`, `add_order_note`, `update_product`, `update_product_content`, `set_product_identifiers`, `save_post`, `publish_post` |
+| `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `list_product_reviews`, `list_brands`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, `get_dispatch_plan`, `list_maker_fees`, `list_order_sources`, `get_quote`, `list_posts`, `get_post`, `list_ai_visits`, en voor Apps (API) `list_orders_with_names` |
+| `write` | `create_order`, `create_quote`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `set_dispatch_date`, `update_order_status`, `add_order_note`, `update_product`, `update_product_content`, `set_product_identifiers`, `update_product_image_alt`, `save_post`, `publish_post` |
 | `admin` | `delete_product` (met bevestiging) |
 
 ## Een bestelling klaarzetten
@@ -193,11 +193,27 @@ Antwoord: `{ id, gtin, brands: [{ id, name, slug }], date_modified }`, zoals het
 
 `list_brands` geeft de merken van de winkel op naam: `{ brands: [{ id, name, slug, count }], complete }`, met `count` het aantal producten. Optioneel `search` (naam of slug bevat). Een winkel zonder Merken (WooCommerce ouder dan 9.6) geeft `not_found`.
 
+## Productreviews
+
+Sinds 0.23.0 geeft `list_product_reviews` de productreviews uit de eigen winkel (`GET /products/reviews`), nieuwste eerst. Per review: `{ id, product_id, product_name, rating, review, date_created, verified, status }`. `review` is de tekst zonder HTML; `verified` = geverifieerde koper. Naam, e-mailadres en avatar van de schrijver laat de functie altijd weg, ook als de winkel ze geeft.
+
+Invoer: `product` (een lijst product-ids, hooguit 100; weglaten = alle producten), `status` (`approved`, standaard, wat op de site staat; `hold`, `spam`, `trash` of `all`), `per_page` (1-100, standaard 20) en `page`. Het antwoord geeft ook `total` en `total_pages` uit de koppen `X-WP-Total` en `X-WP-TotalPages` (null als de winkel ze niet meldt) en `complete` (false = er is een volgende pagina).
+
+## Productfoto's: afmetingen en alt-tekst (plug-in van de shop)
+
+Sinds 0.23.0 geeft `get_product` per foto in `images` ook `width` en `height` (px, van het origineel), `mime_type` en `filesize` (bytes), en zet `update_product_image_alt` de alt-tekst van foto's van één product. WooCommerce zelf geeft geen afmetingen, en WordPress' eigen `/wp/v2/media` is met een WooCommerce-sleutel niet bereikbaar (alleen onder `wc/` meldt WooCommerce de sleutel aan). Beide gebruiken daarom de route `wc/v3/kph/productfotos` van een plug-in van de shop. Zonder die route zijn de vier velden in `get_product` `null` (met een `toelichting`) en geeft `update_product_image_alt` `not_found`.
+
+- `GET /kph/productfotos?product_id=N`: `{ product_id, fotos: [{ id, rol, src, alt, breedte, hoogte, mime_type, bestandsgrootte }] }`, de hoofdfoto (`rol: "hoofdfoto"`) en de galerij (`"galerij"`) in de volgorde van de winkel. `breedte`, `hoogte` en `bestandsgrootte` komen uit `wp_get_attachment_metadata`: het volledige bestand dat `src` toont, niet een verkleinde versie uit `srcset`. Rechten: `edit_post` voor dat product.
+- `POST /kph/productfotos` met `{ product_id, fotos: [{ id, alt }] }`: controleert eerst dat elk id de hoofdfoto of een galerijfoto van dat product is (anders 400 en niets geschreven), en zet dan alleen `_wp_attachment_image_alt` van die bijlagen. Geeft hetzelfde als `GET`. Rechten: `edit_post` voor het product.
+
+`update_product_image_alt` vraagt `{ id, images: [{ id, alt }] }` (hooguit 50 foto's; alt hooguit 300 tekens op één regel, `""` maakt hem leeg). Hij leest eerst de foto's van het product (`GET /products/<id>`) en weigert een id dat er niet bij hoort voordat er iets wordt geschreven. Daarna één `POST /kph/productfotos` en opnieuw `GET /products/<id>`. Antwoord: `{ id, images: [{ id, src, alt }], updated }`, alle foto's zoals ze daarna in de winkel staan. Bewust nooit `PUT` of `POST /products/<id>` met `images`: dat vervangt de hele lijst foto's.
+
 ## Persoonsgegevens
 
 De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens: de beheerder kan per installatie alleen strenger maken.
 
 - **Lijsten geven geen persoonsgegevens**: `list_orders` en `list_orders_with_fields` laten naam, e-mail, telefoon en adres weg.
+- **Productreviews** (`list_product_reviews`) komen zonder naam, e-mailadres en avatar van de schrijver. De reviewtekst is vrije tekst en kan toch een naam bevatten.
 - **Maatwerkaanvragen** (`list_custom_requests`) komen zonder contactgegevens; de vrije tekst `wensen` is opgeschoond, maar niet gegarandeerd vrij van persoonsgegevens.
 - **Opzoeken gaat één tegelijk**, met schuilnamen: `list_customers` (zoeken is verplicht, hooguit tien), `get_order` en `list_order_notes` (de tekst van een notitie).
 - **Een overzicht met namen** is er alleen voor Apps (API): `list_orders_with_names`.
@@ -210,7 +226,9 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 | `create_order` | `POST /orders`, `PUT /orders/*`, `GET /customers/*` |
 | `update_order` | `GET /orders/*`, `PUT /orders/*` |
 | `list_shipping_options` | `GET /shipping/zones`, `GET /shipping/zones/*/methods` |
-| `get_product` | `GET /products/*`, `GET /products` |
+| `get_product` | `GET /products/*`, `GET /products`, `GET /kph/productfotos` |
+| `list_product_reviews` | `GET /products/reviews` |
+| `update_product_image_alt` | `GET /products/*`, `POST /kph/productfotos` |
 | `update_product_content` | `POST /products/*` |
 | `set_product_identifiers` | `POST /products/*`, `GET /products/brands`, `GET /products/brands/*`, `POST /products/brands` |
 | `list_brands` | `GET /products/brands` |
