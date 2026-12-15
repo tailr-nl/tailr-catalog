@@ -1,0 +1,78 @@
+# bol
+
+Aanbiedingen en waarom ze offline staan, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie, inzichten per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijssterren en de status van een verwerking. **Alleen lezen.**
+
+Gebaseerd op de openbare documentatie van bol: de **Retailer API v10** (`api.bol.com/retailer`), de **Offer API v11** voor de aanbiedingen en de gedeelde **Process Status API v10** (`api.bol.com/shared`). Alle beschrijvingen zijn eigen tekst; alleen de feiten (paden, parameters, veldnamen, toegestane waarden, limieten) komen uit de specificaties en de functionele documentatie van bol.
+
+## Versies
+
+bol kiest de versie met de `Accept`-header. De koppeling stuurt standaard `application/vnd.retailer.v10+json`. De aanbiedingen gebruiken de **Offer API v11** (algemeen beschikbaar; de aanbiedingen van v10 vervallen op 1 februari 2027): `list_offers`, `get_offer` en `get_not_for_sale_reasons` zijn daarom code-functies die per verzoek `application/vnd.retailer.v11+json` meegeven. Een gewone functie kan dat niet: de vaste `headers` van een koppeling gaan voor een header-parameter.
+
+## Wat je moet aanmaken
+
+1. Log in op het **verkopersdashboard** van bol en open *Instellingen → Diensten → API-instellingen*.
+2. Vul een **technisch contactpersoon** in en sla op. Zonder contactpersoon geeft bol geen toegang tot de API.
+3. Klik bij *Client credentials voor de Retailer API* op **Aanmaken** en geef een naam, bijv. *Tailr Core*.
+4. Klik onder de nieuwe Client-ID op **Toon secret**.
+5. Voeg in Tailr Core de koppeling **bol** toe en plak de Client-ID en het secret op de invulpagina.
+
+Tailr Core haalt zelf een token bij `https://login.bol.com/token` (OAuth2 client credentials, Basic-header) en gebruikt het tot het verloopt (ongeveer vijf minuten). bol blokkeert een IP-adres tijdelijk bij te veel tokenaanvragen; daarom vraagt Tailr Core niet per verzoek een nieuw token.
+
+**Rechten.** API-gegevens met client credentials kunnen bij bol alles, ook wijzigen: fijnmazige rechten (alleen lezen per onderdeel) bestaan bij bol alleen voor koppelpartners met de *code flow*. Dat deze koppeling alleen leest, komt dus doordat ze alleen leesfuncties heeft (`GET`). Behandel het secret als een wachtwoord. bol heeft geen testomgeving; de demo-omgeving geeft vaste voorbeeldantwoorden.
+
+## Functies
+
+| Functie | Niveau | Wat |
+| --- | --- | --- |
+| `list_offers` (code) | read | Aanbiedingen (v11), per pagina met cursor; filter op EAN's, referentie, te koop of gewijzigd sinds. Prijs, staffels, voorraad, levering, te koop per land, economische operator. |
+| `get_offer` (code) | read | Eén aanbieding (v11), met de redenen als hij ergens niet te koop is. |
+| `get_not_for_sale_reasons` (code) | read | Waarom een aanbieding offline staat, per land (v11). |
+| `list_orders` (code) | read | Bestellingen (standaard open en FBR), per bestelling met titel, prijs, commissie en uiterste leverdatum per regel; alleen het land van de klant. Eén extra verzoek per bestelling voor de details. |
+| `get_order` | read | Eén bestelling met regels; naam, postcode en plaats van de klant als schuilnaam (`privacy`). Geen e-mail, telefoon, straat of btw-/KvK-nummer. |
+| `list_shipments` | read | Zendingen, zonder klantgegevens. |
+| `get_shipment` | read | Eén zending met vervoerder en track-and-trace; klant als schuilnaam. |
+| `list_returns` | read | Retouren met reden en afhandeling; zonder de opmerking van de klant. |
+| `get_return` | read | Eén retour met de opmerking van de klant en de klant als schuilnaam. |
+| `list_invoices` (code) | read | Facturen over hooguit 31 dagen (standaard vier weken), met bedragen. |
+| `get_invoice` (code) | read | Eén factuur: het UBL-formaat van bol compact, met totalen en regels per soort. |
+| `get_invoice_specification` (code) | read | Transacties van een factuur, met totalen per soort, bestelling of EAN. |
+| `get_commission` | read | Commissie voor een EAN bij een verkoopprijs, met tijdelijke kortingen. |
+| `get_offer_insights` | read | Bezoekers en koopblokpercentage per aanbieding, per dag, week of maand. |
+| `get_sales_forecast` | read | Verkoopverwachting per aanbieding, 1 tot 12 weken vooruit. |
+| `get_search_terms` | read | Zoekvolume op bol voor een zoekterm, met verwante zoektermen. |
+| `get_performance_indicators` | read | Score op de normen van bol per ISO-week. |
+| `list_competing_offers` | read | Alle aanbiedingen op bol voor een EAN, met prijs en koopblok. |
+| `get_price_star_boundaries` | read | Prijsgrenzen voor één tot vijf prijssterren. |
+| `get_process_status` | read | Status van één verwerking (`processStatusId`). |
+| `find_process_status` | read | Verwerkingen voor een object en soort opdracht. |
+
+Niet opgenomen: schrijffuncties (aanbiedingen, content en zendingen volgen apart, steeds na bevestiging), FBB-voorraad en -inzendingen, verzendlabels (PDF), advertenties en abonnementen op meldingen.
+
+## Limieten
+
+bol stelt per endpoint een eigen limiet in, van 9 per minuut (factuurspecificatie) tot 50 per seconde (aanbiedingen), en stuurt bij elk antwoord `X-RateLimit-Limit`, `X-RateLimit-Remaining` en `X-RateLimit-Reset` (seconden tot de reset). Tailr Core leest die headers: staat het resterende aantal op 0, dan wacht de koppeling tot de reset. Een `429` wordt bij leesfuncties tot twee keer opnieuw geprobeerd en komt anders terug als `rate_limited`; de code-functies noemen dan de limiet en de wachttijd. De koppeling houdt daarnaast 120 verzoeken per minuut en 2 tegelijk aan, en bewaart antwoorden een minuut (commissie, inzichten en prijssterren een uur; verwerkingsstatus niet). De actuele lijst staat op <https://api.bol.com/retailer/public/ratelimits>.
+
+## Wat de code mag (manifest)
+
+- **Hosts:** `api.bol.com` en `login.bol.com` (token).
+- `list_offers`: `GET /retailer/offers`, één verzoek.
+- `get_offer`: `GET /retailer/offers/*` en, als hij niet te koop is, `GET /retailer/offers/*/not-for-sale-reasons`.
+- `get_not_for_sale_reasons`: `GET /retailer/offers/*/not-for-sale-reasons`.
+- `list_orders`: `GET /retailer/orders` en hooguit 50 keer `GET /retailer/orders/*`.
+- `list_invoices`, `get_invoice`, `get_invoice_specification`: `GET /retailer/invoices`, `/retailer/invoices/*` en `/retailer/invoices/*/specification`.
+- Ids uit de invoer (offer-id, factuurnummer, EAN) worden gecontroleerd op een vast patroon, zodat het pad niet kan veranderen. De code ziet het secret en het token niet.
+
+## Persoonsgegevens
+
+- **Lijsten zonder persoonsgegevens:** `list_orders` geeft van de klant alleen het land; `list_shipments` heeft geen klantgegevens; `list_returns` laat de opmerking van de klant weg (`transform.exclude`).
+- **Eén tegelijk, met schuilnamen:** `get_order`, `get_shipment` en `get_return` hebben een `privacy`-markering: alleen de velden in `sensitivity` gaan door, naam, postcode, plaats en bedrijfsnaam (en de opmerking bij een retour) krijgt de AI als schuilnaam, één record per aanroep. E-mail, telefoon, straat, huisnummer, btw- en KvK-nummer staan ook in `transform.exclude`. Zoals bij WooCommerce mag de AI de echte voor- en achternaam bij een bestelling alleen zien als de beheerder dat toestaat (`chat.allowReal`).
+- bol zelf: de klant kan zijn gegevens verbergen (dan staat er `ANONYMISED`), het e-mailadres verdwijnt na 61 dagen en de factuurgegevens na een maand.
+- `list_competing_offers` geeft het `retailerId` van andere verkopers; dat is een nummer van een winkel, geen persoon.
+
+## Testen
+
+`node tests/run.mjs bol` in de root van deze repository draait de code-functies tegen een nagebootste bol-API (`tests/bol.test.mts`), zonder account of netwerk: de juiste `Accept`-header per versie, de vorm van de antwoorden, de invoercontrole, en de doorgifte van `429` met de `X-RateLimit`-headers en van `401`, `403` en `404`. bol heeft geen sandbox; test daarna met een eigen account en zet bij twijfel de winkel even op pauze.
+
+## Een functie toevoegen
+
+Neem uit de specificaties van bol (`https://api.bol.com/retailer/public/apispec/Retailer%20API%20-%20v10`, `https://api.bol.com/registry/api-definitions/offers/offers-v11.yaml`) alleen de feiten over en schrijf `title`, `summary` en `description` zelf. Een schrijffunctie krijgt `level: "write"` of `"admin"` en `confirmationRequired`. Verhoog `version` in `connector.json` en `connectors/index.json` en draai `tailr check`.
