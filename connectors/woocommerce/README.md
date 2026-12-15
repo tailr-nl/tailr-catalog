@@ -144,6 +144,28 @@ De functies nemen alleen deze velden over. `set_dispatch_date` stuurt de klant n
 
 `create_quote` geeft het e-mailadres van de klant door aan de shop, maar niet terug. Tailr Core weigert precies dezelfde aanroep een tweede keer (`duplicate_run`); ging het antwoord verloren, zoek de offerte dan met `get_quote` en dezelfde `operation_id`.
 
+## Productgegevens: koppelingen en marketing
+
+Sinds 0.20.0 is `get_product` een code-functie. Hij geeft de gewone velden van WooCommerce zoals voorheen, zonder ruwe `meta_data`, en daarnaast benoemde velden uit een vaste lijst. Wat de shop niet heeft, ontbreekt.
+
+| Veld | Bron |
+| --- | --- |
+| `upsell_ids`, `cross_sell_ids` | WooCommerce; lijsten van `{ id, name, status }` (namen in één extra verzoek `GET /products?include=…`) |
+| `global_unique_id` | WooCommerce 9.2+: GTIN, EAN, UPC of ISBN |
+| `brands` | WooCommerce 9.6+ (Merken): `[{ id, name, slug }]` |
+| `subtitle` | meta `_product_subtitle` |
+| `specs` | eigenschappentabel van de shop: `_kph_specs_order`, `_kph_specs_dimension_label`, `_kph_specs_note` |
+| `visual_upsells` | plug-in Visual Upsells: `extras` uit `_wcvu_extra_product_ids`, `alternatives` uit `_wcvu_similar_product_ids`, met naam |
+| `maker` | makersvergoeding van de shop: `default_maker`, `fee_type`, `fee_value` uit `_kph_default_maker`, `_kph_maker_fee_type`, `_kph_maker_fee_value` |
+| `mapped_to_product` | `_kph_mapped_to_product`: dit product is een verborgen plaatsvervanger (bijv. voor bol) van het product `{ id, name, status }` |
+| `google` | Google for WooCommerce, zie hieronder |
+
+Google for WooCommerce bewaart zijn productvelden als meta `_wc_gla_<kenmerk>`: `gtin`, `mpn`, `brand`, `condition`, `gender`, `size`, `sizeSystem`, `sizeType`, `color`, `material`, `pattern`, `ageGroup`, `multipack`, `isBundle`, `availabilityDate` en `adult`. `get_product` geeft ze in `google.attributes` (met `_` in de naam, bijv. `size_system`), alleen de ingevulde. `google.visibility` komt uit `_wc_gla_visibility`: `sync-and-show` (naar Google) of `dont-sync-and-show` (niet naar Google); `null` = niet ingesteld op dit product; dan geldt de standaard van de plug-in. `google.sync_status` en `google.mc_status` zijn de stand van de laatste synchronisatie en de status in Merchant Center, zoals de plug-in die bewaart. Niet: de foutmeldingen, de ids bij Google en de interne tijdstempels van de plug-in. Een waarde die de plug-in pas bij het versturen bepaalt (uit zijn eigen koppelregels voor kenmerken of de instellingen van de winkel) staat niet in de meta en is hier niet te zien; wat Google echt kreeg, toont de Merchant Center-koppeling.
+
+Geen ruwe meta: velden van andere plug-ins (zoals `bol_*` van een oude bol-plug-in of de interne velden van Rank Math) komen niet mee.
+
+`list_products` geeft de ids van upsells en cross-sells, de GTIN (`global_unique_id`) en de namen van de merken (`merken`), zonder extra verzoeken.
+
 ## Persoonsgegevens
 
 De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens: de beheerder kan per installatie alleen strenger maken.
@@ -161,6 +183,7 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 | `create_order` | `POST /orders`, `PUT /orders/*`, `GET /customers/*` |
 | `update_order` | `GET /orders/*`, `PUT /orders/*` |
 | `list_shipping_options` | `GET /shipping/zones`, `GET /shipping/zones/*/methods` |
+| `get_product` | `GET /products/*`, `GET /products` |
 | `list_order_statuses` | `GET /reports/orders/totals` |
 | `list_order_notes` | `GET /orders/*/notes` |
 | `get_order_fields` | `GET /orders/*` |
