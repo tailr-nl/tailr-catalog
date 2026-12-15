@@ -47,3 +47,4 @@ Blogberichten (alleen als de shop de plug-in daarvoor heeft; anders not_found):
 
 Opgevraagd door AI (alleen als de shop de plug-in daarvoor heeft):
 - list_ai_visits geeft per dag, soort bezoeker en pad hoe vaak AI-diensten een pagina ophaalden. Soorten met -user halen een pagina op omdat iemand nu iets vraagt; searchbot bouwt een zoekindex; gptbot en claudebot verzamelen trainingstekst. Houd ze apart als je conclusies trekt. Tel vanaf geteld_sinds; daarvoor is er niets gemeten.
+- set_product_identifiers zet de GTIN/EAN (gtin) en het merk (brand) van één product meteen live. Gebruik alleen een GTIN van de gebruiker of de eigen administratie, nooit een verzonnen nummer. Zoek het merk met list_brands; maak een nieuw merk (create_brand: true) alleen als de gebruiker dat wil. Laat de waarden eerst zien en wacht op een ja.

@@ -16,8 +16,8 @@ Gebaseerd op de openbare REST API van WooCommerce; beschrijvingen zijn eigen tek
 
 | Niveau | Functies |
 | --- | --- |
-| `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, `get_dispatch_plan`, `list_maker_fees`, `list_order_sources`, `get_quote`, `list_posts`, `get_post`, `list_ai_visits`, en voor Apps (API) `list_orders_with_names` |
-| `write` | `create_order`, `create_quote`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `set_dispatch_date`, `update_order_status`, `add_order_note`, `update_product`, `update_product_content`, `save_post`, `publish_post` |
+| `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `list_brands`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, `get_dispatch_plan`, `list_maker_fees`, `list_order_sources`, `get_quote`, `list_posts`, `get_post`, `list_ai_visits`, en voor Apps (API) `list_orders_with_names` |
+| `write` | `create_order`, `create_quote`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `set_dispatch_date`, `update_order_status`, `add_order_note`, `update_product`, `update_product_content`, `set_product_identifiers`, `save_post`, `publish_post` |
 | `admin` | `delete_product` (met bevestiging) |
 
 ## Een bestelling klaarzetten
@@ -174,6 +174,25 @@ Eén verzoek: `POST /products/<id>`. WooCommerce werkt een product met POST net 
 
 Antwoord: `{ id, name, description, short_description, subtitle, date_modified }`, zoals het product daarna in de winkel staat. `subtitle` is `null` als het product geen ondertitel heeft.
 
+## GTIN en merk van een product
+
+Sinds 0.22.0 zet `set_product_identifiers` van één product de GTIN en/of het merk. Google for WooCommerce en Google Shopping lezen de GTIN uit `global_unique_id`.
+
+| Invoer | |
+| --- | --- |
+| `id` | verplicht: het product |
+| `gtin` | tekst van 8, 12, 13 of 14 cijfers (EAN-8, UPC-A, EAN-13, GTIN-14) met geldig GS1-controlecijfer; spaties eromheen vallen weg. `""` maakt hem leeg |
+| `brand` | naam of slug van een bestaand merk (hoofdletters maken niet uit), of zijn id als getal of cijfers. Het product krijgt precies dat ene merk; `""` haalt alle merken weg |
+| `create_brand` | `true`: een merknaam die nog niet bestaat aanmaken. Zonder dit geeft een onbekende naam `not_found` en verandert er niets |
+
+Weglaten laat een veld staan; geef minstens `gtin` of `brand`. Heeft een ander product (of variatie) dezelfde GTIN, dan weigert WooCommerce de hele wijziging: `conflict`, er verandert niets. Hebben twee merken dezelfde naam, dan vraagt de functie om het id.
+
+Verzoeken: eerst het merk opzoeken (`GET /products/brands?search=…`, en vindt dat niets de hele lijst, want WordPress bewaart `&` als `&amp;`; of `GET /products/brands/<id>`), alleen met `create_brand` aanmaken (`POST /products/brands`), daarna één `POST /products/<id>` met alleen `global_unique_id` en/of `brands`. Bewust POST, net als bij `update_product_content`: `PUT /products/{id}` is het verzoek van `update_product`, en een verzoek volgt het recht van de functie die het declareert. Andere velden en meta schrijft de functie niet.
+
+Antwoord: `{ id, gtin, brands: [{ id, name, slug }], date_modified }`, zoals het product daarna in de winkel staat. `gtin` is `null` als het product geen GTIN heeft. Neemt de winkel het merk niet over (bijv. zonder Merken), dan volgt `source_error` met de stand van dat moment.
+
+`list_brands` geeft de merken van de winkel op naam: `{ brands: [{ id, name, slug, count }], complete }`, met `count` het aantal producten. Optioneel `search` (naam of slug bevat). Een winkel zonder Merken (WooCommerce ouder dan 9.6) geeft `not_found`.
+
 ## Persoonsgegevens
 
 De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens: de beheerder kan per installatie alleen strenger maken.
@@ -193,6 +212,8 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 | `list_shipping_options` | `GET /shipping/zones`, `GET /shipping/zones/*/methods` |
 | `get_product` | `GET /products/*`, `GET /products` |
 | `update_product_content` | `POST /products/*` |
+| `set_product_identifiers` | `POST /products/*`, `GET /products/brands`, `GET /products/brands/*`, `POST /products/brands` |
+| `list_brands` | `GET /products/brands` |
 | `list_order_statuses` | `GET /reports/orders/totals` |
 | `list_order_notes` | `GET /orders/*/notes` |
 | `get_order_fields` | `GET /orders/*` |
