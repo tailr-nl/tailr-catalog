@@ -36,14 +36,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Placing a pin works again: the address check no longer failed for every image.",
-      "nl": "Pin plaatsen werkt weer: de controle van het adres keurde niet langer elke afbeelding af."
+      "en": "Pinterest: a clear message when an app with Trial access tries to place a pin, and a new setting to test in Pinterest's sandbox.",
+      "nl": "Pinterest: een duidelijke melding als een app met Trial-toegang een pin wil plaatsen, en een nieuwe instelling om te testen in de sandbox van Pinterest."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "pinterest",
   "name": "Pinterest",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "maturity": "beta",
   "description": {
     "en": "Pinterest (API v5): boards, your own pins, placing a pin with an image from your shop after confirmation, and impressions, saves and clicks per pin or for the account.",
@@ -109,6 +109,22 @@
       "required": false,
       "pattern": "^[a-z0-9.-]+(\\s*,\\s*[a-z0-9.-]+)*$",
       "patternHint": "Domains in lower case, separated by commas, e.g. example.com,cdn.example.com"
+    },
+    {
+      "name": "PINTEREST_API",
+      "label": {
+        "en": "Pinterest API",
+        "nl": "Pinterest-API"
+      },
+      "description": {
+        "en": "api (default): your real account. api-sandbox: Pinterest's test environment, for an app with Trial access; pins there are not on your real account. Changing it signs the connection out: paste the App secret key again and connect again.",
+        "nl": "api (standaard): je echte account. api-sandbox: de testomgeving van Pinterest, voor een app met Trial-toegang; pins komen daar niet op je echte account. Wijzigen meldt de koppeling af: plak de App secret key opnieuw en verbind opnieuw."
+      },
+      "secret": false,
+      "required": true,
+      "default": "api",
+      "pattern": "^(api|api-sandbox)$",
+      "patternHint": "api or api-sandbox"
     }
   ],
   "setup": {
@@ -124,7 +140,7 @@
         "title": "App maken op developers.pinterest.com",
         "instruction": "Log in met het zakelijke Pinterest-account, open My apps en klik op Connect app. Vul de naam in (bijv. Tailr Core), de website van je organisatie en een korte omschrijving, accepteer de voorwaarden en dien de aanvraag in. Pinterest beoordeelt de aanvraag; de app begint met Trial-toegang.",
         "url": "https://developers.pinterest.com/apps/",
-        "note": "Met Trial-toegang zijn pins die via de API worden geplaatst alleen voor jezelf zichtbaar: zo test je veilig. Voor openbare pins vraag je op de pagina van de app Standard-toegang aan; Pinterest vraagt dan een korte video waarin de app een pin plaatst."
+        "note": "Met Trial-toegang kan de app lezen, maar geen pins plaatsen op je echte account: Pinterest weigert dat met 403. Testen kan in de sandbox (instelling Pinterest-API = api-sandbox); die pins komen niet op je echte account. Voor echte pins vraag je op de pagina van de app Standard access aan; Pinterest vraagt dan een korte video waarin de app een pin plaatst (die kun je in de sandbox opnemen)."
       },
       {
         "id": "redirect-uri",
@@ -150,14 +166,14 @@
     "note": "Pinterest API v5 per user and app: org_read 1,000 per minute, org_write (placing pins) 100 per minute, org_analytics 60 per minute, and at most 100 requests per second. With Trial access these are per day instead: 1,000 reads, 300 writes and 1,000 analytics requests, and 1,000 requests per day in total. Check the current limits at developers.pinterest.com/docs/reference/rate-limits."
   },
   "type": "rest",
-  "baseUrl": "https://api.pinterest.com/v5",
+  "baseUrl": "https://{{PINTEREST_API}}.pinterest.com/v5",
   "hosts": [
     "www.pinterest.com"
   ],
   "auth": {
     "type": "oauth2",
     "authorizeUrl": "https://www.pinterest.com/oauth/",
-    "tokenUrl": "https://api.pinterest.com/v5/oauth/token",
+    "tokenUrl": "https://{{PINTEREST_API}}.pinterest.com/v5/oauth/token",
     "scopes": [
       "boards:read",
       "boards:write",

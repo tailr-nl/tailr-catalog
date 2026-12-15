@@ -1,4 +1,4 @@
-import { httpsUrl, idOf, rethrow, shapePin, textMax, type Row } from "./lib/pinterest";
+import { httpsUrl, idOf, rethrow, sandboxSetting, shapePin, textMax, type Row } from "./lib/pinterest";
 
 /**
  * Plaatst één pin met een afbeelding van een adres (media_source image_url) op een eigen bord.
@@ -54,6 +54,13 @@ export default async function createPin(args: Row, ctx: any) {
   try {
     created = (await ctx.request({ method: "POST", path: "/pins", body })).data ?? {};
   } catch (e: any) {
+    // Een app met Trial-toegang mag op api.pinterest.com geen pins maken: Pinterest antwoordt met 403
+    if (Number(e?.status ?? 0) === 403 && sandboxSetting(ctx) !== "api-sandbox") {
+      ctx.fail(
+        "source_auth_failed",
+        "Pinterest refused to create the pin (403). An app with Trial access cannot create pins on api.pinterest.com. Request Standard access for the app on developers.pinterest.com, or set the setting Pinterest API to api-sandbox to test in the sandbox (pins there are not on your real account).",
+      );
+    }
     rethrow(ctx, e, `Board ${boardId}`);
   }
   if (!created!.id) ctx.fail("source_error", "Pinterest did not return the id of the new pin");
