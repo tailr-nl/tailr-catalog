@@ -20,7 +20,7 @@ export function makeCtx(opts: { vars?: Record<string, string>; now?: string; rou
     fail(code: string, message: string): never {
       throw new Fail(code, message);
     },
-    async request(req: { method: string; path: string; query?: any; body?: any }) {
+    async request(req: { method: string; path: string; query?: any; body?: any; headers?: any; responseType?: string }) {
       requests.push(req);
       const route = opts.routes[`${req.method} ${req.path}`];
       if (route === undefined) {
@@ -35,6 +35,11 @@ export function makeCtx(opts: { vars?: Record<string, string>; now?: string; rou
         e.status = data.__status;
         e.data = data.body;
         throw e;
+      }
+      if (data && data.__base64 !== undefined) {
+        // Binair antwoord (ctx.request responseType "base64", tailr-core#495); __oldCore: zoals een core zonder die optie
+        if (data.__oldCore) return { status: 200, headers: data.__headers ?? {}, data: "%PDF-\ufffd\ufffd" };
+        return { status: 200, headers: data.__headers ?? {}, data: data.__base64, size: Buffer.from(data.__base64, "base64").length };
       }
       if (data && data.__headers) return { status: 200, headers: data.__headers, data: data.data };
       return { status: 200, headers: {}, data };

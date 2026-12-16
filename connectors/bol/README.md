@@ -44,6 +44,7 @@ Tailr Core haalt zelf een token bij `https://login.bol.com/token` (OAuth2 client
 | `get_return` | read | Eén retour met de opmerking van de klant en de klant als schuilnaam. |
 | `list_invoices` (code) | read | Facturen over hooguit 31 dagen (standaard vier weken), met bedragen. |
 | `get_invoice` (code) | read | Eén factuur: het UBL-formaat van bol compact, met totalen en regels per soort. |
+| `get_invoice_pdf` (code, alleen API) | read | Eén factuur als pdf (base64, hooguit 700 kB), voor een app die hem doorstuurt, zoals de werkplek naar de scanservice van Exact. De AI ziet deze functie niet. Vraagt een Tailr Core met binaire antwoorden (tailr-core#495); een oudere geeft een duidelijke fout. |
 | `get_invoice_specification` (code) | read | Transacties van een factuur, met totalen per soort, bestelling of EAN. |
 | `get_commission` | read | Commissie voor een EAN bij een verkoopprijs, met tijdelijke kortingen. |
 | `get_offer_insights` | read | Bezoekers en koopblokpercentage per aanbieding, per dag, week of maand. |
@@ -125,7 +126,7 @@ bol stelt per endpoint een eigen limiet in, van 9 per minuut (factuurspecificati
 - `get_content_upload_report`: `GET /retailer/content/upload-report/*`; `get_catalog_product`: `GET /retailer/content/catalog-products/*`; `get_chunk_recommendations`: `POST /retailer/content/chunk-recommendations`.
 - `get_product_ratings`: `GET /retailer/products/*/ratings`, één verzoek.
 - `list_orders`: `GET /retailer/orders` en hooguit 50 keer `GET /retailer/orders/*`.
-- `list_invoices`, `get_invoice`, `get_invoice_specification`: `GET /retailer/invoices`, `/retailer/invoices/*` en `/retailer/invoices/*/specification`.
+- `list_invoices`, `get_invoice`, `get_invoice_pdf`, `get_invoice_specification`: `GET /retailer/invoices`, `/retailer/invoices/*` en `/retailer/invoices/*/specification`.
 - Ids uit de invoer (offer-id, factuurnummer, EAN, economische operator, leverprofiel, upload-id) worden gecontroleerd op een vast patroon, zodat het pad niet kan veranderen. De code ziet het secret en het token niet.
 
 ## Persoonsgegevens
