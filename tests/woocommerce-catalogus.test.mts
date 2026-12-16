@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import ensureClass from "../connectors/woocommerce/tools/ensure_catalog_shipping_class.ts";
+const ensureClass = (await import(new URL("../connectors/woocommerce/tools/ensure_catalog_shipping_class.ts", import.meta.url).href)).default;
 import { prepare, read, update } from "../connectors/woocommerce/tools/lib/catalogus.ts";
 
 const key = "werkplek-" + "0".repeat(32) + "-v12";

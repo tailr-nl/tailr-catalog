@@ -2854,6 +2854,10 @@
         "nl": "Verzendklasse koppelen",
         "en": "Ensure catalogue shipping class"
       },
+      "summary": {
+        "nl": "Zoekt een verzendklasse op slug en maakt deze zo nodig aan.",
+        "en": "Find a shipping class by slug and create it if missing."
+      },
       "description": "Vindt de verzendklasse op slug of maakt de klasse aan. Schrijft geen verzendtarieven.",
       "version": "0.1.0",
       "level": "write",
