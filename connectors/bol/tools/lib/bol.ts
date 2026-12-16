@@ -131,6 +131,24 @@ export async function get(ctx: any, path: string, query: Row | undefined, accept
 }
 
 /**
+ * Een GET naar bol die een bestand teruggeeft (bijv. een factuur als pdf). Vraagt Tailr Core om het
+ * antwoord als base64 (`responseType: "base64"`, vanaf de core-release met tailr-core#495).
+ * Een oudere core kent die optie niet en geeft dan kapotte tekst zonder `size`: dan een duidelijke fout.
+ */
+export async function getFile(ctx: any, path: string, accept: string): Promise<{ data: string; size: number; contentType: string }> {
+  let res: any;
+  try {
+    res = await ctx.request({ method: "GET", path, headers: { accept }, responseType: "base64" });
+  } catch (e: any) {
+    rethrow(ctx, e);
+  }
+  if (typeof res?.size !== "number" || typeof res?.data !== "string") {
+    ctx.fail("script_error", "This Tailr Core cannot fetch files yet (binary responses need a newer release). Ask the administrator to update Tailr Core.");
+  }
+  return { data: res.data, size: res.size, contentType: headerOf(res.headers, "content-type") ?? accept };
+}
+
+/**
  * Een schrijfverzoek (POST, PATCH) naar bol. Content-Type en Accept zijn het mediatype van de
  * versie; bol weigert een gewone application/json.
  */

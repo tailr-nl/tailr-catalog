@@ -13,6 +13,7 @@ const getReasons = (await import(tools + "get_not_for_sale_reasons.ts")).default
 const listOrders = (await import(tools + "list_orders.ts")).default;
 const listInvoices = (await import(tools + "list_invoices.ts")).default;
 const getInvoice = (await import(tools + "get_invoice.ts")).default;
+const getInvoicePdf = (await import(tools + "get_invoice_pdf.ts")).default;
 const getSpec = (await import(tools + "get_invoice_specification.ts")).default;
 const createOffer = (await import(tools + "create_offer.ts")).default;
 const updateOffer = (await import(tools + "update_offer.ts")).default;
@@ -256,6 +257,25 @@ assert.deepEqual(r.totals, { line_total: -76.45, amount_excl_vat: -76.45, amount
 assert.deepEqual(r.lines[1], { id: "4500022543921#COMMISSION", type: "COMMISSION", description: "Bemiddelingsbijdrage", quantity: 1, amount_excl_vat: 13.5, vat_percent: 21, vat_amount: 2.85 });
 assert.ok(!JSON.stringify(r).includes("Teststraat"));
 await fails(getInvoice({ invoice_id: "45/../1" }, ctx), "invalid_input");
+
+// --- get_invoice_pdf: het bestand als base64, met de pdf-Accept, alleen voor apps
+{
+  const pdf = Buffer.from("%PDF-1.4\n\xff\xfe binair \x00\x80", "latin1");
+  const m = makeCtx({ routes: { "GET /retailer/invoices/4500022543921": { __base64: pdf.toString("base64"), __headers: { "content-type": "application/pdf" } } } });
+  const p = await getInvoicePdf({ invoice_id: "4500022543921" }, m.ctx);
+  assert.equal(m.requests[0].headers.accept, "application/vnd.retailer.v10+pdf");
+  assert.equal(m.requests[0].responseType, "base64");
+  assert.equal(p.file_name, "bol-factuur-4500022543921.pdf");
+  assert.equal(p.size, pdf.length);
+  assert.ok(Buffer.from(p.file_base64, "base64").equals(pdf));
+  await fails(getInvoicePdf({ invoice_id: "45/../1" }, m.ctx), "invalid_input");
+  const oud = makeCtx({ routes: { "GET /retailer/invoices/1": { __base64: "", __oldCore: true } } });
+  await fails(getInvoicePdf({ invoice_id: "1" }, oud.ctx), "script_error", /newer release/);
+  const geen = makeCtx({ routes: { "GET /retailer/invoices/2": { __base64: Buffer.from("<html>").toString("base64") } } });
+  await fails(getInvoicePdf({ invoice_id: "2" }, geen.ctx), "upstream_error");
+  const groot = makeCtx({ routes: { "GET /retailer/invoices/3": { __base64: Buffer.concat([Buffer.from("%PDF-"), Buffer.alloc(800 * 1024)]).toString("base64") } } });
+  await fails(getInvoicePdf({ invoice_id: "3" }, groot.ctx), "response_too_large");
+}
 
 // --- get_invoice_specification: samenvatting per soort, bestelling, filters
 r = await getSpec({ invoice_id: "4500022543921" }, ctx);
@@ -754,3 +774,4 @@ for (const t of [...manifest.tools, ...manifest.scripts]) {
 for (const name of ["create_offer", "update_offer", "list_economic_operators", "list_delivery_profiles", "submit_product_content", "get_content_upload_report", "get_catalog_product", "get_chunk_recommendations", "get_product_ratings"]) assert.ok(manifest.scripts.some((t: any) => t.name === name), `${name} missing`);
 const index = JSON.parse(readFileSync(new URL("../index.json", base), "utf8"));
 assert.equal(index.adapters.find((a: any) => a.id === "bol")?.version, manifest.version);
+assert.equal(manifest.scripts.find((t: any) => t.name === "get_invoice_pdf")?.audience, "api", "get_invoice_pdf is alleen voor apps");

@@ -71,7 +71,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "bol",
   "name": "bol",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "maturity": "beta",
   "description": {
     "en": "bol (Retailer API v10 and Offer API v11): offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Creates offers and changes price, stock, delivery time and more, and submits product content (title, description, attributes, images), after confirmation. Reads the catalog content and the customer ratings of an EAN, the upload report of a content submission and bol's suggested product group. Without customer names or addresses in lists.",
@@ -1618,6 +1618,41 @@
       "version": "0.1.0",
       "level": "read",
       "file": "tools/get_invoice.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/retailer/invoices/*"
+        }
+      ],
+      "params": {
+        "invoice_id": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "invoice_id uit list_invoices"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "get_invoice_pdf",
+      "title": {
+        "nl": "Factuur als pdf",
+        "en": "Invoice as pdf"
+      },
+      "summary": {
+        "nl": "Eén factuur van bol als pdf-bestand, voor een app die hem doorstuurt (bijv. naar Exact).",
+        "en": "One bol invoice as a pdf file, for an app that forwards it (e.g. to Exact)."
+      },
+      "description": "Eén factuur (invoice_id uit list_invoices) als pdf, zoals in het verkoopaccount van bol. Antwoord: invoice_id, file_name (bol-factuur-<id>.pdf), content_type, size (bytes) en file_base64. Hooguit 700 kB. Alleen voor Apps (API): een bestand gaat niet naar de AI. Vraagt een Tailr Core die binaire antwoorden kent (ctx.request responseType base64).",
+      "version": "0.1.0",
+      "level": "read",
+      "audience": "api",
+      "file": "tools/get_invoice_pdf.ts",
       "uses": [],
       "requests": [
         {
