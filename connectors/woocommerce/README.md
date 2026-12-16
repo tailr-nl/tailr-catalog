@@ -311,3 +311,15 @@ Productcategoriefuncties geven `menu_order` terug. Met `update_product_category`
 De code ziet de sleutel niet: Tailr Core voegt de login toe. Bedragen worden met exacte decimalen gerekend.
 
 Sinds 0.19.0 geeft `get_order_contact` het e-mailadres en de voornaam van de klant bij één bestelling, alleen voor apps en tools (API), nooit voor de AI. Bedoeld voor een app die klantmails klaarzet (zoals de reviewvraag of een herinnering), die de gebruiker zelf verstuurt.
+
+
+### Catalogusbeheer van de Werkplek (0.29.0)
+
+`get_catalog_item` leest een gewoon product of een variant met `product_id` als ouder.
+`prepare_catalog_item` reserveert een concept met een unieke, herbruikbare Werkplek-SKU.
+Sla de WooCommerce-ID op vóór `update_catalog_item` de definitieve SKU wijzigt.
+`update_catalog_item` laat alleen bekende handelsvelden door en leest de kaart terug.
+De prijsweergave wordt apart gecontroleerd met `get_catalog_pricing_support`.
+Voor actieprijzen, de landenmatrix en algemene levertijd staan bijbehorende WordPress-plug-ins in de Werkplek-integraties.
+`get_store_shipping_matrix` en `set_store_shipping_matrix` lezen, testen en activeren de gecontroleerde matrix.
+`get_store_lead_time` en `set_store_lead_time` lezen en zetten de algemene levertijd.

@@ -44,7 +44,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.28.0",
+  "version": "0.29.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -153,6 +153,23 @@
     "testWith": "list_products"
   },
   "tools": [
+    {
+      "name": "get_catalog_pricing_support",
+      "title": {
+        "nl": "Actieprijsondersteuning controleren",
+        "en": "Check promotion reference price support"
+      },
+      "summary": {
+        "nl": "Controleert of de winkel referentieprijzen kan tonen.",
+        "en": "Checks whether the store renders promotion reference prices."
+      },
+      "description": "Leest de versie van de WooCommerce-ondersteuning voor referentieprijzen.",
+      "audience": "api",
+      "level": "read",
+      "method": "GET",
+      "path": "/kph/actieprijzen",
+      "params": {}
+    },
     {
       "name": "list_orders",
       "title": {
@@ -2683,6 +2700,350 @@
       "limits": {
         "maxCalls": 1,
         "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "get_store_lead_time",
+      "title": {
+        "nl": "Algemene winkellevertijd",
+        "en": "Store-wide lead time"
+      },
+      "summary": {
+        "nl": "Leest de algemene levertijd van de WooCommerce-winkel.",
+        "en": "Reads the store-wide WooCommerce lead time."
+      },
+      "description": "Route van de winkelplug-in KPH Algemene levertijd. Antwoord: choice en label. Een onbekende oude instelling geeft choice null.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_store_lead_time.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/kph/levertijd"
+        }
+      ],
+      "params": {},
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "set_store_lead_time",
+      "title": {
+        "nl": "Algemene winkellevertijd wijzigen",
+        "en": "Set store-wide lead time"
+      },
+      "summary": {
+        "nl": "Wijzigt de algemene levertijd van de WooCommerce-winkel.",
+        "en": "Updates the store-wide WooCommerce lead time."
+      },
+      "description": "Route van de winkelplug-in KPH Algemene levertijd. Antwoord: choice en label. Controleer na schrijven de klantweergave via get_store_lead_time.",
+      "version": "0.1.0",
+      "level": "write",
+      "file": "tools/set_store_lead_time.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/kph/levertijd"
+        }
+      ],
+      "params": {
+        "choice": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "2-5d",
+            "1-2w",
+            "2-3w",
+            "3-4w",
+            "4-5w"
+          ],
+          "description": "Levertijdkeuze: 2–5 werkdagen, 1–2, 2–3, 3–4 of 4–5 weken."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "get_store_shipping_matrix",
+      "title": {
+        "nl": "Landenmatrix uitlezen",
+        "en": "Read shipping matrix"
+      },
+      "summary": {
+        "nl": "Landenmatrix uitlezen.",
+        "en": "Read shipping matrix."
+      },
+      "description": "Landenmatrix van KPH Landentarieven, met een aparte voorbereide en actieve revisie en Woo-btw-controle.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_store_shipping_matrix.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/kph/landentarieven"
+        }
+      ],
+      "params": {},
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "set_store_shipping_matrix",
+      "title": {
+        "nl": "Landenmatrix publiceren",
+        "en": "Publish shipping matrix"
+      },
+      "summary": {
+        "nl": "Landenmatrix publiceren.",
+        "en": "Publish shipping matrix."
+      },
+      "description": "Landenmatrix van KPH Landentarieven, met een aparte voorbereide en actieve revisie en Woo-btw-controle.",
+      "version": "0.1.0",
+      "level": "write",
+      "file": "tools/set_store_shipping_matrix.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/kph/landentarieven"
+        }
+      ],
+      "params": {
+        "command": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "stage",
+            "activate",
+            "deactivate"
+          ],
+          "description": "Voorbereiden, de voorbereide revisie activeren, of het actieve beleid uitschakelen."
+        },
+        "configuration": {
+          "in": "body",
+          "type": "object",
+          "required": false,
+          "description": "Matrix met revision, oss, countries, classes en rates. Verplicht bij stage en activate."
+        },
+        "expectedActiveRevision": {
+          "in": "body",
+          "type": "integer",
+          "required": false,
+          "description": "Actieve revisie zoals teruggelezen. Voor deactivate."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "ensure_catalog_shipping_class",
+      "title": {
+        "nl": "Verzendklasse koppelen",
+        "en": "Ensure catalogue shipping class"
+      },
+      "description": "Vindt de verzendklasse op slug of maakt de klasse aan. Schrijft geen verzendtarieven.",
+      "version": "0.1.0",
+      "level": "write",
+      "audience": "api",
+      "file": "tools/ensure_catalog_shipping_class.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/products/shipping_classes"
+        },
+        {
+          "method": "POST",
+          "path": "/products/shipping_classes"
+        }
+      ],
+      "params": {
+        "slug": {
+          "in": "body",
+          "type": "string",
+          "required": true
+        },
+        "name": {
+          "in": "body",
+          "type": "string",
+          "required": true
+        }
+      },
+      "limits": {
+        "maxCalls": 11,
+        "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "get_catalog_item",
+      "title": {
+        "nl": "Catalogusproduct of -variant lezen",
+        "en": "Read a catalogue product or variation"
+      },
+      "summary": {
+        "nl": "Catalogusproduct of -variant lezen",
+        "en": "Read a catalogue product or variation"
+      },
+      "description": "Catalogusproduct of -variant lezen.",
+      "audience": "api",
+      "level": "read",
+      "file": "tools/catalogus_read.ts",
+      "params": {
+        "id": {
+          "in": "body",
+          "type": "integer",
+          "required": true
+        },
+        "product_id": {
+          "in": "body",
+          "type": "integer"
+        }
+      },
+      "version": "0.1.0",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/products/*"
+        },
+        {
+          "method": "GET",
+          "path": "/products/*/variations/*"
+        }
+      ],
+      "limits": {
+        "maxCalls": 2,
+        "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "prepare_catalog_item",
+      "title": {
+        "nl": "Catalogusproduct of -variant als concept klaarzetten",
+        "en": "Prepare a draft catalogue product or variation"
+      },
+      "summary": {
+        "nl": "Catalogusproduct of -variant als concept klaarzetten",
+        "en": "Prepare a draft catalogue product or variation"
+      },
+      "description": "Catalogusproduct of -variant als concept klaarzetten.",
+      "audience": "api",
+      "level": "write",
+      "file": "tools/catalogus_prepare.ts",
+      "params": {
+        "key": {
+          "in": "body",
+          "type": "string",
+          "required": true
+        },
+        "product_id": {
+          "in": "body",
+          "type": "integer"
+        },
+        "name": {
+          "in": "body",
+          "type": "string"
+        },
+        "type": {
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "simple",
+            "variable"
+          ]
+        }
+      },
+      "version": "0.1.0",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/products"
+        },
+        {
+          "method": "GET",
+          "path": "/products/*/variations"
+        },
+        {
+          "method": "POST",
+          "path": "/products"
+        },
+        {
+          "method": "POST",
+          "path": "/products/*/variations"
+        }
+      ],
+      "limits": {
+        "maxCalls": 21,
+        "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "update_catalog_item",
+      "title": {
+        "nl": "Catalogusproduct of -variant wijzigen",
+        "en": "Update a catalogue product or variation"
+      },
+      "summary": {
+        "nl": "Catalogusproduct of -variant wijzigen",
+        "en": "Update a catalogue product or variation"
+      },
+      "description": "Catalogusproduct of -variant wijzigen.",
+      "audience": "api",
+      "level": "write",
+      "file": "tools/catalogus_update.ts",
+      "params": {
+        "id": {
+          "in": "body",
+          "type": "integer",
+          "required": true
+        },
+        "product_id": {
+          "in": "body",
+          "type": "integer"
+        },
+        "fields": {
+          "in": "body",
+          "type": "object",
+          "required": true
+        }
+      },
+      "version": "0.1.0",
+      "uses": [],
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/products/*"
+        },
+        {
+          "method": "PUT",
+          "path": "/products/*/variations/*"
+        },
+        {
+          "method": "GET",
+          "path": "/products/*"
+        },
+        {
+          "method": "GET",
+          "path": "/products/*/variations/*"
+        }
+      ],
+      "limits": {
+        "maxCalls": 2,
+        "timeoutSeconds": 60
       }
     },
     {
