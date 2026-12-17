@@ -58,6 +58,16 @@ Tailr Core haalt zelf een token bij `https://login.bol.com/token` (OAuth2 client
 
 Niet opgenomen: een aanbieding verwijderen, staffelprijzen zetten, refurbished-aanbiedingen, het datamodel van bol per productgroep (zie *Productcontent*), productfamilies, zendingen en retouren afhandelen, economische operatoren of leverprofielen aanmaken, FBB-voorraad en -inzendingen, verzendlabels (PDF), advertenties en abonnementen op meldingen.
 
+## Bestaande aanbiedingen herkennen na een migratie
+
+Stel dat je winkel na een migratie geen lokaal publicatierecord meer heeft voor een artikel van € 29,95. Controleer eerst of de aanbieding al bij bol bestaat. Dat kan volledig met leesrechten.
+
+1. Roep `list_offers` aan met `{"ean":["8712345678906"]}`. Laat het filter `for_sale` weg, zodat je ook offline aanbiedingen vindt. Geef bij een volgende pagina de waarde van `next_cursor` mee als `cursor` en behoud het EAN-filter.
+2. Vergelijk per resultaat de EAN, de staat (`condition`) en de eigen referentie (`reference`) met je artikel. Controleer de stukprijs (`price`) en de verkoopstatus per land (`for_sale`).
+3. Vind je één passende aanbieding met `price: 29.95`, `for_sale.NL: true` en `for_sale.BE: false`? Dan bestaat de aanbieding al en is ze in Nederland te koop. Met `get_offer` en de gevonden `offer_id` kun je nagaan waarom ze in België offline staat.
+
+Bewaar bij een eenduidige match de bestaande `offer_id` in je eigen administratie. Een afwijkende prijs of een offline status is geen reden om opnieuw te publiceren. Controleer onduidelijke of ontbrekende matches handmatig voordat je `create_offer` gebruikt.
+
 ## Schrijven
 
 `create_offer` en `update_offer` hebben niveau `write` en `confirmationRequired: "ai"`: roept de AI ze aan, dan bevestigt de gebruiker elke aanroep in Tailr Core. Een eigen app (zoals de werkplek) die de beheerder voor precies deze functie op *Toestaan* zette, voert ze direct uit en zorgt zelf voor de bevestiging.
