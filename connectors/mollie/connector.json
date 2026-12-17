@@ -26,14 +26,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Selected names can be requested one record at a time under your administrator policy. Administrative actions require confirmation.",
-      "nl": "Bepaalde namen kunnen per record worden opgevraagd volgens het beheerbeleid. Beheeracties vereisen bevestiging."
+      "en": "Payment lists and order searches verify live/test mode. Payment responses omit webhook URLs. list_payments now returns the list under data.",
+      "nl": "Betaallijsten en orderzoekopdrachten controleren de test- of livemodus. Webhook-URL’s worden bij betalingen weggelaten. De lijst van list_payments staat nu onder data."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "mollie",
   "name": "Mollie",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "description": {
     "en": "Payments, refunds, customers, mandates, subscriptions, payment links, invoices, settlements and balances from Mollie. Personal data uses pseudonyms by default; selected names can be shared under your administrator policy.",
     "nl": "Betalingen, terugbetalingen, klanten, machtigingen, abonnementen, betaallinks, facturen, uitbetalingen en saldi uit Mollie. Persoonsgegevens krijgen standaard schuilnamen; bepaalde namen kunnen volgens het beheerbeleid gedeeld worden."
@@ -172,9 +172,45 @@
         "en": "Finds the payments for an order number."
       },
       "description": "Zoekt de betalingen (tr_…) bij een ordernummer in de omschrijving (heel woord: 10434 is niet 104345). Doorzoekt de 1000 nieuwste betalingen; complete=false als de order ouder kan zijn.",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "level": "read",
       "file": "tools/find_payments.ts",
+      "uses": [
+        "list_payments"
+      ],
+      "requests": [],
+      "params": {
+        "order": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Ordernummer, bijv. 10434"
+        },
+        "testmode": {
+          "in": "body",
+          "type": "boolean",
+          "required": false,
+          "description": "true voor testbetalingen, false of weggelaten voor live. Bij een afwijkende modus wordt de hele pagina geweigerd."
+        }
+      },
+      "limits": {
+        "maxCalls": 12
+      }
+    },
+    {
+      "name": "list_payments",
+      "title": {
+        "nl": "Betalingen",
+        "en": "Payments"
+      },
+      "summary": {
+        "nl": "Betalingen, nieuwste eerst, zonder gegevens van de betaler.",
+        "en": "Payments, newest first, without payer details."
+      },
+      "description": "Betalingen (tr_…), nieuwste eerst, met bedrag, status, methode, omschrijving en data. Naam, rekeningnummer, kaarthouder en adressen van de betaler zijn weggelaten; die zie je bij één betaling met get_payment. Zoeken op ordernummer: find_payments. Resultaat in data._embedded.payments. Gebruik testmode: true voor testbetalingen.",
+      "level": "read",
+      "version": "1.0.0",
+      "file": "tools/list_payments.ts",
       "uses": [],
       "requests": [
         {
@@ -183,15 +219,49 @@
         }
       ],
       "params": {
-        "order": {
+        "from": {
           "in": "body",
           "type": "string",
-          "required": true,
-          "description": "Ordernummer, bijv. 10434"
+          "required": false,
+          "description": "Begin de lijst bij dit id. Voor de volgende pagina: het id uit _links.next."
+        },
+        "limit": {
+          "in": "body",
+          "type": "integer",
+          "required": false,
+          "description": "Aantal per pagina, 1 tot 250 (standaard 50)."
+        },
+        "sort": {
+          "in": "body",
+          "type": "string",
+          "required": false,
+          "description": "desc = nieuwste eerst (standaard), asc = oudste eerst.",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        },
+        "profileId": {
+          "in": "body",
+          "type": "string",
+          "required": false,
+          "description": "Profiel (pfl_…). Wordt automatisch ingevuld als de koppeling een profiel heeft."
+        },
+        "testmode": {
+          "in": "body",
+          "type": "boolean",
+          "required": false,
+          "description": "true voor testbetalingen, false of weggelaten voor live. Bij een afwijkende modus wordt de hele pagina geweigerd."
+        },
+        "idempotency_key": {
+          "in": "body",
+          "type": "string",
+          "required": false,
+          "description": "Eigen unieke sleutel (UUID v4). Geef bij een nieuwe poging dezelfde sleutel mee: Mollie voert het verzoek dan maar één keer uit."
         }
       },
       "limits": {
-        "maxCalls": 12
+        "maxCalls": 1
       }
     }
   ],
@@ -669,6 +739,7 @@
       "transform": {
         "exclude": [
           "_embedded.payments._links",
+          "_embedded.payments.webhookUrl",
           "_embedded.payments.details.consumerName",
           "_embedded.payments.details.consumerAccount",
           "_embedded.payments.details.cardHolder",
@@ -736,6 +807,7 @@
       "transform": {
         "exclude": [
           "_embedded.captures._links",
+          "_embedded.captures._embedded.payment.webhookUrl",
           "_embedded.captures._embedded.payment.details.consumerName",
           "_embedded.captures._embedded.payment.details.consumerAccount",
           "_embedded.captures._embedded.payment.details.cardHolder",
@@ -803,6 +875,7 @@
       "transform": {
         "exclude": [
           "_embedded.refunds._links",
+          "_embedded.refunds._embedded.payment.webhookUrl",
           "_embedded.refunds._embedded.payment.details.consumerName",
           "_embedded.refunds._embedded.payment.details.consumerAccount",
           "_embedded.refunds._embedded.payment.details.cardHolder",
@@ -877,6 +950,7 @@
       "transform": {
         "exclude": [
           "_embedded.chargebacks._links",
+          "_embedded.chargebacks._embedded.payment.webhookUrl",
           "_embedded.chargebacks._embedded.payment.details.consumerName",
           "_embedded.chargebacks._embedded.payment.details.consumerAccount",
           "_embedded.chargebacks._embedded.payment.details.cardHolder",
@@ -2357,6 +2431,7 @@
       "transform": {
         "exclude": [
           "_embedded.entity._links",
+          "_embedded.entity.webhookUrl",
           "_embedded.entity.details.consumerName",
           "_embedded.entity.details.consumerAccount",
           "_embedded.entity.details.cardHolder",
@@ -2631,85 +2706,6 @@
           "description": "Eigen unieke sleutel (UUID v4). Geef bij een nieuwe poging dezelfde sleutel mee: Mollie voert het verzoek dan maar één keer uit.",
           "apiName": "idempotency-key"
         }
-      }
-    },
-    {
-      "name": "list_payments",
-      "title": {
-        "nl": "Betalingen",
-        "en": "Payments"
-      },
-      "summary": {
-        "nl": "Betalingen, nieuwste eerst, zonder gegevens van de betaler.",
-        "en": "Payments, newest first, without payer details."
-      },
-      "description": "Betalingen (tr_…), nieuwste eerst, met bedrag, status, methode, omschrijving en data. Naam, rekeningnummer, kaarthouder en adressen van de betaler zijn weggelaten; die zie je bij één betaling met get_payment. Zoeken op ordernummer: find_payments.",
-      "level": "read",
-      "method": "GET",
-      "path": "/payments",
-      "params": {
-        "from": {
-          "in": "query",
-          "type": "string",
-          "required": false,
-          "description": "Begin de lijst bij dit id. Voor de volgende pagina: het id uit _links.next.",
-          "apiName": "from"
-        },
-        "limit": {
-          "in": "query",
-          "type": "integer",
-          "required": false,
-          "description": "Aantal per pagina, 1 tot 250 (standaard 50).",
-          "apiName": "limit"
-        },
-        "sort": {
-          "in": "query",
-          "type": "string",
-          "required": false,
-          "description": "desc = nieuwste eerst (standaard), asc = oudste eerst.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "apiName": "sort"
-        },
-        "profileId": {
-          "in": "query",
-          "type": "string",
-          "required": false,
-          "description": "Profiel (pfl_…). Wordt automatisch ingevuld als de koppeling een profiel heeft.",
-          "apiName": "profileId",
-          "default": "{{PROFILE_ID}}"
-        },
-        "testmode": {
-          "in": "query",
-          "type": "boolean",
-          "required": false,
-          "description": "true = testgegevens in plaats van live. Werkt alleen als het token ook test mag.",
-          "apiName": "testmode"
-        },
-        "idempotency_key": {
-          "in": "header",
-          "type": "string",
-          "required": false,
-          "description": "Eigen unieke sleutel (UUID v4). Geef bij een nieuwe poging dezelfde sleutel mee: Mollie voert het verzoek dan maar één keer uit.",
-          "apiName": "idempotency-key"
-        }
-      },
-      "transform": {
-        "exclude": [
-          "_embedded.payments._links",
-          "_embedded.payments.details.consumerName",
-          "_embedded.payments.details.consumerAccount",
-          "_embedded.payments.details.cardHolder",
-          "_embedded.payments.details.cardNumber",
-          "_embedded.payments.details.cardFingerprint",
-          "_embedded.payments.details.paypalPayerId",
-          "_embedded.payments.details.shippingAddress",
-          "_embedded.payments.billingAddress",
-          "_embedded.payments.shippingAddress"
-        ],
-        "onError": "fail"
       }
     },
     {
@@ -3426,6 +3422,12 @@
           "description": "Betaalterminal (term_…) waarop de klant betaalt, bij method pointofsale.",
           "apiName": "terminalId"
         }
+      },
+      "transform": {
+        "exclude": [
+          "webhookUrl"
+        ],
+        "onError": "fail"
       }
     },
     {
@@ -3600,6 +3602,12 @@
           }
         },
         "additionalProperties": true
+      },
+      "transform": {
+        "exclude": [
+          "webhookUrl"
+        ],
+        "onError": "fail"
       }
     },
     {
@@ -3866,6 +3874,12 @@
           "description": "E-mailadres voor de betaalinstructies bij overboeking.",
           "apiName": "billingEmail"
         }
+      },
+      "transform": {
+        "exclude": [
+          "webhookUrl"
+        ],
+        "onError": "fail"
       }
     },
     {
@@ -3905,7 +3919,13 @@
           "apiName": "testmode"
         }
       },
-      "confirmationRequired": true
+      "confirmationRequired": true,
+      "transform": {
+        "exclude": [
+          "webhookUrl"
+        ],
+        "onError": "fail"
+      }
     },
     {
       "name": "release_authorization",
@@ -5344,6 +5364,7 @@
       "transform": {
         "exclude": [
           "_embedded.refunds._links",
+          "_embedded.refunds._embedded.payment.webhookUrl",
           "_embedded.refunds._embedded.payment.details.consumerName",
           "_embedded.refunds._embedded.payment.details.consumerAccount",
           "_embedded.refunds._embedded.payment.details.cardHolder",
@@ -5542,6 +5563,7 @@
       },
       "transform": {
         "exclude": [
+          "_embedded.payment.webhookUrl",
           "_embedded.payment.details.consumerName",
           "_embedded.payment.details.consumerAccount",
           "_embedded.payment.details.cardHolder",
@@ -5674,6 +5696,7 @@
       "transform": {
         "exclude": [
           "_embedded.refunds._links",
+          "_embedded.refunds._embedded.payment.webhookUrl",
           "_embedded.refunds._embedded.payment.details.consumerName",
           "_embedded.refunds._embedded.payment.details.consumerAccount",
           "_embedded.refunds._embedded.payment.details.cardHolder",
@@ -5748,6 +5771,7 @@
       "transform": {
         "exclude": [
           "_embedded.chargebacks._links",
+          "_embedded.chargebacks._embedded.payment.webhookUrl",
           "_embedded.chargebacks._embedded.payment.details.consumerName",
           "_embedded.chargebacks._embedded.payment.details.consumerAccount",
           "_embedded.chargebacks._embedded.payment.details.cardHolder",
@@ -5814,6 +5838,7 @@
       },
       "transform": {
         "exclude": [
+          "_embedded.payment.webhookUrl",
           "_embedded.payment.details.consumerName",
           "_embedded.payment.details.consumerAccount",
           "_embedded.payment.details.cardHolder",
@@ -5900,6 +5925,7 @@
       "transform": {
         "exclude": [
           "_embedded.chargebacks._links",
+          "_embedded.chargebacks._embedded.payment.webhookUrl",
           "_embedded.chargebacks._embedded.payment.details.consumerName",
           "_embedded.chargebacks._embedded.payment.details.consumerAccount",
           "_embedded.chargebacks._embedded.payment.details.cardHolder",
@@ -5974,6 +6000,7 @@
       "transform": {
         "exclude": [
           "_embedded.captures._links",
+          "_embedded.captures._embedded.payment.webhookUrl",
           "_embedded.captures._embedded.payment.details.consumerName",
           "_embedded.captures._embedded.payment.details.consumerAccount",
           "_embedded.captures._embedded.payment.details.cardHolder",
@@ -6115,6 +6142,7 @@
       },
       "transform": {
         "exclude": [
+          "_embedded.payment.webhookUrl",
           "_embedded.payment.details.consumerName",
           "_embedded.payment.details.consumerAccount",
           "_embedded.payment.details.cardHolder",
@@ -7250,6 +7278,7 @@
       "transform": {
         "exclude": [
           "_embedded.payments._links",
+          "_embedded.payments.webhookUrl",
           "_embedded.payments.details.consumerName",
           "_embedded.payments.details.consumerAccount",
           "_embedded.payments.details.cardHolder",
@@ -8211,6 +8240,7 @@
       "transform": {
         "exclude": [
           "_embedded.payments._links",
+          "_embedded.payments.webhookUrl",
           "_embedded.payments.details.consumerName",
           "_embedded.payments.details.consumerAccount",
           "_embedded.payments.details.cardHolder",
@@ -8932,7 +8962,13 @@
           "apiName": "terminalId"
         }
       },
-      "confirmationRequired": true
+      "confirmationRequired": true,
+      "transform": {
+        "exclude": [
+          "webhookUrl"
+        ],
+        "onError": "fail"
+      }
     },
     {
       "name": "list_mandates",
@@ -9870,6 +9906,7 @@
       "transform": {
         "exclude": [
           "_embedded.payments._links",
+          "_embedded.payments.webhookUrl",
           "_embedded.payments.details.consumerName",
           "_embedded.payments.details.consumerAccount",
           "_embedded.payments.details.cardHolder",

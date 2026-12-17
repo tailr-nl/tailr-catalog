@@ -14,6 +14,12 @@ Gebaseerd op de openbare API van Mollie; beschrijvingen zijn eigen tekst.
 4. Tailr Core test de verbinding met *Saldo* (`get_balance`).
 5. Geef elke rol het niveau dat past: lezen, schrijven of beheer.
 
+## Overstappen naar 3.0.0
+
+`list_payments` is nu een code-functie. Lees in apps de betalingen uit `data._embedded.payments` en de volgende pagina uit `data._links.next`. Naast `data` staat `meta`. Controleer bij het bijwerken of de app toegang heeft tot `list_payments`. Ook `find_payments` gebruikt deze functie.
+
+Geef bij beide functies `testmode: true` mee voor testbetalingen. Zonder die optie verwacht de connector livebetalingen. Bij een afwijkende of ontbrekende modus weigert de connector de hele pagina. Controleer dan de tokenrechten en de omgeving in Mollie. Zie [Mollie over testmodus](https://docs.mollie.com/reference/list-payments).
+
 ## Niveaus
 
 | Niveau | Wat |
@@ -53,6 +59,7 @@ In lijsten laat Tailr Core per element de `_links` weg, zodat antwoorden klein b
 | Functie | Wat |
 | --- | --- |
 | `settlement_breakdown` | Splitst een uitbetaling uit in betalingen, Klarna-captures, terugbetalingen, chargebacks en kosten, en controleert of de som klopt. Rekent met exacte decimalen. |
+| `list_payments` | Controleert de modus en laat persoonsgegevens en de webhook-URL weg. |
 | `find_payments` | Zoekt de betalingen bij een ordernummer in de omschrijving (in de 1000 nieuwste betalingen). Geeft geen gegevens van de betaler. |
 
 De code ziet het token niet: Tailr Core voegt de login toe. De code mag alleen `GET` op `api.mollie.com`.
