@@ -9,8 +9,8 @@
       "nl": "Tailr Core is beschikbaar in het Nederlands. Kies je taal in het accountmenu."
     },
     "whatsNew": {
-      "en": "Texts for app usage and simulation, module permissions and connector requests outside the API.",
-      "nl": "Teksten voor gebruik en simulatie van een app, rechten per module en aanvragen van een connector buiten de API."
+      "en": "Texts for updating a connector that is already connected: update the existing connection instead of adding a new one.",
+      "nl": "Teksten voor het bijwerken van een connector die al gekoppeld is: de bestaande koppeling bijwerken in plaats van een nieuwe toevoegen."
     }
   },
   "messages": {
@@ -2477,6 +2477,10 @@
     "Restrict all employee tokens for this app to the two module endpoints? Other API and MCP requests from this client will stop working.": "Alle tokens van medewerkers voor deze app beperken tot de twee module-endpoints? Andere API- en MCP-aanvragen van deze client werken dan niet meer.",
     "Activate module mode": "Modulemodus aanzetten",
     "From the host of the connection, outside its base URL": "Van de host van de koppeling, buiten de basis-URL",
-    "outside the API": "buiten de API"
+    "outside the API": "buiten de API",
+    "Saved. Existing connections keep their version until you update them.": "Opgeslagen. Bestaande koppelingen houden hun versie tot je ze bijwerkt.",
+    "A new version of the connector does not need a new connection: update the existing one instead.": "Voor een nieuwe versie van de connector is geen nieuwe koppeling nodig: werk de bestaande bij.",
+    "Go to {name}": "Naar {name}",
+    "Only continue below if you really want a second connection.": "Ga alleen hieronder verder als je echt een tweede koppeling wilt."
   }
 }
