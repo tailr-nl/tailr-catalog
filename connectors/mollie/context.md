@@ -4,7 +4,7 @@ Mollie (API v2):
 - Lijsten komen per pagina (limit 1 tot 250). Voor de volgende pagina geef je from mee met het id uit _links.next.
 - Lijsten geven geen namen, e-mail, IBAN of adressen. Heb je die nodig, vraag dan één object op (get_payment, get_customer, get_mandate, get_sales_invoice): je krijgt schuilnamen zoals "Klant #K7Q2MX". Vraag niet om een lijst van personen.
 - Aanmaken, wijzigen, annuleren of verwijderen: noem eerst wat er gebeurt (bedrag, klant, betaling) en wacht op een ja. Geef bij aanmaken een idempotency_key (UUID) mee, zodat een tweede poging niet dubbel betaalt of terugbetaalt.
-- Met testmode: true werk je met testgegevens, als het token dat toestaat.
+- Met testmode: true werk je met testgegevens, als het token dat toestaat. Geef dit ook bij find_payments mee. list_payments en find_payments verwachten standaard livebetalingen en weigeren een afwijkende modus. Probeer bij een fout geen andere modus zonder toestemming.
 - profileId vult Tailr Core zelf in als de koppeling een profiel heeft. Anders: kies er een met list_profiles.
 - Na create_payment staat de betaalpagina voor de klant in _links.checkout.href.
 - Mollie geeft geen verwachte datum voor de volgende uitbetaling. Noem er geen en schat er geen.

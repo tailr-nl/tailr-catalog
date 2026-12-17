@@ -14,7 +14,7 @@ function text(value: unknown, limit = 255): string | null {
   return typeof value === "string" ? value.slice(0, limit) : null;
 }
 
-export default async function findPayments(args: { order: string }, ctx: any) {
+export default async function findPayments(args: { order: string; testmode?: boolean }, ctx: any) {
   const order = String(args.order ?? "").trim();
   if (!ORDER.test(order)) ctx.fail("invalid_input", "Order number: letters, digits and - only (max 32)");
   const escaped = order.replace(/-/g, "\\-");
@@ -25,11 +25,12 @@ export default async function findPayments(args: { order: string }, ctx: any) {
   let scanned = 0;
   let complete = false;
   for (let page = 0; page < PAGES; page++) {
-    const query: Record<string, string | number> = { limit: LIMIT };
-    if (from) query.from = from;
-    if (ctx.vars.PROFILE_ID) query.profileId = ctx.vars.PROFILE_ID;
-    const res = await ctx.request({ method: "GET", path: "/payments", query });
-    const list = res.data?._embedded?.payments;
+    const res = await ctx.call("list_payments", {
+      limit: LIMIT,
+      ...(from ? { from } : {}),
+      ...(args.testmode !== undefined ? { testmode: args.testmode } : {}),
+    });
+    const list = res?._embedded?.payments;
     if (!Array.isArray(list)) ctx.fail("source_error", "Mollie returned an unexpected list of payments");
     scanned += list.length;
     for (const p of list) {
@@ -47,7 +48,7 @@ export default async function findPayments(args: { order: string }, ctx: any) {
         });
       }
     }
-    const href = res.data?._links?.next?.href;
+    const href = res?._links?.next?.href;
     const next = typeof href === "string" ? /[?&]from=(tr_[A-Za-z0-9]{1,64})/.exec(href)?.[1] : undefined;
     if (!next) {
       complete = true;
