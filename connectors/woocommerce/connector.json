@@ -44,7 +44,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.29.0",
+  "version": "0.30.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -441,6 +441,83 @@
           "email": "personal",
           "voornaam": "personal",
           "land": "none"
+        },
+        "lookup": [
+          "id"
+        ],
+        "label": "Klant"
+      }
+    },
+    {
+      "name": "get_order_addresses",
+      "title": {
+        "nl": "Adressen voor verzending",
+        "en": "Order addresses"
+      },
+      "summary": {
+        "nl": "Factuuradres, verzendadres en contactgegevens van één bestelling voor bevoegde apps.",
+        "en": "Billing, shipping and contact details for one order, for authorised apps."
+      },
+      "description": "Read billing and delivery details for fulfilment of one WooCommerce order by ID. Only grant to apps that need customer addresses. No IP address, notes or metadata.",
+      "level": "read",
+      "audience": "api",
+      "method": "GET",
+      "path": "/orders/{id}",
+      "params": {
+        "id": {
+          "in": "path",
+          "type": "integer",
+          "required": true,
+          "description": "Bestelnummer (id)"
+        }
+      },
+      "transform": {
+        "select": {
+          "id": "id",
+          "email": "billing.email",
+          "billing_first_name": "billing.first_name",
+          "billing_last_name": "billing.last_name",
+          "billing_company": "billing.company",
+          "billing_address_1": "billing.address_1",
+          "billing_address_2": "billing.address_2",
+          "billing_postcode": "billing.postcode",
+          "billing_city": "billing.city",
+          "billing_country": "billing.country",
+          "billing_phone": "billing.phone",
+          "shipping_first_name": "shipping.first_name",
+          "shipping_last_name": "shipping.last_name",
+          "shipping_company": "shipping.company",
+          "shipping_address_1": "shipping.address_1",
+          "shipping_address_2": "shipping.address_2",
+          "shipping_postcode": "shipping.postcode",
+          "shipping_city": "shipping.city",
+          "shipping_country": "shipping.country",
+          "shipping_phone": "shipping.phone"
+        },
+        "onError": "fail"
+      },
+      "privacy": {
+        "sensitivity": {
+          "id": "none",
+          "email": "personal",
+          "billing_first_name": "personal",
+          "billing_last_name": "personal",
+          "billing_company": "personal",
+          "billing_address_1": "personal",
+          "billing_address_2": "personal",
+          "billing_postcode": "personal",
+          "billing_city": "personal",
+          "billing_country": "personal",
+          "billing_phone": "personal",
+          "shipping_first_name": "personal",
+          "shipping_last_name": "personal",
+          "shipping_company": "personal",
+          "shipping_address_1": "personal",
+          "shipping_address_2": "personal",
+          "shipping_postcode": "personal",
+          "shipping_city": "personal",
+          "shipping_country": "personal",
+          "shipping_phone": "personal"
         },
         "lookup": [
           "id"

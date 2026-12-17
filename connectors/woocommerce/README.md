@@ -310,6 +310,8 @@ Productcategoriefuncties geven `menu_order` terug. Met `update_product_category`
 
 De code ziet de sleutel niet: Tailr Core voegt de login toe. Bedragen worden met exacte decimalen gerekend.
 
+Vanaf 0.30.0 kan een bevoegde app met `get_order_addresses` per bestel-ID het factuuradres, verzendadres, e-mailadres en de beschikbare telefoonnummers ophalen. Geef dit leesrecht alleen aan apps die deze gegevens nodig hebben voor de verzending. De functie is uitgesloten van chat. Voor alleen een e-mailadres en voornaam volstaat `get_order_contact`.
+
 Sinds 0.19.0 geeft `get_order_contact` het e-mailadres en de voornaam van de klant bij één bestelling, alleen voor apps en tools (API), nooit voor de AI. Bedoeld voor een app die klantmails klaarzet (zoals de reviewvraag of een herinnering), die de gebruiker zelf verstuurt.
 
 
