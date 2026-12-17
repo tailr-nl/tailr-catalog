@@ -9,8 +9,8 @@
       "nl": "Tailr Core is beschikbaar in het Nederlands. Kies je taal in het accountmenu."
     },
     "whatsNew": {
-      "en": "Texts for updating a connector that is already connected: update the existing connection instead of adding a new one.",
-      "nl": "Teksten voor het bijwerken van een connector die al gekoppeld is: de bestaande koppeling bijwerken in plaats van een nieuwe toevoegen."
+      "en": "Texts for proposals that replace each other, versions on the confirm card, missing functions of a code function and a missing scope.",
+      "nl": "Teksten voor voorstellen die elkaar vervangen, versies op de bevestigkaart, ontbrekende functies van een code-functie en een ontbrekende scope."
     }
   },
   "messages": {
@@ -2481,6 +2481,17 @@
     "Saved. Existing connections keep their version until you update them.": "Opgeslagen. Bestaande koppelingen houden hun versie tot je ze bijwerkt.",
     "A new version of the connector does not need a new connection: update the existing one instead.": "Voor een nieuwe versie van de connector is geen nieuwe koppeling nodig: werk de bestaande bij.",
     "Go to {name}": "Naar {name}",
-    "Only continue below if you really want a second connection.": "Ga alleen hieronder verder als je echt een tweede koppeling wilt."
+    "Only continue below if you really want a second connection.": "Ga alleen hieronder verder als je echt een tweede koppeling wilt.",
+    "A newer proposal for this connector replaced this one.": "Een nieuwer voorstel voor deze connector heeft dit voorstel vervangen.",
+    "Another proposal for this connector was confirmed, so this one no longer applies.": "Een ander voorstel voor deze connector is bevestigd, dus dit voorstel geldt niet meer.",
+    "View newer proposal": "Nieuwer voorstel bekijken",
+    "View confirmed proposal": "Bevestigd voorstel bekijken",
+    "Installed version {current} → proposed version {proposed}": "Geïnstalleerde versie {current} → voorgestelde versie {proposed}",
+    "No connections use this connector yet.": "Nog geen koppelingen gebruiken deze connector.",
+    "Used by:": "Gebruikt door:",
+    "Connections keep their version until you update them.": "Koppelingen houden hun versie tot je ze bijwerkt.",
+    "Replaced": "Vervangen",
+    "Not usable yet: an exception on a code function gives no access to what the function itself uses. Allow the functions it still needs, or raise the level on the connection.": "Nog niet bruikbaar: een uitzondering op een code-functie geeft geen toegang tot wat de functie zelf gebruikt. Sta de functies toe die hij nog nodig heeft, of verhoog het niveau op de koppeling.",
+    "Permission or scope missing": "Permissie of scope ontbreekt"
   }
 }
