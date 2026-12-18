@@ -35,7 +35,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "google-merchant-center",
   "name": "Google Merchant Center",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "maturity": "beta",
   "description": {
     "en": "Google Merchant Center (Merchant API v1), read only: products with their status per destination, disapprovals with the reason and fix, a summary per status and country, and clicks and impressions from the free listings per product or per day.",
@@ -216,6 +216,19 @@
     }
   ],
   "scripts": [
+    {
+      "name": "get_shipping_settings",
+      "title": {"nl": "Verzendinstellingen", "en": "Shipping settings"},
+      "summary": {"nl": "Lees bezorglanden en tarieven per verzendlabel.", "en": "Read shipping services and rates by label."},
+      "description": "Lees verzenddiensten, landen en tariefgroepen. Een tabel, vervoerder of voorwaarde vereist aparte controle. Geen wijzigingen.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_shipping_settings.ts",
+      "uses": [],
+      "requests": [{"method": "GET", "path": "/accounts/v1/accounts/*/shippingSettings"}],
+      "params": {"account": {"in": "body", "type": "string", "description": "Merchant Center-ID, standaard het ingestelde account"}},
+      "limits": {"maxCalls": 1, "timeoutSeconds": 30}
+    },
     {
       "name": "list_products",
       "title": { "nl": "Producten", "en": "Products" },

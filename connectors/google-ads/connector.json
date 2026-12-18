@@ -1,0 +1,180 @@
+{
+  "$schema": "../../schemas/connector.json",
+  "id": "google-ads",
+  "name": "Google Ads",
+  "version": "0.1.0",
+  "maturity": "beta",
+  "category": "Marketing",
+  "description": {
+    "nl": "Bekijk conversieacties en de herkomst van aankopen.",
+    "en": "Inspect conversion actions and the source of purchases."
+  },
+  "presentation": {
+    "intro": {
+      "nl": "Bekijk conversieacties en de herkomst van aankopen.",
+      "en": "Inspect conversion actions and the source of purchases."
+    },
+    "examples": [
+      {
+        "prompt": {
+          "nl": "Welke aankoopacties komen uit GA4?",
+          "en": "Which purchase actions come from GA4?"
+        },
+        "requires": [
+          "list_conversion_actions"
+        ]
+      }
+    ]
+  },
+  "vars": [
+    {
+      "name": "SERVICE_ACCOUNT_KEY",
+      "label": {
+        "en": "Service account key",
+        "nl": "Sleutel van het serviceaccount"
+      },
+      "description": {
+        "nl": "JSON-sleutel van een serviceaccount met leestoegang.",
+        "en": "JSON key of a service account with read access."
+      },
+      "secret": true,
+      "required": true,
+      "multiline": true,
+      "pattern": "\"type\"\\s*:\\s*\"service_account\"",
+      "patternHint": "Plak het complete JSON-sleutelbestand van een serviceaccount (het bevat \"type\": \"service_account\"). Een OAuth-clientbestand (client_secret_….json) is iets anders."
+    },
+    {
+      "name": "DEVELOPER_TOKEN",
+      "label": {
+        "nl": "Ontwikkelaarstoken",
+        "en": "Developer token"
+      },
+      "secret": true,
+      "required": true,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    {
+      "name": "CUSTOMER_ID",
+      "label": {
+        "nl": "Advertentieaccount zonder streepjes",
+        "en": "Customer ID without hyphens"
+      },
+      "secret": false,
+      "required": true,
+      "pattern": "^[0-9]{10}$"
+    },
+    {
+      "name": "LOGIN_CUSTOMER_ID",
+      "label": {
+        "nl": "Optioneel beheeraccount zonder streepjes",
+        "en": "Optional login customer ID"
+      },
+      "secret": false,
+      "required": false,
+      "pattern": "^[0-9]{10}$"
+    }
+  ],
+  "baseUrl": "https://googleads.googleapis.com",
+  "hosts": [
+    "oauth2.googleapis.com"
+  ],
+  "auth": {
+    "type": "oauth2",
+    "flow": "jwt_bearer",
+    "tokenUrl": "https://oauth2.googleapis.com/token",
+    "scopes": [
+      "https://www.googleapis.com/auth/adwords"
+    ],
+    "assertion": {
+      "fromJsonKey": "{{SERVICE_ACCOUNT_KEY}}"
+    }
+  },
+  "headers": {
+    "developer-token": "{{DEVELOPER_TOKEN}}"
+  },
+  "type": "rest",
+  "scripts": [
+    {
+      "name": "list_conversion_actions",
+      "title": {
+        "nl": "Conversieacties",
+        "en": "Conversion actions"
+      },
+      "summary": {
+        "nl": "Bekijk conversieacties en de herkomst van aankopen.",
+        "en": "Inspect conversion actions and the source of purchases."
+      },
+      "description": "Alleen lezen. Bekijk bron, status en primaire doelen. Dit bewijst geen ontvangst of gebruik door een specifieke campagne. Controleer complete.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_conversion_actions.ts",
+      "uses": [
+        "conversion_action_page"
+      ],
+      "requests": [],
+      "params": {},
+      "limits": {
+        "maxCalls": 5,
+        "timeoutSeconds": 30
+      }
+    }
+  ],
+  "tools": [
+    {
+      "name": "list_accessible_customers",
+      "title": {
+        "nl": "Toegankelijke accounts",
+        "en": "Accessible customers"
+      },
+      "summary": {
+        "nl": "Bekijk direct toegankelijke advertentieaccounts.",
+        "en": "List directly accessible accounts."
+      },
+      "description": "Alleen direct toegankelijke advertentieaccounts, zonder onderliggende accounts.",
+      "method": "GET",
+      "level": "read",
+      "path": "/v24/customers:listAccessibleCustomers",
+      "params": {}
+    },
+    {
+      "name": "conversion_action_page",
+      "title": {
+        "nl": "Conversieacties per pagina",
+        "en": "Conversion actions page"
+      },
+      "summary": {
+        "nl": "Lees één pagina conversieacties.",
+        "en": "Read one page of conversion actions."
+      },
+      "description": "Interne leesfunctie voor list_conversion_actions. Alleen de vaste GAQL-zoekopdracht voor conversieacties.",
+      "level": "read",
+      "method": "POST",
+      "readsWithPost": true,
+      "path": "/v24/customers/{account}/googleAds:search",
+      "params": {
+        "account": {
+          "in": "path",
+          "required": true,
+          "description": "Advertentieaccount zonder streepjes"
+        },
+        "manager": {
+          "in": "header",
+          "apiName": "login-customer-id",
+          "description": "Optioneel beheeraccount zonder streepjes"
+        },
+        "query": {
+          "in": "body",
+          "default": "SELECT conversion_action.id, conversion_action.name, conversion_action.status, conversion_action.category, conversion_action.type, conversion_action.primary_for_goal, conversion_action.google_analytics_4_settings.event_name, conversion_action.google_analytics_4_settings.property_id FROM conversion_action WHERE conversion_action.status != 'REMOVED'",
+          "enum": [
+            "SELECT conversion_action.id, conversion_action.name, conversion_action.status, conversion_action.category, conversion_action.type, conversion_action.primary_for_goal, conversion_action.google_analytics_4_settings.event_name, conversion_action.google_analytics_4_settings.property_id FROM conversion_action WHERE conversion_action.status != 'REMOVED'"
+          ],
+          "description": "Vaste zoekopdracht voor conversieacties"
+        },
+        "pageToken": {
+          "in": "body",
+          "description": "Volgende pagina uit hetzelfde rapport"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+Google Ads, alleen lezen. Gebruik list_conversion_actions voor de bron, status en primaire instelling per actie. Controleer complete. Meerdere primaire aankoopacties vragen onderzoek en bewijzen geen dubbeltelling. Een GA4-propertynummer is geen meet-ID of Ads-conversielabel. Vraag geen sleutels of tokens in de chat.
