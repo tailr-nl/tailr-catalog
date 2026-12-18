@@ -9,7 +9,7 @@
     {
       "id": "exact-online",
       "file": "exact-online/connector.json",
-      "version": "0.13.1"
+      "version": "0.16.1"
     },
     {
       "id": "github",

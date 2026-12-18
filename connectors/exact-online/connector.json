@@ -77,7 +77,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "exact-online",
   "name": "Exact Online",
-  "version": "0.14.1",
+  "version": "0.16.1",
   "description": {
     "en": "Invoices, contacts, items, general ledger entries, matching status and bank transactions from Exact Online, and sales invoices and credit notes prepared without processing or sending them.",
     "nl": "Facturen, relaties, artikelen, grootboekregels, afletterstatus en banktransacties uit Exact Online, en verkoopfacturen en creditnota's klaarzetten zonder ze te verwerken of te versturen."
@@ -1525,6 +1525,415 @@
       "limits": {
         "maxCalls": 10,
         "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "shop_invoice_draft",
+      "title": {
+        "nl": "Winkelconcept aanmaken",
+        "en": "Prepare a shop invoice"
+      },
+      "description": "Maakt een concept voor een betaalde bestelling met bestaande relatie en artikelen, dagboek 70 en btw-code 2. Controleer bij fouten altijd eerst de bestaande referentie.",
+      "version": "0.1.0",
+      "audience": "api",
+      "level": "write",
+      "file": "tools/shop_draft.ts",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/*/salesinvoice/SalesInvoices"
+        },
+        {
+          "method": "GET",
+          "path": "/*/salesinvoice/SalesInvoiceLines"
+        },
+        {
+          "method": "POST",
+          "path": "/*/salesinvoice/SalesInvoices"
+        }
+      ],
+      "params": {
+        "division": {
+          "type": "string",
+          "required": true,
+          "description": "Verwachte administratie"
+        },
+        "reference": {
+          "type": "string",
+          "required": true,
+          "description": "Numeriek bestelnummer"
+        },
+        "account_id": {
+          "type": "string",
+          "required": true,
+          "description": "Relatie-ID"
+        },
+        "invoice_date": {
+          "type": "string",
+          "required": true,
+          "description": "Betaaldatum YYYY-MM-DD"
+        },
+        "total_cents": {
+          "type": "integer",
+          "required": true,
+          "description": "Totaal inclusief btw in eurocenten"
+        },
+        "vat_cents": {
+          "type": "integer",
+          "required": true,
+          "description": "Btw in eurocenten"
+        },
+        "order_date": {
+          "type": "string",
+          "required": true,
+          "description": "Lokale besteltijd YYYY-MM-DDTHH:mm:ss"
+        },
+        "lines": {
+          "type": "array",
+          "required": true,
+          "description": "Nettoregels met maximaal vier decimalen per stuk",
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "Item": {
+                  "type": "string"
+                },
+                "GLAccount": {
+                  "type": "string"
+                },
+                "Quantity": {
+                  "type": "integer"
+                },
+                "UnitPrice": {
+                  "type": "number"
+                },
+                "Description": {
+                  "type": "string"
+                },
+                "VATCode": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "GLAccount",
+                "Quantity",
+                "UnitPrice",
+                "Description",
+                "VATCode"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      },
+      "summary": {
+        "nl": "Maakt één gecontroleerd concept voor een bestaande klant.",
+        "en": "Creates one checked draft for an existing customer."
+      }
+    },
+    {
+      "name": "shop_invoice_process",
+      "title": {
+        "nl": "Winkelfactuur definitief verwerken",
+        "en": "Process a shop invoice"
+      },
+      "description": "Verwerkt één gecontroleerd open concept definitief zonder verzending. Bij onzeker resultaat nooit automatisch herhalen.",
+      "version": "0.1.0",
+      "audience": "api",
+      "level": "write",
+      "file": "tools/shop_process.ts",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/*/salesinvoice/SalesInvoices"
+        },
+        {
+          "method": "GET",
+          "path": "/*/salesinvoice/SalesInvoiceLines"
+        },
+        {
+          "method": "POST",
+          "path": "/*/salesinvoice/PrintedSalesInvoices"
+        }
+      ],
+      "params": {
+        "division": {
+          "type": "string",
+          "required": true,
+          "description": "Verwachte administratie"
+        },
+        "reference": {
+          "type": "string",
+          "required": true,
+          "description": "Numeriek bestelnummer"
+        },
+        "account_id": {
+          "type": "string",
+          "required": true,
+          "description": "Relatie-ID"
+        },
+        "invoice_date": {
+          "type": "string",
+          "required": true,
+          "description": "Betaaldatum YYYY-MM-DD"
+        },
+        "total_cents": {
+          "type": "integer",
+          "required": true,
+          "description": "Totaal inclusief btw in eurocenten"
+        },
+        "vat_cents": {
+          "type": "integer",
+          "required": true,
+          "description": "Btw in eurocenten"
+        },
+        "invoice_id": {
+          "type": "string",
+          "required": true,
+          "description": "Factuur-ID"
+        },
+        "lines": {
+          "type": "array",
+          "required": true,
+          "description": "Nettoregels met maximaal vier decimalen per stuk",
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "Item": {
+                  "type": "string"
+                },
+                "GLAccount": {
+                  "type": "string"
+                },
+                "Quantity": {
+                  "type": "integer"
+                },
+                "UnitPrice": {
+                  "type": "number"
+                },
+                "Description": {
+                  "type": "string"
+                },
+                "VATCode": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "GLAccount",
+                "Quantity",
+                "UnitPrice",
+                "Description",
+                "VATCode"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      },
+      "summary": {
+        "nl": "Verwerkt één gecontroleerd concept zonder verzending.",
+        "en": "Processes one verified draft without sending it."
+      }
+    },
+    {
+      "name": "shop_invoice_pdf",
+      "title": {
+        "nl": "Winkelfactuur als PDF ophalen",
+        "en": "Read a shop invoice PDF"
+      },
+      "description": "Leest één gekoppelde PDF van een verwerkte factuur met overeenkomende relatie, referentie en bedragen.",
+      "version": "0.1.0",
+      "audience": "api",
+      "level": "read",
+      "file": "tools/shop_pdf.ts",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/*/salesinvoice/SalesInvoices"
+        },
+        {
+          "method": "GET",
+          "path": "/*/documents/Documents"
+        },
+        {
+          "method": "GET",
+          "path": "/*/documents/DocumentAttachments"
+        },
+        {
+          "method": "GET",
+          "path": "/docs/SysAttachment.aspx",
+          "from": "origin"
+        }
+      ],
+      "params": {
+        "division": {
+          "type": "string",
+          "required": true,
+          "description": "Verwachte administratie"
+        },
+        "reference": {
+          "type": "string",
+          "required": true,
+          "description": "Numeriek bestelnummer"
+        },
+        "account_id": {
+          "type": "string",
+          "required": true,
+          "description": "Relatie-ID"
+        },
+        "invoice_date": {
+          "type": "string",
+          "required": true,
+          "description": "Betaaldatum YYYY-MM-DD"
+        },
+        "total_cents": {
+          "type": "integer",
+          "required": true,
+          "description": "Totaal inclusief btw in eurocenten"
+        },
+        "vat_cents": {
+          "type": "integer",
+          "required": true,
+          "description": "Btw in eurocenten"
+        },
+        "invoice_id": {
+          "type": "string",
+          "required": true,
+          "description": "Factuur-ID"
+        },
+        "document_id": {
+          "type": "string",
+          "required": true,
+          "description": "Document-ID"
+        },
+        "invoice_number": {
+          "type": "integer",
+          "required": true,
+          "description": "Definitief factuurnummer"
+        }
+      },
+      "summary": {
+        "nl": "Leest de gekoppelde PDF van een verwerkte factuur.",
+        "en": "Reads the PDF linked to a processed invoice."
+      }
+    },
+    {
+      "name": "shop_ensure_customer",
+      "title": {
+        "nl": "Winkelklant aanmaken",
+        "en": "Create shop customer"
+      },
+      "summary": {
+        "nl": "Zoekt op e-mailadres en maakt alleen bij ontbreken een klant aan.",
+        "en": "Finds a customer by email and creates one only if missing."
+      },
+      "description": "Zoekt op e-mailadres en maakt alleen bij ontbreken een klant aan. Wijzigt bestaande gegevens niet. Controleer bij een onduidelijk antwoord eerst de administratie.",
+      "version": "0.1.0",
+      "audience": "api",
+      "level": "write",
+      "file": "tools/shop_customer.ts",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/*/crm/Accounts"
+        },
+        {
+          "method": "POST",
+          "path": "/*/crm/Accounts"
+        }
+      ],
+      "params": {
+        "division": {
+          "type": "string",
+          "required": true,
+          "description": "Verwachte administratie"
+        },
+        "email": {
+          "type": "string",
+          "required": true,
+          "description": "Factuurmailadres"
+        },
+        "name": {
+          "type": "string",
+          "required": true,
+          "description": "Bedrijfsnaam of volledige naam"
+        },
+        "address": {
+          "type": "string",
+          "required": true,
+          "description": "Straat met huisnummer en toevoeging"
+        },
+        "city": {
+          "type": "string",
+          "required": true,
+          "description": "Plaats"
+        },
+        "postcode": {
+          "type": "string",
+          "required": true,
+          "description": "Postcode"
+        },
+        "country": {
+          "type": "string",
+          "required": true,
+          "description": "NL of BE"
+        },
+        "vat_number": {
+          "type": "string",
+          "required": false,
+          "description": "Btw-nummer"
+        }
+      }
+    },
+    {
+      "name": "shop_ensure_item",
+      "title": {
+        "nl": "Verkoopartikel aanmaken",
+        "en": "Create sales item"
+      },
+      "summary": {
+        "nl": "Zoekt op artikelcode en maakt alleen bij ontbreken een verkoopartikel aan.",
+        "en": "Finds an item by code and creates a sales item only if missing."
+      },
+      "description": "Zoekt op artikelcode en maakt alleen bij ontbreken een verkoopartikel aan. Wijzigt bestaande gegevens niet. Controleer bij een onduidelijk antwoord eerst de administratie.",
+      "version": "0.1.0",
+      "audience": "api",
+      "level": "write",
+      "file": "tools/shop_item.ts",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/*/logistics/Items"
+        },
+        {
+          "method": "POST",
+          "path": "/*/logistics/Items"
+        }
+      ],
+      "params": {
+        "division": {
+          "type": "string",
+          "required": true,
+          "description": "Verwachte administratie"
+        },
+        "code": {
+          "type": "string",
+          "required": true,
+          "description": "Artikelcode"
+        },
+        "description": {
+          "type": "string",
+          "required": true,
+          "description": "Artikelnaam"
+        }
       }
     }
   ],
