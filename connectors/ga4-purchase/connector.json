@@ -1,0 +1,90 @@
+{
+  "$schema": "../../schemas/connector.json",
+  "id": "ga4-purchase",
+  "name": "GA4 Purchase",
+  "version": "1.0.0",
+  "type": "rest",
+  "category": "Analytics",
+  "description": "Send a consented, paid EUR order to one GA4 stream using Measurement Protocol.",
+  "baseUrl": "https://www.google-analytics.com",
+  "hosts": [
+    "www.google-analytics.com"
+  ],
+  "auth": {
+    "type": "query",
+    "name": "api_secret",
+    "value": "{{API_SECRET}}"
+  },
+  "vars": [
+    {
+      "name": "API_SECRET",
+      "label": "Measurement Protocol API secret",
+      "secret": true,
+      "required": true
+    },
+    {
+      "name": "MEASUREMENT_ID",
+      "label": "GA4 measurement ID",
+      "secret": false,
+      "required": true,
+      "pattern": "^G-[A-Z0-9]{6,20}$"
+    }
+  ],
+  "tools": [
+    {
+      "name": "validate_payload",
+      "title": "Validate payload",
+      "summary": "Send a test payload to the GA4 validation endpoint.",
+      "description": "Online validation only. Never grant this function to the checkout.",
+      "audience": "api",
+      "level": "admin",
+      "method": "POST",
+      "path": "/debug/mp/collect",
+      "params": {
+        "measurement_id": {
+          "type": "string",
+          "in": "query",
+          "default": "{{MEASUREMENT_ID}}"
+        },
+        "client_id": {
+          "type": "string",
+          "in": "body",
+          "required": true
+        },
+        "events": {
+          "type": "array",
+          "in": "body",
+          "required": true
+        }
+      }
+    }
+  ],
+  "scripts": [
+    {
+      "name": "purchase",
+      "title": "Paid order",
+      "description": "Send one paid EUR order after analytics consent. No customer fields.",
+      "level": "write",
+      "audience": "api",
+      "file": "tools/purchase.ts",
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/mp/collect"
+        }
+      ],
+      "params": {
+        "order": {
+          "in": "body",
+          "type": "object",
+          "required": true,
+          "description": "Consented purchase in cents with numeric product IDs."
+        }
+      },
+      "limits": {
+        "maxCalls": 1
+      },
+      "summary": "Send one paid EUR purchase."
+    }
+  ]
+}
