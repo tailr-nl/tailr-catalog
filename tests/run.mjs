@@ -10,6 +10,8 @@ import { dirname, join } from "node:path";
 
 registerHooks({
   resolve(specifier, context, next) {
+    // De helpers die Tailr Core in de zandbak levert
+    if (specifier === "@tailr/connector") return next(new URL("./connector-module.mts", import.meta.url).href, context);
     try {
       return next(specifier, context);
     } catch (e) {
