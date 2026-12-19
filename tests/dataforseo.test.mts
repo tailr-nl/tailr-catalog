@@ -1,0 +1,152 @@
+// Test van de DataForSEO-connector tegen een nagebootste DataForSEO API v3 (vorm uit de openbare documentatie).
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fails, makeCtx } from "./mock.mts";
+
+const dir = new URL("../connectors/dataforseo/", import.meta.url);
+const load = async (name: string) => (await import(new URL(`tools/${name}.ts`, dir).href)).default;
+const account = await load("get_account");
+const volume = await load("get_search_volume");
+const top = await load("get_top_results");
+const suggestions = await load("get_keyword_suggestions");
+const competitor = await load("get_competitor_keywords");
+
+const VOLUME = "/keywords_data/google_ads/search_volume/live";
+const SERP = "/serp/google/organic/live/regular";
+const SUGGEST = "/dataforseo_labs/google/keyword_suggestions/live";
+const GAP = "/dataforseo_labs/google/domain_intersection/live";
+const NL = { location_code: 2528, language_code: "nl" };
+
+const answer = (result: any, over: any = {}) => ({
+  version: "0.1", status_code: 20000, status_message: "Ok.", cost: 0.09, tasks_count: 1, tasks_error: 0,
+  tasks: [{ id: "11081554-0696-0216-0000-aaaa", status_code: 20000, status_message: "Ok.", cost: 0.09, result_count: 1, result, ...over }],
+});
+const run = async (fn: any, args: any, path: string, data: any, vars = {}) => {
+  const { ctx, requests } = makeCtx({ vars, routes: { [`POST ${path}`]: data } });
+  return { out: await fn(args, ctx), requests };
+};
+
+// Zoekvolume: alle gevraagde woorden komen terug, een woord zonder cijfer is null en geen 0.
+{
+  const { out, requests } = await run(volume, { keywords: ["Stoel ", "stoel", "houten  stoel", "onbekend", "nul"], ...NL }, VOLUME, answer([
+    { keyword: "stoel", spell: null, search_volume: 12100, competition: "HIGH", competition_index: 100, cpc: 0.4, low_top_of_page_bid: 0.1, high_top_of_page_bid: 0.6,
+      monthly_searches: [{ year: 2027, month: 1, search_volume: 14800 }, { year: 2026, month: 11, search_volume: 12100 }] },
+    { keyword: "houten stoel", spell: "hout stoel", search_volume: null, monthly_searches: null },
+    { keyword: "nul", search_volume: 0, monthly_searches: [] },
+  ]));
+  assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0].body, [{ keywords: ["stoel", "houten stoel", "onbekend", "nul"], ...NL, date_from: "2025-12-01" }]);
+  assert.equal(out.status, "ok");
+  assert.equal(out.cost_usd, 0.09);
+  assert.equal(out.environment, "live");
+  assert.equal(out.fetched_at, "2026-12-14T12:00:00.000Z");
+  assert.deepEqual(out.items.map((i: any) => i.volume), [12100, null, null, 0]);
+  assert.deepEqual(out.items[0].months, { from: "2026-11", volumes: [12100, null, 14800] });
+  assert.equal(out.items[1].data_is_for, "hout stoel");
+  assert.equal(out.items[2].months, null);
+}
+{
+  const { requests } = await run(volume, { keywords: ["a"], history_months: 47, ...NL }, VOLUME, answer([]));
+  assert.equal(requests[0].body[0].date_from, "2023-01-01");
+}
+
+// Een mislukte of lege taak: geen uitzondering, wel de kosten. Onbekende kosten blijven null.
+{
+  const { out } = await run(volume, { keywords: ["a"], ...NL }, VOLUME, answer(null, { status_code: 50000, status_message: "Internal Error.", cost: 0 }));
+  assert.equal(out.status, "failed");
+  assert.deepEqual(out.error, { code: 50000, message: "Internal Error." });
+  assert.equal(out.cost_usd, 0);
+  assert.deepEqual(out.items, []);
+}
+{
+  const { out } = await run(top, { keyword: "a", ...NL }, SERP, { status_code: 40200, status_message: "Payment Required.", tasks: [] });
+  assert.equal(out.status, "failed");
+  assert.equal(out.error.code, 40200);
+  assert.equal(out.cost_usd, null);
+}
+for (const [code, status] of [[40102, "no_results"], [40106, "partial"]] as const) {
+  const { out } = await run(top, { keyword: "a", ...NL }, SERP, answer(null, { status_code: code, cost: 0.002 }));
+  assert.equal(out.status, status);
+  assert.equal(out.cost_usd, 0.002);
+  assert.equal(out.count, 0);
+}
+
+// De top 10: alleen gewone resultaten, met de positie van Google. De dure extra's staan uit.
+{
+  const items = [
+    { type: "paid", rank_group: 1, rank_absolute: 1, domain: "ad.example" },
+    ...Array.from({ length: 11 }, (_, i) => ({ type: "organic", rank_group: i + 1, rank_absolute: i + 2, domain: `www.site${i + 1}.example`, url: `https://www.site${i + 1}.example/x`, title: `T${i + 1}` })),
+  ];
+  const { out, requests } = await run(top, { keyword: "stoel", location_code: 2056, language_code: "nl" }, SERP, answer([{ datetime: "2026-12-14 12:00:01 +00:00", items }], { cost: 0.002 }), { ENVIRONMENT: "sandbox" });
+  assert.deepEqual(requests[0].body, [{ keyword: "stoel", location_code: 2056, language_code: "nl", depth: 10, device: "desktop", resolve_poisoned_results: false }]);
+  assert.equal(out.environment, "sandbox");
+  assert.equal(out.count, 10);
+  assert.deepEqual(out.items[0], { position: 1, domain: "www.site1.example", url: "https://www.site1.example/x", title: "T1" });
+}
+
+// Suggesties en zoekwoorden van een concurrent.
+{
+  const { out, requests } = await run(suggestions, { keyword: "stoel", limit: 2, ...NL }, SUGGEST, answer([{ total_count: 900, items: [
+    { keyword: "stoel hout", keyword_info: { search_volume: 880, last_updated_time: "2026-12-01 00:00:00 +00:00", monthly_searches: [{ year: 2026, month: 11, search_volume: 880 }] }, keyword_properties: { keyword_difficulty: 12 } },
+    { keyword: "stoel x", keyword_info: null },
+  ] }]));
+  assert.equal(requests[0].body[0].limit, 2);
+  assert.equal(out.total, 900);
+  assert.deepEqual(out.items.map((i: any) => [i.keyword, i.volume, i.difficulty]), [["stoel hout", 880, 12], ["stoel x", null, null]]);
+}
+{
+  const { out, requests } = await run(competitor, { competitor: "www.Ander.example", own_domain: "eigen.example", ...NL }, GAP, answer([{ total_count: 1, items: [
+    { keyword_data: { keyword: "kruk", keyword_info: { search_volume: 590 } }, first_domain_serp_element: { rank_group: 4, rank_absolute: 6, url: "https://ander.example/p" } },
+  ] }]));
+  assert.equal(requests[0].body[0].target1, "ander.example");
+  assert.equal(requests[0].body[0].target2, "eigen.example");
+  assert.equal(requests[0].body[0].intersections, false);
+  assert.deepEqual(out.items[0], { keyword: "kruk", volume: 590, position: 4, url: "https://ander.example/p", updated_at: null });
+}
+
+// Saldo en prijzen, zonder de login van het account.
+{
+  const tier = (cost_type: string, cost: number) => ({ cost_type, cost });
+  const { ctx } = makeCtx({ routes: { "GET /appendix/user_data": answer([{ login: "iemand@example.com", money: { balance: 0.6 }, price: {
+    keywords_data: { google_ads: { search_volume: { live: { priority_normal: [tier("per_request", 0.09)] } } } },
+    serp: { live: { regular: { priority_normal: [tier("per_result", 0.002)] } } },
+    dataforseo_labs: { keyword_suggestions: { live: { priority_normal: [tier("per_request", 0.012), tier("per_result", 0.00012)] } } },
+  } }]) } });
+  const out = await account({}, ctx);
+  assert.equal(out.balance_usd, 0.6);
+  assert.deepEqual(out.prices.get_search_volume, { per_request_usd: 0.09, per_result_usd: 0 });
+  assert.deepEqual(out.prices.get_keyword_suggestions, { per_request_usd: 0.012, per_result_usd: 0.00012 });
+  assert.equal(out.prices.get_competitor_keywords, null);
+  assert.ok(!JSON.stringify(out).includes("iemand"));
+}
+
+// Ongeldige invoer stopt voordat er iets betaald wordt.
+for (const [fn, args] of [
+  [volume, { keywords: [], ...NL }],
+  [volume, { keywords: Array(1001).fill("a"), ...NL }],
+  [volume, { keywords: ["x".repeat(81)], ...NL }],
+  [volume, { keywords: [5], ...NL }],
+  [volume, { keywords: ["a"], ...NL, history_months: 48 }],
+  [top, { keyword: "site:example.com stoel", ...NL }],
+  [top, { keyword: "a", location_code: 2528 }],
+  [top, { keyword: "a", language_code: "nl" }],
+  [top, { keyword: "a", ...NL, depth: 200 }],
+  [top, { keyword: "a", ...NL, device: "tv" }],
+  [suggestions, { keyword: "a", ...NL, limit: 0 }],
+  [competitor, { competitor: "https://ander.example/", own_domain: "eigen.example", ...NL }],
+  [competitor, { competitor: "www.eigen.example", own_domain: "eigen.example", ...NL }],
+] as [any, any][]) {
+  const { ctx, requests } = makeCtx({ routes: {} });
+  await fails(fn(args, ctx), "invalid_input");
+  assert.equal(requests.length, 0);
+}
+
+// Alles wat geld kost is nooit leesniveau, wordt nooit herhaald en doet één verzoek.
+{
+  const m = JSON.parse(readFileSync(new URL("connector.json", dir), "utf8"));
+  assert.equal(m.limits.retries, 0);
+  for (const s of m.scripts.filter((s: any) => s.name !== "get_account")) {
+    assert.deepEqual([s.level, s.confirmationRequired, s.limits.maxCalls], ["write", "ai", 1], s.name);
+  }
+}
+console.log("dataforseo: ok");

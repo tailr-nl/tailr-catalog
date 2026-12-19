@@ -1,0 +1,11 @@
+DataForSEO (API v3), zoekgegevens per betaalde opvraging:
+- Alles behalve get_account en list_locations kost geld. Noem vóór een opvraging wat hij kost (prijzen uit get_account) en wacht op een uitdrukkelijk ja. Herhaal een opvraging nooit uit jezelf, ook niet na een time-out: er kan al zijn afgeschreven.
+- Bundel zoekwoorden: get_search_volume kost per opvraging evenveel voor 1 als voor 1000 woorden. get_top_results betaal je per zoekwoord en land.
+- environment "sandbox" betekent verzonnen gegevens. Gebruik die nooit als echt cijfer.
+- volume is het gemiddelde aantal zoekopdrachten per maand in Google in het hele land, afgerond door Google. Het zegt niets over bezoek aan de eigen site. Eigen vertoningen en klikken komen uit Google Search Console; tel of vergelijk ze niet door elkaar.
+- null is onbekend, niet nul. Zeg dat er ook bij.
+- months: from is de eerste maand, volumes loopt per maand door, oudste eerst. Google geeft de cijfers van een maand pas in de loop van de volgende maand.
+- data_is_for: Google heeft de spelling aangepast; het cijfer hoort bij dat woord.
+- Landcodes: 2528 Nederland, 2056 België (talen nl, fr en de), 2276 Duitsland. Een zoekwoord in twee landen zijn twee opvragingen.
+- Posities uit get_top_results zijn een momentopname, zonder persoonlijke resultaten. Eén meting is geen trend.
+- Noem bij cijfers de bron (data_source), de datum (fetched_at) en het land.

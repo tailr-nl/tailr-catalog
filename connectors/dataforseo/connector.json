@@ -1,0 +1,426 @@
+{
+  "presentation": {
+    "intro": {
+      "en": "See how often people search for a keyword, who is in Google's top 10 and which keywords your competitors rank for. You pay DataForSEO per request.",
+      "nl": "Zie hoe vaak mensen op een woord zoeken, wie er in de top 10 van Google staat en op welke woorden concurrenten gevonden worden. Je betaalt DataForSEO per opvraging."
+    },
+    "examples": [
+      {
+        "prompt": {
+          "en": "What is the balance of our DataForSEO account and what does each request cost?",
+          "nl": "Wat is het saldo van ons DataForSEO-account en wat kost elke opvraging?"
+        },
+        "requires": [
+          "get_account"
+        ]
+      },
+      {
+        "prompt": {
+          "en": "How often do people search for these keywords in the Netherlands and Belgium, and in which months most? Tell me the cost first.",
+          "nl": "Hoe vaak wordt er in Nederland en België op deze zoekwoorden gezocht, en in welke maanden het meest? Noem eerst de kosten."
+        },
+        "requires": [
+          "get_account",
+          "get_search_volume"
+        ]
+      },
+      {
+        "prompt": {
+          "en": "Which websites are in Google's top 10 for this keyword?",
+          "nl": "Welke websites staan in de top 10 van Google voor dit zoekwoord?"
+        },
+        "requires": [
+          "get_top_results"
+        ]
+      }
+    ],
+    "whatsNew": {
+      "en": "New: search volumes, keyword suggestions, Google top 10 and competitor keywords from DataForSEO, paid per request.",
+      "nl": "Nieuw: zoekvolumes, zoekwoordsuggesties, de top 10 van Google en zoekwoorden van concurrenten uit DataForSEO, betaald per opvraging."
+    }
+  },
+  "$schema": "../../schemas/connector.json",
+  "id": "dataforseo",
+  "name": "DataForSEO",
+  "version": "0.1.0",
+  "maturity": "beta",
+  "description": {
+    "en": "DataForSEO (API v3): monthly search volumes with history, keyword suggestions, Google results per country and keywords competitors rank for. Paid per request, no subscription.",
+    "nl": "DataForSEO (API v3): zoekvolumes per maand met historie, zoekwoordsuggesties, Google-resultaten per land en zoekwoorden waarop concurrenten gevonden worden. Betaald per opvraging, geen abonnement."
+  },
+  "homepage": "https://docs.dataforseo.com/v3/",
+  "category": "Marketing",
+  "vars": [
+    {
+      "name": "API_LOGIN",
+      "label": {
+        "en": "API login",
+        "nl": "API-login"
+      },
+      "description": {
+        "en": "The login on app.dataforseo.com → API Access.",
+        "nl": "De login op app.dataforseo.com → API Access."
+      },
+      "required": true
+    },
+    {
+      "name": "API_PASSWORD",
+      "label": {
+        "en": "API password",
+        "nl": "API-wachtwoord"
+      },
+      "description": {
+        "en": "The API password on the same page. This is not the password of your account.",
+        "nl": "Het API-wachtwoord op dezelfde pagina. Dit is niet het wachtwoord van je account."
+      },
+      "required": true
+    },
+    {
+      "name": "ENVIRONMENT",
+      "label": {
+        "en": "Environment",
+        "nl": "Omgeving"
+      },
+      "description": {
+        "en": "Real data costs money per request. The sandbox is free and returns made-up data, to test the connection.",
+        "nl": "Echte gegevens kosten geld per opvraging. De testomgeving is gratis en geeft verzonnen gegevens, om de verbinding te testen."
+      },
+      "secret": false,
+      "required": true,
+      "default": "api",
+      "options": [
+        {
+          "value": "api",
+          "label": {
+            "en": "Real data (paid)",
+            "nl": "Echte gegevens (betaald)"
+          }
+        },
+        {
+          "value": "sandbox",
+          "label": {
+            "en": "Sandbox (free, made-up data)",
+            "nl": "Testomgeving (gratis, verzonnen gegevens)"
+          }
+        }
+      ]
+    }
+  ],
+  "setup": {
+    "minutes": 5,
+    "testWith": "get_account",
+    "prerequisites": [
+      "Een account bij DataForSEO, met bevestigd e-mailadres"
+    ],
+    "steps": [
+      {
+        "id": "credentials",
+        "title": "API-login en wachtwoord ophalen",
+        "instruction": "Log in bij DataForSEO en open API Access. Daar staan de API-login en het API-wachtwoord. Plak ze straks op de invulpagina, niet in de chat.",
+        "url": "https://app.dataforseo.com/api-access",
+        "note": "Het API-wachtwoord is een ander wachtwoord dan dat van je account."
+      },
+      {
+        "id": "cost-limit",
+        "title": "Daglimiet bij DataForSEO instellen",
+        "instruction": "Open API Settings en stel een laag maximumbedrag per dag in. Dat is een extra rem bij DataForSEO zelf, los van deze koppeling.",
+        "url": "https://app.dataforseo.com/api-settings"
+      }
+    ]
+  },
+  "type": "rest",
+  "baseUrl": "https://{{ENVIRONMENT}}.dataforseo.com/v3",
+  "hosts": [
+    "api.dataforseo.com",
+    "sandbox.dataforseo.com"
+  ],
+  "auth": {
+    "type": "basic",
+    "username": "{{API_LOGIN}}",
+    "password": "{{API_PASSWORD}}"
+  },
+  "limits": {
+    "perMinute": 12,
+    "concurrency": 2,
+    "timeoutSeconds": 125,
+    "retries": 0,
+    "cacheTtlSeconds": 0,
+    "note": "Google Ads Live: 12 verzoeken per minuut per account (docs.dataforseo.com, search_volume/live). Andere functies: hooguit 30 tegelijk. Nooit automatisch opnieuw proberen: elke poging kan geld kosten."
+  },
+  "tools": [
+    {
+      "name": "list_locations",
+      "title": {
+        "en": "Countries and languages",
+        "nl": "Landen en talen"
+      },
+      "summary": {
+        "en": "The countries and languages you can request data for, with their codes. Free.",
+        "nl": "De landen en talen waarvoor je gegevens kunt opvragen, met hun codes. Gratis."
+      },
+      "description": "Gratis. Alle landen met location_code, country_iso_code en available_languages (language_code). Gebruik dit als je de landcode of taalcode niet kent. Voor Nederland is het 2528 met nl, voor België 2056 met nl, fr of de.",
+      "level": "read",
+      "method": "GET",
+      "path": "/dataforseo_labs/locations_and_languages",
+      "params": {},
+      "transform": {
+        "select": {
+          "locations": "tasks.0.result"
+        }
+      },
+      "cacheTtlSeconds": 86400
+    }
+  ],
+  "scripts": [
+    {
+      "name": "get_account",
+      "title": {
+        "en": "Balance and prices",
+        "nl": "Saldo en prijzen"
+      },
+      "summary": {
+        "en": "The balance of the DataForSEO account and its price per kind of request.",
+        "nl": "Het saldo van het DataForSEO-account en de prijs per soort opvraging."
+      },
+      "description": "Gratis. Saldo in USD en per betaalde functie de prijs van dit account: per_request_usd per opvraging en per_result_usd per teruggegeven resultaat (USD, zonder btw). null = onbekend. Gebruik dit om vooraf de kosten te noemen.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/get_account.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/appendix/user_data"
+        }
+      ],
+      "params": {},
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "get_search_volume",
+      "title": {
+        "en": "Search volume",
+        "nl": "Zoekvolume"
+      },
+      "summary": {
+        "en": "How often people search for keywords in a country, per month. Costs money per request.",
+        "nl": "Hoe vaak er in een land op zoekwoorden gezocht wordt, per maand. Kost geld per opvraging."
+      },
+      "description": "BETAALD, per opvraging: 1 of 1000 zoekwoorden kosten evenveel, dus bundel ze. Geeft per zoekwoord volume (gemiddelde per maand volgens Google Ads, afgerond), months (from = eerste maand JJJJ-MM, volumes = per maand, oudste eerst), concurrentie in advertenties en klikprijs. volume null = Google geeft geen cijfer, niet nul. Google telt sterk gelijkende woorden (enkelvoud en meervoud) soms samen. Antwoord: status (ok, partial, no_results of failed met error), cost_usd (echte kosten in USD zonder btw, null = onbekend), fetched_at, environment en items. Bij environment sandbox zijn het nepgegevens.",
+      "version": "0.1.0",
+      "level": "write",
+      "confirmationRequired": "ai",
+      "file": "tools/get_search_volume.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/keywords_data/google_ads/search_volume/live"
+        }
+      ],
+      "params": {
+        "keywords": {
+          "in": "body",
+          "type": "array",
+          "required": true,
+          "description": "1 tot 1000 zoekwoorden, elk hooguit 80 tekens en 10 woorden"
+        },
+        "location_code": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Landcode van Google (geo target): 2528 Nederland, 2056 België, 2276 Duitsland, 2840 Verenigde Staten; een land is 2000 + het ISO-landnummer"
+        },
+        "language_code": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Taalcode, bijv. nl, fr, de of en"
+        },
+        "history_months": {
+          "in": "body",
+          "type": "integer",
+          "description": "Aantal maanden terug, 1 tot 47 (standaard 12); meer maanden kost niet meer"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 125
+      }
+    },
+    {
+      "name": "get_top_results",
+      "title": {
+        "en": "Google results",
+        "nl": "Google-resultaten"
+      },
+      "summary": {
+        "en": "The websites in Google's results for one keyword in one country. Costs money per 10 results.",
+        "nl": "De websites in de resultaten van Google voor één zoekwoord in één land. Kost geld per 10 resultaten."
+      },
+      "description": "BETAALD, per 10 resultaten. De gewone resultaten van Google op dit moment, zonder advertenties: position, domain, url en title. Posities verschillen per moment, plaats en apparaat. Antwoord: status (ok, partial, no_results of failed met error), cost_usd (echte kosten in USD zonder btw, null = onbekend), fetched_at, environment en items. Bij environment sandbox zijn het nepgegevens.",
+      "version": "0.1.0",
+      "level": "write",
+      "confirmationRequired": "ai",
+      "file": "tools/get_top_results.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/serp/google/organic/live/regular"
+        }
+      ],
+      "params": {
+        "keyword": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Eén zoekwoord, zonder zoekoperatoren zoals site:"
+        },
+        "location_code": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Landcode van Google (geo target): 2528 Nederland, 2056 België, 2276 Duitsland, 2840 Verenigde Staten; een land is 2000 + het ISO-landnummer"
+        },
+        "language_code": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Taalcode, bijv. nl, fr, de of en"
+        },
+        "depth": {
+          "in": "body",
+          "type": "integer",
+          "description": "Aantal resultaten, 10 tot 100 (standaard 10)"
+        },
+        "device": {
+          "in": "body",
+          "type": "string",
+          "description": "desktop (standaard) of mobile",
+          "enum": [
+            "desktop",
+            "mobile"
+          ]
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 125
+      }
+    },
+    {
+      "name": "get_keyword_suggestions",
+      "title": {
+        "en": "Keyword suggestions",
+        "nl": "Zoekwoordsuggesties"
+      },
+      "summary": {
+        "en": "Longer keywords that contain your keyword, most searched first. Costs money per request and result.",
+        "nl": "Langere zoekwoorden waar jouw woord in zit, meest gezocht eerst. Kost geld per opvraging en per resultaat."
+      },
+      "description": "BETAALD, per opvraging en per resultaat. Zoekwoorden waar het opgegeven woord in voorkomt, met volume, months, difficulty (0 tot 100, hoe moeilijk een top 10-plek is) en updated_at. Antwoord: status (ok, partial, no_results of failed met error), cost_usd (echte kosten in USD zonder btw, null = onbekend), fetched_at, environment en items. Bij environment sandbox zijn het nepgegevens.",
+      "version": "0.1.0",
+      "level": "write",
+      "confirmationRequired": "ai",
+      "file": "tools/get_keyword_suggestions.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/dataforseo_labs/google/keyword_suggestions/live"
+        }
+      ],
+      "params": {
+        "keyword": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Het onderwerp of zoekwoord"
+        },
+        "location_code": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Landcode van Google (geo target): 2528 Nederland, 2056 België, 2276 Duitsland, 2840 Verenigde Staten; een land is 2000 + het ISO-landnummer"
+        },
+        "language_code": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Taalcode, bijv. nl, fr, de of en"
+        },
+        "limit": {
+          "in": "body",
+          "type": "integer",
+          "description": "Aantal suggesties, 1 tot 1000 (standaard 50)"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 125
+      }
+    },
+    {
+      "name": "get_competitor_keywords",
+      "title": {
+        "en": "Keywords of a competitor",
+        "nl": "Zoekwoorden van een concurrent"
+      },
+      "summary": {
+        "en": "Keywords a competitor ranks for in Google and you do not. Costs money per request and result.",
+        "nl": "Zoekwoorden waarop een concurrent in Google staat en jij niet. Kost geld per opvraging en per resultaat."
+      },
+      "description": "BETAALD, per opvraging en per resultaat. Zoekwoorden waarop competitor gevonden wordt en own_domain niet, meest gezocht eerst, met de positie en pagina van de concurrent. Komt uit de eigen database van DataForSEO, die wekelijks wordt bijgewerkt: een woord dat ontbreekt, is niet bewezen afwezig in Google. Antwoord: status (ok, partial, no_results of failed met error), cost_usd (echte kosten in USD zonder btw, null = onbekend), fetched_at, environment en items. Bij environment sandbox zijn het nepgegevens.",
+      "version": "0.1.0",
+      "level": "write",
+      "confirmationRequired": "ai",
+      "file": "tools/get_competitor_keywords.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/dataforseo_labs/google/domain_intersection/live"
+        }
+      ],
+      "params": {
+        "competitor": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Domein van de concurrent, bijv. example.com"
+        },
+        "own_domain": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Eigen domein, bijv. example.org"
+        },
+        "location_code": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Landcode van Google (geo target): 2528 Nederland, 2056 België, 2276 Duitsland, 2840 Verenigde Staten; een land is 2000 + het ISO-landnummer"
+        },
+        "language_code": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Taalcode, bijv. nl, fr, de of en"
+        },
+        "limit": {
+          "in": "body",
+          "type": "integer",
+          "description": "Aantal zoekwoorden, 1 tot 1000 (standaard 50)"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 125
+      }
+    }
+  ]
+}
