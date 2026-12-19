@@ -17,6 +17,7 @@ const getInvoicePdf = (await import(tools + "get_invoice_pdf.ts")).default;
 const getSpec = (await import(tools + "get_invoice_specification.ts")).default;
 const createOffer = (await import(tools + "create_offer.ts")).default;
 const updateOffer = (await import(tools + "update_offer.ts")).default;
+const createShipment = (await import(tools + "create_shipment.ts")).default;
 const listOperators = (await import(tools + "list_economic_operators.ts")).default;
 const listProfiles = (await import(tools + "list_delivery_profiles.ts")).default;
 
@@ -743,7 +744,29 @@ await fails(productRatings({ ean: "../offers" }, rx.ctx), "invalid_input", /EAN/
 await fails(productRatings({}, rx.ctx), "invalid_input");
 assert.equal(rx.requests.length, ratingCalls);
 
-// --- manifest: alleen create_offer, update_offer en submit_product_content schrijven; al het andere is lezen met GET
+// --- create_shipment: één POST in v10, bol verwerkt het later
+const ship = makeCtx({ routes: { "POST /retailer/shipments": (q: any) => (q.body.orderItems[0].orderItemId === "weg"
+  ? { __status: 400, body: { title: "Bad request", detail: "Order item is not open" } }
+  : { processStatusId: "ps-9", eventType: "CREATE_SHIPMENT", status: "PENDING" }) } });
+r = await createShipment({ items: [{ order_item_id: "101" }, { order_item_id: "102", quantity: 2 }], transporter_code: "tnt", track_and_trace: " 3STEST0000001 ", shipment_reference: "10999" }, ship.ctx);
+assert.deepEqual(r, { accepted: true, process_status_id: "ps-9", status: "PENDING", error: null });
+assert.deepEqual(ship.requests[0]!.body, {
+  orderItems: [{ orderItemId: "101" }, { orderItemId: "102", quantity: 2 }],
+  transport: { transporterCode: "TNT", trackAndTrace: "3STEST0000001" },
+  shipmentReference: "10999",
+});
+assert.equal((ship.requests[0] as any).headers["content-type"], V10);
+await createShipment({ items: [{ order_item_id: "101" }], transporter_code: "OTHER" }, ship.ctx);
+assert.deepEqual(ship.requests[1]!.body, { orderItems: [{ orderItemId: "101" }], transport: { transporterCode: "OTHER" } });
+await fails(createShipment({ items: [{ order_item_id: "weg" }], transporter_code: "TNT" }, ship.ctx), "invalid_input", /not open/);
+const shipCalls = ship.requests.length;
+for (const bad of [
+  { items: [] }, { items: [{ order_item_id: "" }] }, { items: [{ order_item_id: "1" }, { order_item_id: "1" }] }, { items: [{ order_item_id: "1", quantity: 0 }] },
+  { transporter_code: "POSTNL" }, { transporter_code: "TNT_EXTRA" }, { track_and_trace: "https://postnl.nl/x" }, { shipment_reference: "x".repeat(91) },
+]) await fails(createShipment({ items: [{ order_item_id: "1" }], transporter_code: "TNT", ...bad }, ship.ctx), "invalid_input");
+assert.equal(ship.requests.length, shipCalls, "ongeldige invoer mag bol niet bereiken");
+
+// --- manifest: alleen create_offer, update_offer, submit_product_content en create_shipment schrijven; al het andere is lezen met GET
 // (behalve get_chunk_recommendations: bol wil die vraag als POST, er verandert niets)
 const manifest = JSON.parse(readFileSync(new URL("connector.json", base), "utf8"));
 assert.equal(manifest.headers.Accept, V10);
@@ -754,6 +777,7 @@ const WRITES: Record<string, string[]> = {
   create_offer: ["POST /retailer/offers"],
   update_offer: ["GET /retailer/offers/*", "PATCH /retailer/offers/*"],
   submit_product_content: ["POST /retailer/content/products"],
+  create_shipment: ["POST /retailer/shipments"],
 };
 const READS_WITH_POST: Record<string, string[]> = { get_chunk_recommendations: ["POST /retailer/content/chunk-recommendations"] };
 for (const t of [...manifest.tools, ...manifest.scripts]) {
@@ -775,3 +799,9 @@ for (const name of ["create_offer", "update_offer", "list_economic_operators", "
 const index = JSON.parse(readFileSync(new URL("../index.json", base), "utf8"));
 assert.equal(index.adapters.find((a: any) => a.id === "bol")?.version, manifest.version);
 assert.equal(manifest.scripts.find((t: any) => t.name === "get_invoice_pdf")?.audience, "api", "get_invoice_pdf is alleen voor apps");
+// Volledige adressen: alleen voor apps, één bestelling tegelijk, elk klantveld gemarkeerd
+const addr = manifest.tools.find((t: any) => t.name === "get_order_addresses");
+assert.equal(addr.audience, "api");
+assert.deepEqual(addr.privacy.lookup, ["order_id"]);
+assert.deepEqual(Object.keys(addr.privacy.sensitivity), Object.keys(addr.transform.select));
+for (const [k, v] of Object.entries(addr.privacy.sensitivity)) if (/^(shipping|billing)_/.test(k)) assert.equal(v, "personal", k);

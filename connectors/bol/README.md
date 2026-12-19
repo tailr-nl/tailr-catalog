@@ -1,6 +1,6 @@
 # bol
 
-Aanbiedingen en waarom ze offline staan, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie, inzichten per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijssterren, beoordelingen per product en de status van een verwerking. **Schrijven alleen bij aanbiedingen en productcontent:** een aanbieding aanmaken en prijs, voorraad, levertijd en meer wijzigen, en titel, omschrijving, eigenschappen en foto's van een product aanleveren, steeds na bevestiging.
+Aanbiedingen en waarom ze offline staan, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie, inzichten per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijssterren, beoordelingen per product en de status van een verwerking. **Schrijven alleen bij aanbiedingen, productcontent en het melden van een zending:** een aanbieding aanmaken en prijs, voorraad, levertijd en meer wijzigen, en titel, omschrijving, eigenschappen en foto's van een product aanleveren, steeds na bevestiging.
 
 Gebaseerd op de openbare documentatie van bol: de **Retailer API v10** (`api.bol.com/retailer`), de **Offer API v11** voor de aanbiedingen, de **Economic Operators API v1**, de **Delivery Promise API v1**, de **Product Content API v10** (`/retailer/content`) en de gedeelde **Process Status API v10** (`api.bol.com/shared`). Alle beschrijvingen zijn eigen tekst; alleen de feiten (paden, parameters, veldnamen, toegestane waarden, limieten) komen uit de specificaties en de functionele documentatie van bol.
 
@@ -18,7 +18,7 @@ bol kiest de versie met de `Accept`-header. De koppeling stuurt standaard `appli
 
 Tailr Core haalt zelf een token bij `https://login.bol.com/token` (OAuth2 client credentials, Basic-header) en gebruikt het tot het verloopt (ongeveer vijf minuten). bol blokkeert een IP-adres tijdelijk bij te veel tokenaanvragen; daarom vraagt Tailr Core niet per verzoek een nieuw token.
 
-**Rechten.** API-gegevens met client credentials kunnen bij bol alles, ook wijzigen: fijnmazige rechten (alleen lezen per onderdeel) bestaan bij bol alleen voor koppelpartners met de *code flow*. Dat deze koppeling verder alleen leest, komt doordat ze alleen leesfuncties (`GET`) heeft, op `create_offer`, `update_offer` en `submit_product_content` na. Behandel het secret als een wachtwoord. bol heeft geen testomgeving; de demo-omgeving geeft vaste voorbeeldantwoorden.
+**Rechten.** API-gegevens met client credentials kunnen bij bol alles, ook wijzigen: fijnmazige rechten (alleen lezen per onderdeel) bestaan bij bol alleen voor koppelpartners met de *code flow*. Dat deze koppeling verder alleen leest, komt doordat ze alleen leesfuncties (`GET`) heeft, op `create_offer`, `update_offer`, `submit_product_content` en `create_shipment` na. Behandel het secret als een wachtwoord. bol heeft geen testomgeving; de demo-omgeving geeft vaste voorbeeldantwoorden.
 
 ## Functies
 
@@ -38,6 +38,8 @@ Tailr Core haalt zelf een token bij `https://login.bol.com/token` (OAuth2 client
 | `get_product_ratings` (code) | read | Beoordelingen van een EAN: aantal per aantal sterren, totaal (`count`) en gemiddelde op één decimaal (`average`). Nog geen beoordelingen: `found: false`, geen fout. Zie *Beoordelingen*. |
 | `list_orders` (code) | read | Bestellingen (standaard open en FBR), per bestelling met titel, prijs, commissie en uiterste leverdatum per regel; alleen het land van de klant. Eén extra verzoek per bestelling voor de details. |
 | `get_order` | read | Eén bestelling met regels; naam, postcode en plaats van de klant als schuilnaam (`privacy`). Geen e-mail, telefoon, straat of btw-/KvK-nummer. |
+| `get_order_addresses` (alleen API) | read | Bezorg- en factuuradres, e-mail, telefoon en btw-/KvK-nummer van één bestelling, voor een app die verstuurt. De AI ziet deze functie niet. |
+| `create_shipment` (code) | **write**, bevestiging bij de AI | Zending melden voor regels van een bestelling, met vervoerder en track-and-trace. Zie *Zendingen melden*. |
 | `list_shipments` | read | Zendingen, zonder klantgegevens. |
 | `get_shipment` | read | Eén zending met vervoerder en track-and-trace; klant als schuilnaam. |
 | `list_returns` | read | Retouren met reden en afhandeling; zonder de opmerking van de klant. |
@@ -56,7 +58,7 @@ Tailr Core haalt zelf een token bij `https://login.bol.com/token` (OAuth2 client
 | `get_process_status` | read | Status van één verwerking (`processStatusId`); bij productcontent is `entityId` bij `SUCCESS` de `upload_id`. |
 | `find_process_status` | read | Verwerkingen voor een object en soort opdracht. |
 
-Niet opgenomen: een aanbieding verwijderen, staffelprijzen zetten, refurbished-aanbiedingen, het datamodel van bol per productgroep (zie *Productcontent*), productfamilies, zendingen en retouren afhandelen, economische operatoren of leverprofielen aanmaken, FBB-voorraad en -inzendingen, verzendlabels (PDF), advertenties en abonnementen op meldingen.
+Niet opgenomen: een aanbieding verwijderen, staffelprijzen zetten, refurbished-aanbiedingen, het datamodel van bol per productgroep (zie *Productcontent*), productfamilies, track-and-trace achteraf toevoegen, retouren afhandelen, economische operatoren of leverprofielen aanmaken, FBB-voorraad en -inzendingen, verzendlabels (PDF), advertenties en abonnementen op meldingen.
 
 ## Bestaande aanbiedingen herkennen na een migratie
 
@@ -78,6 +80,10 @@ Bewaar bij een eenduidige match de bestaande `offer_id` in je eigen administrati
 - **Staat.** `condition` is `NEW` (standaard) of voor tweedehands `AS_NEW`, `GOOD`, `REASONABLE` of `MODERATE`. EAN en staat zijn de sleutel van een aanbieding bij bol en kunnen niet gewijzigd worden.
 - **Antwoord.** bol verwerkt aanbiedingen in v11 meteen (`201` met `offerId`, `204` bij wijzigen). `create_offer` geeft `offer_id` en, als bol dat meestuurt, `process_status_id`; `update_offer` geeft `changed` met de gewijzigde velden. Of de aanbieding daarna te koop is, beslist bol apart: zie `get_offer`.
 - **Conflict.** `409` geeft `conflict`: bij `update_offer` verwerkt bol al een andere wijziging van dezelfde aanbieding (er is niets gewijzigd; lees opnieuw en probeer één keer opnieuw), bij `create_offer` bestaat er al een aanbieding voor die EAN en staat.
+
+## Zendingen melden
+
+`create_shipment` stuurt `POST /retailer/shipments` met een of meer regels van één bestelling. Zonder `quantity` neemt bol het hele openstaande aantal. `transporter_code` is een code uit de lijst van bol (`TNT` = PostNL, `OTHER` = anders); bol mengt `-` en `_`, daarom controleert de functie de code vooraf. bol antwoordt `202` met een `process_status_id`: de melding is pas gelukt als `get_process_status` `SUCCESS` geeft. Verzendlabels via bol (`shippingLabelId`) en track-and-trace achteraf toevoegen zitten er niet in.
 
 ## Productcontent
 
@@ -133,6 +139,7 @@ bol stelt per endpoint een eigen limiet in, van 9 per minuut (factuurspecificati
 - `update_offer`: `PATCH /retailer/offers/*`, met daarvoor `GET /retailer/offers/*` als de prijs of levertijd verandert.
 - `list_economic_operators`: `GET /retailer/economic-operators`; `list_delivery_profiles`: `GET /retailer/delivery-promise/profiles`.
 - `submit_product_content`: hooguit 10 keer `POST /retailer/content/products`, één per product.
+- `create_shipment`: `POST /retailer/shipments`, één verzoek.
 - `get_content_upload_report`: `GET /retailer/content/upload-report/*`; `get_catalog_product`: `GET /retailer/content/catalog-products/*`; `get_chunk_recommendations`: `POST /retailer/content/chunk-recommendations`.
 - `get_product_ratings`: `GET /retailer/products/*/ratings`, één verzoek.
 - `list_orders`: `GET /retailer/orders` en hooguit 50 keer `GET /retailer/orders/*`.
@@ -143,6 +150,7 @@ bol stelt per endpoint een eigen limiet in, van 9 per minuut (factuurspecificati
 
 - **Lijsten zonder persoonsgegevens:** `list_orders` geeft van de klant alleen het land; `list_shipments` heeft geen klantgegevens; `list_returns` laat de opmerking van de klant weg (`transform.exclude`).
 - **Eén tegelijk, met schuilnamen:** `get_order`, `get_shipment` en `get_return` hebben een `privacy`-markering: alleen de velden in `sensitivity` gaan door, naam, postcode, plaats en bedrijfsnaam (en de opmerking bij een retour) krijgt de AI als schuilnaam, één record per aanroep. E-mail, telefoon, straat, huisnummer, btw- en KvK-nummer staan ook in `transform.exclude`. Zoals bij WooCommerce mag de AI de echte voor- en achternaam bij een bestelling alleen zien als de beheerder dat toestaat (`chat.allowReal`).
+- **Het volledige adres alleen voor apps:** `get_order_addresses` (`audience: "api"`) geeft per bestelling de echte gegevens aan een bevoegde app. Geef dit recht alleen aan een app die verstuurt of factureert. Staat er `ANONYMISED`, dan moet de app ook wissen wat ze eerder bewaarde.
 - bol zelf: de klant kan zijn gegevens verbergen (dan staat er `ANONYMISED`), het e-mailadres verdwijnt na 61 dagen en de factuurgegevens na een maand.
 - `list_competing_offers` geeft het `retailerId` van andere verkopers; dat is een nummer van een winkel, geen persoon.
 - `list_economic_operators` laat het adres en de contactgegevens (e-mail, telefoon) van de operator weg; alleen het land blijft.
