@@ -64,14 +64,14 @@
       }
     ],
     "whatsNew": {
-      "en": "bol: product ratings. Read how many customers gave a product one to five stars on bol, with the total and the average to one decimal.",
-      "nl": "bol: beoordelingen. Lees hoeveel klanten een product op bol één tot vijf sterren gaven, met het totaal en het gemiddelde op één decimaal."
+      "en": "bol: shipments. Report a shipment to bol with carrier and track and trace, and let authorised apps read the address of one order.",
+      "nl": "bol: zendingen. Meld een zending bij bol met vervoerder en track-and-trace, en laat bevoegde apps het adres van één bestelling lezen."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "bol",
   "name": "bol",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "maturity": "beta",
   "description": {
     "en": "bol (Retailer API v10 and Offer API v11): offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Creates offers and changes price, stock, delivery time and more, and submits product content (title, description, attributes, images), after confirmation. Reads the catalog content and the customer ratings of an EAN, the upload report of a content submission and bol's suggested product group. Without customer names or addresses in lists.",
@@ -225,6 +225,108 @@
             "shipmentDetails.surname"
           ]
         }
+      }
+    },
+    {
+      "name": "get_order_addresses",
+      "title": {
+        "nl": "Adressen voor verzending",
+        "en": "Order addresses"
+      },
+      "summary": {
+        "nl": "Bezorgadres, factuuradres en contactgegevens van één bol-bestelling, voor bevoegde apps.",
+        "en": "Delivery address, billing address and contact details of one bol order, for authorised apps."
+      },
+      "description": "Read the delivery and billing details of one bol order, for an app that ships it or prepares an invoice. Only grant to apps that need customer addresses. The email address is a scrambled one from bol and disappears after 61 days. A customer who hides their details gives ANONYMISED in every field: erase what you stored for that order.",
+      "level": "read",
+      "audience": "api",
+      "method": "GET",
+      "path": "/retailer/orders/{order-id}",
+      "params": {
+        "order_id": {
+          "in": "path",
+          "apiName": "order-id",
+          "type": "string",
+          "required": true,
+          "description": "orderId van de bestelling, uit list_orders"
+        }
+      },
+      "cacheTtlSeconds": 0,
+      "transform": {
+        "select": {
+          "order_id": "orderId",
+          "pickup_point": "pickupPoint",
+          "pickup_point_name": "shipmentDetails.pickupPointName",
+          "shipping_salutation": "shipmentDetails.salutation",
+          "shipping_first_name": "shipmentDetails.firstName",
+          "shipping_last_name": "shipmentDetails.surname",
+          "shipping_company": "shipmentDetails.company",
+          "shipping_street": "shipmentDetails.streetName",
+          "shipping_house_number": "shipmentDetails.houseNumber",
+          "shipping_house_number_extension": "shipmentDetails.houseNumberExtension",
+          "shipping_extra_address": "shipmentDetails.extraAddressInformation",
+          "shipping_postcode": "shipmentDetails.zipCode",
+          "shipping_city": "shipmentDetails.city",
+          "shipping_country": "shipmentDetails.countryCode",
+          "shipping_email": "shipmentDetails.email",
+          "shipping_phone": "shipmentDetails.deliveryPhoneNumber",
+          "billing_salutation": "billingDetails.salutation",
+          "billing_first_name": "billingDetails.firstName",
+          "billing_last_name": "billingDetails.surname",
+          "billing_company": "billingDetails.company",
+          "billing_street": "billingDetails.streetName",
+          "billing_house_number": "billingDetails.houseNumber",
+          "billing_house_number_extension": "billingDetails.houseNumberExtension",
+          "billing_extra_address": "billingDetails.extraAddressInformation",
+          "billing_postcode": "billingDetails.zipCode",
+          "billing_city": "billingDetails.city",
+          "billing_country": "billingDetails.countryCode",
+          "billing_email": "billingDetails.email",
+          "billing_vat_number": "billingDetails.vatNumber",
+          "billing_kvk_number": "billingDetails.kvkNumber",
+          "billing_order_reference": "billingDetails.orderReference"
+        },
+        "onError": "fail"
+      },
+      "privacy": {
+        "sensitivity": {
+          "order_id": "none",
+          "pickup_point": "none",
+          "pickup_point_name": "none",
+          "shipping_salutation": "personal",
+          "shipping_first_name": "personal",
+          "shipping_last_name": "personal",
+          "shipping_company": "personal",
+          "shipping_street": "personal",
+          "shipping_house_number": "personal",
+          "shipping_house_number_extension": "personal",
+          "shipping_extra_address": "personal",
+          "shipping_postcode": "personal",
+          "shipping_city": "personal",
+          "shipping_country": "personal",
+          "shipping_email": "personal",
+          "shipping_phone": "personal",
+          "billing_salutation": "personal",
+          "billing_first_name": "personal",
+          "billing_last_name": "personal",
+          "billing_company": "personal",
+          "billing_street": "personal",
+          "billing_house_number": "personal",
+          "billing_house_number_extension": "personal",
+          "billing_extra_address": "personal",
+          "billing_postcode": "personal",
+          "billing_city": "personal",
+          "billing_country": "personal",
+          "billing_email": "personal",
+          "billing_vat_number": "personal",
+          "billing_kvk_number": "personal",
+          "billing_order_reference": "personal"
+        },
+        "subject": "order_id",
+        "lookup": [
+          "order_id"
+        ],
+        "label": "Klant"
       }
     },
     {
@@ -1172,6 +1274,80 @@
       },
       "limits": {
         "maxCalls": 2,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "create_shipment",
+      "title": {
+        "nl": "Zending melden",
+        "en": "Report shipment"
+      },
+      "summary": {
+        "nl": "Meldt bij bol dat regels van een bestelling verstuurd zijn, met vervoerder en track-and-trace, na bevestiging.",
+        "en": "Tells bol that order items have been shipped, with carrier and track and trace, after confirmation."
+      },
+      "description": "Meldt een zending bij bol voor regels van één bestelling die de winkel zelf verstuurt (FBR). items: per regel order_item_id en eventueel quantity; zonder quantity telt alles wat op die regel nog open staat. transporter_code is de code van bol: TNT = PostNL, TNT-EXTRA = PostNL extra@home, DHL, DPD-NL, GLS, UPS, COURIER = bezorgafspraak, OTHER = anders. track_and_trace is de kale code, geen link. bol toont de klant de zending en volgt de code. Dit is niet terug te draaien: laat de gebruiker eerst bestelling, regels, vervoerder en code zien en meld pas na een uitdrukkelijk ja, als het pakket echt is overgedragen. Antwoord: accepted, process_status_id en status. PENDING betekent dat bol het nog verwerkt; alleen SUCCESS uit get_process_status betekent dat het gelukt is. Herhaal een melding niet voordat je met get_order hebt gezien dat de regel nog open staat.",
+      "version": "0.1.0",
+      "level": "write",
+      "confirmationRequired": "ai",
+      "file": "tools/create_shipment.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/retailer/shipments"
+        }
+      ],
+      "params": {
+        "items": {
+          "in": "body",
+          "type": "array",
+          "required": true,
+          "description": "Verstuurde regels van één bestelling",
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "order_item_id"
+              ],
+              "properties": {
+                "order_item_id": {
+                  "type": "string",
+                  "description": "order_item_id uit list_orders"
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Aantal; weglaten = alles wat nog open staat"
+                }
+              }
+            }
+          }
+        },
+        "transporter_code": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Vervoerderscode van bol, bijv. TNT (PostNL), DHL of OTHER"
+        },
+        "track_and_trace": {
+          "in": "body",
+          "type": "string",
+          "description": "Track-and-tracecode zonder link"
+        },
+        "shipment_reference": {
+          "in": "body",
+          "type": "string",
+          "description": "Eigen referentie, hooguit 90 tekens, zonder klantgegevens"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
         "timeoutSeconds": 30
       }
     },
