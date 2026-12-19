@@ -7,6 +7,9 @@ Mollie (API v2):
 - Met testmode: true werk je met testgegevens, als het token dat toestaat. Geef dit ook bij find_payments mee. list_payments en find_payments verwachten standaard livebetalingen en weigeren een afwijkende modus. Probeer bij een fout geen andere modus zonder toestemming.
 - profileId vult Tailr Core zelf in als de koppeling een profiel heeft. Anders: kies er een met list_profiles.
 - Na create_payment staat de betaalpagina voor de klant in _links.checkout.href.
+- Webhook- en terugkeeradressen (webhookUrl, redirectUrl, cancelUrl en het adres van een webhook) staan in geen enkel antwoord, omdat er een token in kan staan.
+- Tailr Core kan meldingen van Mollie ontvangen (webhooks). De beheerder zet dat aan in Tailr Core. Jij kent het adres van Tailr Core niet: verzin het niet en vraag er niet om, want er staat een token in. Wil de gebruiker een webhook naar Tailr Core, stel die dan niet zelf in. Leg uit dat de beheerder het adres zelf invult: in het Mollie-dashboard (Developers → Webhooks), of als webhookUrl in de eigen app die de betalingen aanmaakt.
+- Geeft de gebruiker het adres van Tailr Core toch in het gesprek? Gebruik en herhaal het niet. Zeg dat het adres daarmee als gelekt geldt, en dat de beheerder het in Tailr Core moet vervangen en het nieuwe adres zelf bij Mollie moet invullen.
 - Mollie geeft geen verwachte datum voor de volgende uitbetaling. Noem er geen en schat er geen.
 
 Uitbetalingen:

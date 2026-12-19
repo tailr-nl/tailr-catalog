@@ -1,0 +1,225 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import connector from "../connectors/mollie/connector.json" with { type: "json" };
+import payments from "../connectors/mollie/webhooks/payments.ts";
+import events from "../connectors/mollie/webhooks/events.ts";
+import { makeCtx } from "./mock.mts";
+
+/** Staat overal waar Mollie persoonsgegevens, vrije tekst of een adres kan teruggeven; mag nooit in een gebeurtenis. */
+const PRIVATE = "PRIVATE";
+const SECRETS = {
+  description: `Order for ${PRIVATE}`, webhookUrl: `https://core.example.test/hooks/mollie/${PRIVATE}/payments`,
+  redirectUrl: `https://shop.example.test/?key=${PRIVATE}`, cancelUrl: `https://shop.example.test/${PRIVATE}`,
+  billingAddress: { givenName: PRIVATE, email: `${PRIVATE}@example.test` }, shippingAddress: { streetAndNumber: PRIVATE },
+  details: { consumerName: PRIVATE, consumerAccount: PRIVATE, cardNumber: PRIVATE }, recipient: { email: PRIVATE },
+  recipientIdentifier: PRIVATE, memo: PRIVATE, someNewField: PRIVATE,
+  _links: { checkout: { href: `https://www.mollie.com/checkout/${PRIVATE}` }, self: { href: PRIVATE } },
+};
+const eur = (value: string) => ({ currency: "EUR", value });
+const hook = (name: string) => connector.webhooks.find(w => w.name === name)!;
+
+function message(webhook: string, body: unknown, verified = false) {
+  return Object.freeze({ webhook, verified, receivedAt: "2026-12-19T12:00:00.000Z", contentType: null, headers: {}, text: "", body });
+}
+
+// --- Klassiek: webhookUrl ----------------------------------------------------------------------
+
+const payment = (status: string, extra = {}) => ({
+  resource: "payment", id: "tr_abc123", mode: "live", status, method: "ideal", amount: eur("10.00"), createdAt: "2026-12-19T11:00:00+00:00",
+  metadata: { order_id: 10434, customer: PRIVATE }, ...SECRETS, ...extra,
+});
+const refund = (status: string, id = "re_1") => ({ id, status, amount: eur("4.00"), createdAt: "2026-12-19T11:30:00+00:00", ...SECRETS });
+const chargeback = (reversedAt: string | null) => ({ id: "chb_1", amount: eur("10.00"), createdAt: "2026-12-19T11:40:00+00:00", reversedAt, reason: { description: PRIVATE }, ...SECRETS });
+
+async function classic(body: unknown, routes: Record<string, any> = {}) {
+  const { ctx, requests } = makeCtx({ routes });
+  const result: any = await payments.handle(message("payments", body), ctx as any);
+  // Alleen lezen, en alleen wat het manifest toestaat
+  for (const r of requests) {
+    const path = r.path.replace("tr_abc123", "*");
+    assert.ok(hook("payments").requests.some(q => q.method === r.method && q.path === path), `${r.method} ${r.path}`);
+    assert.equal(r.method, "GET");
+  }
+  if (result) {
+    assert.ok(hook("payments").events.includes(result.type), result.type);
+    assert.ok(!JSON.stringify(result).includes(PRIVATE), JSON.stringify(result));
+    assert.ok(!/https?:|@/.test(JSON.stringify(result)));
+  }
+  return { result, requests };
+}
+const source = (p: any, refunds: any[] = [], chargebacks: any[] = []) => ({
+  "GET /payments/tr_abc123": p,
+  "GET /payments/tr_abc123/refunds": { _embedded: { refunds } },
+  "GET /payments/tr_abc123/chargebacks": { _embedded: { chargebacks } },
+});
+const ID = { id: "tr_abc123" };
+
+const seen = new Set<string>();
+for (const [type, p, refunds, chargebacks] of [
+  ["payment.paid", payment("paid"), [], []],
+  ["payment.authorized", payment("authorized"), [], []],
+  ["payment.failed", payment("failed"), [], []],
+  ["payment.expired", payment("expired"), [], []],
+  ["payment.canceled", payment("canceled"), [], []],
+  ["payment.refunded", payment("paid"), [refund("processing")], []],
+  ["payment.refunded", payment("paid"), [refund("failed"), refund("refunded", "re_2")], []],
+  ["payment.refund_failed", payment("paid"), [refund("failed")], []],
+  ["payment.charged_back", payment("paid"), [refund("refunded")], [chargeback(null)]],
+  // Nog niet verwerkt, geannuleerd of teruggedraaid: er is geen geld terug naar de klant
+  ["payment.paid", payment("paid"), [refund("queued"), refund("pending"), refund("canceled")], []],
+  ["payment.paid", payment("paid"), [], [chargeback("2026-12-19T11:50:00+00:00")]],
+] as const) {
+  const { result, requests } = await classic(ID, source(p, [...refunds], [...chargebacks]));
+  assert.equal(result.type, type);
+  assert.equal(result.id, "tr_abc123");
+  assert.equal(result.clearCache, true);
+  assert.equal(requests.length, p.status === "paid" ? 3 : 1);
+  seen.add(type);
+}
+assert.deepEqual([...seen].sort(), [...hook("payments").events].sort());
+
+{
+  const { result } = await classic(ID, source(payment("paid", { amountRefunded: eur("4.00"), paidAt: "2026-12-19T11:01:00+00:00" }), [refund("refunded")]));
+  assert.deepEqual(result.data, {
+    id: "tr_abc123", resource: "payment", mode: "live", status: "paid", method: "ideal",
+    createdAt: "2026-12-19T11:00:00+00:00", paidAt: "2026-12-19T11:01:00+00:00",
+    amount: eur("10.00"), amountRefunded: eur("4.00"), reference: "10434",
+    refunds: [{ id: "re_1", status: "refunded", amount: eur("4.00"), createdAt: "2026-12-19T11:30:00+00:00" }],
+    chargebacks: [],
+  });
+}
+
+// Een ordernummer uit metadata mag mee, vrije tekst niet
+for (const [metadata, reference] of [
+  ['{"order_id":12345}', "12345"],
+  [{ orderNumber: "WEB-2026.17" }, "WEB-2026.17"],
+  [{ order_id: "someone@example.test" }, undefined],
+  [{ reference: "Order of Someone 12" }, undefined],
+  ["12345", undefined],
+  [null, undefined],
+  [["order_id"], undefined],
+] as const) {
+  const { result } = await classic(ID, source(payment("failed", { metadata })));
+  assert.equal(result.data.reference, reference);
+}
+
+// Een misvormd of ander id valt weg zonder verzoek aan Mollie
+for (const body of [null, "tr_abc123", [], {}, { id: "" }, { id: 12 }, { id: ["tr_abc123", "tr_def"] }, { id: "ord_abc123" }, { id: "pl_abc123" },
+  { id: "tr_" }, { id: "tr_abc/../../customers" }, { id: "tr_abc?x=1" }, { id: "tr_abc\n" }, { id: `tr_${"a".repeat(65)}` }]) {
+  const { result, requests } = await classic(body);
+  assert.equal(result, null);
+  assert.equal(requests.length, 0);
+}
+// Een id dat Mollie niet kent, en een stand waarvoor Mollie niet hoort te bellen
+assert.equal((await classic(ID)).result, null);
+for (const status of ["open", "pending", "toString", "new-status"]) assert.equal((await classic(ID, source(payment(status)))).result, null);
+
+// Een fout bij Mollie blijft een fout, zodat Tailr Core het opnieuw probeert
+for (const status of [401, 403, 429, 500, 503]) {
+  for (const path of Object.keys(source(null))) {
+    await assert.rejects(classic(ID, { ...source(payment("paid")), [path]: { __status: status } }), (e: any) => e.status === status);
+  }
+}
+for (const routes of [source("not json"), source({ ...payment("paid"), id: "tr_other" }), { ...source(payment("paid")), "GET /payments/tr_abc123/refunds": {} }]) {
+  await assert.rejects(classic(ID, routes), (e: any) => e.code === "source_error");
+}
+
+// --- Nieuw: ondertekend ------------------------------------------------------------------------
+
+assert.deepEqual(hook("events").verify, {
+  type: "hmac", header: "X-Mollie-Signature", algorithm: "sha256", encoding: "hex", prefix: "sha256=", secretVar: "WEBHOOK_SECRET",
+});
+assert.deepEqual(hook("events").deliveryId, { field: "id" });
+const secret = connector.vars.find(v => v.name === "WEBHOOK_SECRET")!;
+assert.equal(secret.secret, true);
+assert.equal(secret.required, false);
+
+async function signed(body: unknown, verified = true) {
+  const { ctx, requests } = makeCtx({ routes: {} });
+  const result: any = await (events as any).handle(message("events", body, verified), ctx);
+  assert.equal(requests.length, 0);
+  assert.ok(!JSON.stringify(result).includes(PRIVATE), JSON.stringify(result));
+  assert.ok(!/https?:|@/.test(JSON.stringify(result)));
+  return result;
+}
+const event = (type: string, entityId: string, entity?: any) => ({
+  resource: "event", id: "event_1", type, entityId, createdAt: "2026-12-19T11:00:00.0Z",
+  ...(entity ? { _embedded: { entity: { id: entityId, ...SECRETS, ...entity } } } : {}), _links: SECRETS._links,
+});
+
+for (const type of hook("events").events) {
+  const result = await signed(event(type, "re_1", { resource: "refund", paymentId: "tr_1", status: "refunded", amount: eur("4.00") }));
+  assert.equal(result.type, type);
+  assert.equal(result.id, "re_1");
+  assert.equal(result.clearCache, true);
+  assert.deepEqual(result.data, {
+    id: "re_1", eventId: "event_1", occurredAt: "2026-12-19T11:00:00.0Z", resource: "refund", status: "refunded", paymentId: "tr_1", amount: eur("4.00"),
+  });
+}
+// Zonder het object (simple payload), en met een ander object dan het bericht noemt
+const bare = { id: "pl_1", eventId: "event_1", occurredAt: "2026-12-19T11:00:00.0Z" };
+assert.deepEqual((await signed(event("payment-link.paid", "pl_1"))).data, bare);
+assert.deepEqual((await signed(event("payment-link.paid", "pl_1", { id: "pl_2", status: "paid" }))).data, bare);
+// Onbekende soorten (ook een testbericht), een onleesbaar bericht en een bericht zonder handtekening
+for (const body of [null, "text", [], {}, event("hook.ping", "hook_1"), event("business-account-transfer.failed", "batr_1"), event("toString", "tr_1"),
+  { ...event("payment.paid", "tr_1"), entityId: undefined }, event("payment.paid", "https://example.test/")]) assert.equal(await signed(body), null);
+assert.equal(await signed(event("payment.paid", "tr_1"), false), null);
+
+// --- Antwoorden van functies: geen adressen met een token (#122, #174) -------------------------
+
+const TOKEN = "fake-token-in-address";
+const url = `https://core.example.test/hooks/mollie/${TOKEN}/payments?mollie_webhook_secret=${TOKEN}`;
+const urls = { webhookUrl: url, redirectUrl: url, cancelUrl: url };
+const link = { id: "pl_1", webhookUrl: url, redirectUrl: url };
+const subscription = { id: "sub_1", webhookUrl: url };
+const withPayment = { id: "x_1", _embedded: { payment: { id: "tr_1", ...urls } } };
+const endpoint = { id: "hook_1", name: "Core", url, webhookSecret: TOKEN };
+const session = { id: "sess_1", redirectUrl: url, cancelUrl: url, payment: { webhookUrl: url, description: "x" } };
+/** Elk antwoord van Mollie waar volgens de API-specificatie zo'n adres in kan staan */
+const ANSWERS: Record<string, any> = {
+  ...Object.fromEntries(["get_payment", "create_payment", "update_payment", "cancel_payment", "create_customer_payment"].map(n => [n, { id: "tr_1", ...urls }])),
+  ...Object.fromEntries(["get_payment_link", "create_payment_link", "update_payment_link"].map(n => [n, link])),
+  ...Object.fromEntries(["get_subscription", "create_subscription", "update_subscription", "cancel_subscription"].map(n => [n, subscription])),
+  ...Object.fromEntries(["list_customer_payments", "list_subscription_payments", "list_payment_link_payments", "list_settlement_payments"].map(n => [n, { _embedded: { payments: [{ id: "tr_1", ...urls }] } }])),
+  list_payment_links: { _embedded: { payment_links: [link] } },
+  list_subscriptions: { _embedded: { subscriptions: [subscription] } },
+  list_all_subscriptions: { _embedded: { subscriptions: [subscription] } },
+  create_checkout_session: session, get_checkout_session: session,
+  get_payment_refund: withPayment, get_payment_chargeback: withPayment, get_capture: withPayment,
+  list_refunds: { _embedded: { refunds: [withPayment] } }, list_payment_refunds: { _embedded: { refunds: [withPayment] } }, list_settlement_refunds: { _embedded: { refunds: [withPayment] } },
+  list_chargebacks: { _embedded: { chargebacks: [withPayment] } }, list_payment_chargebacks: { _embedded: { chargebacks: [withPayment] } }, list_settlement_chargebacks: { _embedded: { chargebacks: [withPayment] } },
+  list_payment_captures: { _embedded: { captures: [withPayment] } }, list_settlement_captures: { _embedded: { captures: [withPayment] } },
+  get_webhook_event: { id: "event_1", _embedded: { entity: { id: "tr_1", ...urls } } },
+  create_webhook: endpoint, get_webhook: endpoint, update_webhook: endpoint, list_webhooks: { _embedded: { webhooks: [endpoint] } },
+};
+/** Zoals applyTransform in Tailr Core: een pad loopt vanzelf door lijsten */
+function remove(target: any, [head, ...rest]: string[]): void {
+  if (Array.isArray(target)) return target.forEach(item => remove(item, [head!, ...rest]));
+  if (target === null || typeof target !== "object") return;
+  if (rest.length) remove(target[head!], rest);
+  else delete target[head!];
+}
+for (const [name, answer] of Object.entries(ANSWERS)) {
+  const tool: any = connector.tools.find(t => t.name === name);
+  assert.ok(tool, name);
+  const data = structuredClone(answer);
+  for (const path of tool.transform?.exclude ?? []) remove(data, path.split("."));
+  assert.ok(!JSON.stringify(data).includes(TOKEN), `${name}: ${JSON.stringify(data)}`);
+  assert.ok(/"id":/.test(JSON.stringify(data)), name);
+  assert.equal(tool.transform.onError, "fail", name);
+}
+// Een functie die zo'n adres aanneemt, krijgt het van Mollie ook terug
+for (const tool of connector.tools) {
+  if (/webhookUrl|redirectUrl|cancelUrl/.test(JSON.stringify(tool.params))) assert.ok(tool.name in ANSWERS, tool.name);
+}
+
+import listPayments from "../connectors/mollie/tools/list_payments.ts";
+{
+  const { ctx } = makeCtx({ routes: { "GET /payments": { _embedded: { payments: [{ id: "tr_1", mode: "live", ...urls }] } } } });
+  assert.deepEqual((await listPayments({}, ctx))._embedded.payments, [{ id: "tr_1", mode: "live" }]);
+}
+
+// Het webhookgeheim en het adres komen niet in de code of de uitleg voor de AI terecht
+for (const file of ["webhooks/payments.ts", "webhooks/events.ts", "webhooks/lib/fields.ts", "context.md"]) {
+  assert.ok(!readFileSync(new URL(`../connectors/mollie/${file}`, import.meta.url), "utf8").includes("WEBHOOK_SECRET"), file);
+}
