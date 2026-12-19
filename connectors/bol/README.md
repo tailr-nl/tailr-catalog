@@ -1,12 +1,12 @@
 # bol
 
-Aanbiedingen en waarom ze offline staan, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie, inzichten per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijssterren, beoordelingen per product en de status van een verwerking. **Schrijven alleen bij aanbiedingen, productcontent en het melden van een zending:** een aanbieding aanmaken en prijs, voorraad, levertijd en meer wijzigen, en titel, omschrijving, eigenschappen en foto's van een product aanleveren, steeds na bevestiging.
+Aanbiedingen en waarom ze offline staan, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie, inzichten per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijssterren, beoordelingen per product en de status van een verwerking. **Schrijven alleen bij aanbiedingen, productcontent en het melden van een zending:** een aanbieding aanmaken en prijs, voorraad, levertijd en meer wijzigen, en titel, omschrijving, eigenschappen en foto's van een product aanleveren, steeds na bevestiging. Via Tailr Core ontvangt de koppeling ook **meldingen van bol** (webhooks), bijvoorbeeld bij een nieuwe bestelling.
 
-Gebaseerd op de openbare documentatie van bol: de **Retailer API v10** (`api.bol.com/retailer`), de **Offer API v11** voor de aanbiedingen, de **Economic Operators API v1**, de **Delivery Promise API v1**, de **Product Content API v10** (`/retailer/content`) en de gedeelde **Process Status API v10** (`api.bol.com/shared`). Alle beschrijvingen zijn eigen tekst; alleen de feiten (paden, parameters, veldnamen, toegestane waarden, limieten) komen uit de specificaties en de functionele documentatie van bol.
+Gebaseerd op de openbare documentatie van bol: de **Retailer API v10** (`api.bol.com/retailer`), de **Offer API v11** voor de aanbiedingen, de **Economic Operators API v1**, de **Delivery Promise API v1**, de **Product Content API v10** (`/retailer/content`), de **Subscriptions API v11** (`/retailer/subscriptions`) en de gedeelde **Process Status API v10** (`api.bol.com/shared`). Alle beschrijvingen zijn eigen tekst; alleen de feiten (paden, parameters, veldnamen, toegestane waarden, limieten) komen uit de specificaties en de functionele documentatie van bol.
 
 ## Versies
 
-bol kiest de versie met de `Accept`-header. De koppeling stuurt standaard `application/vnd.retailer.v10+json`. De aanbiedingen gebruiken de **Offer API v11** (algemeen beschikbaar; de aanbiedingen van v10 vervallen op 1 februari 2027): `list_offers`, `get_offer`, `get_not_for_sale_reasons`, `create_offer` en `update_offer` zijn daarom code-functies die per verzoek `application/vnd.retailer.v11+json` meegeven (bij schrijven ook als `Content-Type`). Een gewone functie kan dat niet: de vaste `headers` van een koppeling gaan voor een header-parameter. De functies voor productcontent zijn code-functies omdat ze de invoer controleren en het antwoord compact maken; ook zij geven `application/vnd.retailer.v10+json` per verzoek mee (bij `POST` ook als `Content-Type`, want een gewone functie stuurt `application/json`). Om dezelfde reden als bij de aanbiedingen zijn `list_economic_operators` (`application/vnd.economic-operator.v1+json`) en `list_delivery_profiles` (`application/vnd.delivery-promise.v1+json`) code-functies.
+bol kiest de versie met de `Accept`-header. De koppeling stuurt standaard `application/vnd.retailer.v10+json`. De aanbiedingen gebruiken de **Offer API v11** (algemeen beschikbaar; de aanbiedingen van v10 vervallen op 1 februari 2027): `list_offers`, `get_offer`, `get_not_for_sale_reasons`, `create_offer` en `update_offer` zijn daarom code-functies die per verzoek `application/vnd.retailer.v11+json` meegeven (bij schrijven ook als `Content-Type`). Een gewone functie kan dat niet: de vaste `headers` van een koppeling gaan voor een header-parameter. De functies voor productcontent zijn code-functies omdat ze de invoer controleren en het antwoord compact maken; ook zij geven `application/vnd.retailer.v10+json` per verzoek mee (bij `POST` ook als `Content-Type`, want een gewone functie stuurt `application/json`). Om dezelfde reden als bij de aanbiedingen zijn `list_economic_operators` (`application/vnd.economic-operator.v1+json`), `list_delivery_profiles` (`application/vnd.delivery-promise.v1+json`) en de functies voor abonnementen (`application/vnd.subscriptions.v11+json`; de abonnementen van v10 zijn bij bol verouderd) code-functies.
 
 ## Wat je moet aanmaken
 
@@ -18,7 +18,7 @@ bol kiest de versie met de `Accept`-header. De koppeling stuurt standaard `appli
 
 Tailr Core haalt zelf een token bij `https://login.bol.com/token` (OAuth2 client credentials, Basic-header) en gebruikt het tot het verloopt (ongeveer vijf minuten). bol blokkeert een IP-adres tijdelijk bij te veel tokenaanvragen; daarom vraagt Tailr Core niet per verzoek een nieuw token.
 
-**Rechten.** API-gegevens met client credentials kunnen bij bol alles, ook wijzigen: fijnmazige rechten (alleen lezen per onderdeel) bestaan bij bol alleen voor koppelpartners met de *code flow*. Dat deze koppeling verder alleen leest, komt doordat ze alleen leesfuncties (`GET`) heeft, op `create_offer`, `update_offer`, `submit_product_content` en `create_shipment` na. Behandel het secret als een wachtwoord. bol heeft geen testomgeving; de demo-omgeving geeft vaste voorbeeldantwoorden.
+**Rechten.** API-gegevens met client credentials kunnen bij bol alles, ook wijzigen: fijnmazige rechten (alleen lezen per onderdeel) bestaan bij bol alleen voor koppelpartners met de *code flow*. Dat deze koppeling verder alleen leest, komt doordat ze alleen leesfuncties (`GET`) heeft, op `create_offer`, `update_offer`, `submit_product_content`, `create_shipment` en de functies voor abonnementen na. Behandel het secret als een wachtwoord. bol heeft geen testomgeving; de demo-omgeving geeft vaste voorbeeldantwoorden.
 
 ## Functies
 
@@ -57,8 +57,12 @@ Tailr Core haalt zelf een token bij `https://login.bol.com/token` (OAuth2 client
 | `get_price_star_boundaries` | read | Prijsgrenzen voor één tot vijf prijssterren. |
 | `get_process_status` | read | Status van één verwerking (`processStatusId`); bij productcontent is `entityId` bij `SUCCESS` de `upload_id`. |
 | `find_process_status` | read | Verwerkingen voor een object en soort opdracht. |
+| `list_subscriptions` (code) | read | Abonnementen op meldingen: waarover, aan of uit, en of het adres bij deze koppeling hoort. Zonder het adres. |
+| `create_subscription` (code, alleen API) | **write** | Abonnement maken op het adres van Tailr Core. De AI ziet deze functie niet; de beheerder voert hem zelf uit. Zie *Webhooks*. |
+| `test_subscription` (code) | **write**, bevestiging bij de AI | bol een testbericht laten sturen. |
+| `delete_subscription` (code) | **admin**, altijd bevestiging | Abonnement verwijderen. |
 
-Niet opgenomen: een aanbieding verwijderen, staffelprijzen zetten, refurbished-aanbiedingen, het datamodel van bol per productgroep (zie *Productcontent*), productfamilies, track-and-trace achteraf toevoegen, retouren afhandelen, economische operatoren of leverprofielen aanmaken, FBB-voorraad en -inzendingen, verzendlabels (PDF), advertenties en abonnementen op meldingen.
+Niet opgenomen: een aanbieding verwijderen, staffelprijzen zetten, refurbished-aanbiedingen, het datamodel van bol per productgroep (zie *Productcontent*), productfamilies, track-and-trace achteraf toevoegen, retouren afhandelen, economische operatoren of leverprofielen aanmaken, FBB-voorraad en -inzendingen, verzendlabels (PDF), advertenties, een abonnement wijzigen, en meldingen via Google Pub/Sub of AWS SQS.
 
 ## Bestaande aanbiedingen herkennen na een migratie
 
@@ -84,6 +88,74 @@ Bewaar bij een eenduidige match de bestaande `offer_id` in je eigen administrati
 ## Zendingen melden
 
 `create_shipment` stuurt `POST /retailer/shipments` met een of meer regels van één bestelling. Zonder `quantity` neemt bol het hele openstaande aantal. `transporter_code` is een code uit de lijst van bol (`TNT` = PostNL, `OTHER` = anders); bol mengt `-` en `_`, daarom controleert de functie de code vooraf. bol antwoordt `202` met een `process_status_id`: de melding is pas gelukt als `get_process_status` `SUCCESS` geeft. Verzendlabels via bol (`shippingLabelId`) en track-and-trace achteraf toevoegen zitten er niet in.
+
+## Webhooks: meldingen van bol ontvangen
+
+bol kan zelf melden dat er iets gebeurt. Tailr Core ontvangt de melding, maakt er een gebeurtenis van en stuurt die ondertekend door naar één adres dat jij instelt.
+
+### Inrichten
+
+Een abonnement maken kan bij bol via de API; een scherm ervoor in het verkopersdashboard staat niet in de documentatie. Daarom zit er een functie voor in deze koppeling. In het adres van Tailr Core staat een token, dus **jij vult het in en niet de AI**.
+
+1. **Stel de bestemming in** bij *Webhooks* op de pagina van de koppeling in Tailr Core: het adres van je eigen app of automatisering. Bewaar het geheim dat je daar krijgt; daarmee controleert je app dat een bericht echt van Tailr Core komt. Doe dit eerst: wat zonder bestemming binnenkomt, wordt niet bewaard.
+2. **Zet webhooks aan** en kopieer het adres. Je ziet het maar één keer. Behandel het als een wachtwoord: bewaar het in je wachtwoordbeheerder en plak het niet in een gesprek met de AI. Blijf op deze pagina.
+3. **Maak het abonnement.** Zoek op dezelfde pagina in de lijst met functies *Abonnement op meldingen maken* (`create_subscription`), klik op *Test*, vul dit in met je eigen adres en voer het uit. *Test* voert de functie echt uit. De knop werkt alleen als de koppeling ook voor apps (API) open staat.
+
+   ```json
+   { "address": "https://…/hooks/…/…/notifications", "kinds": ["ORDER", "SHIPMENT", "PROCESS_STATUS"] }
+   ```
+
+   Kies in `kinds` alleen wat je gebruikt, want elke melding kost een verzoek bij bol. Zonder `kinds` krijg je alle drie. Het antwoord geeft het `subscription_id`. Krijg je een fout, kijk dan eerst met `list_subscriptions` of het abonnement er toch al staat.
+
+**Nog een keer dezelfde aanroep?** Tailr Core weigert dat een dag lang, en na een fout tot een beheerder de run vrijgeeft (`duplicate_run`). Zo ontstaat er niet per ongeluk een tweede abonnement. Weet je zeker dat het nodig is, voeg dan `"_tailr_operation": "poging-2"` toe, met telkens een nieuwe waarde. Dat geldt ook voor `test_subscription`.
+
+Kreeg de AI het adres toch te zien? Dan geldt het als gelekt: vervang het in Tailr Core, verwijder het abonnement en maak een nieuw.
+
+### Controleren of het werkt
+
+- Voer `test_subscription` uit met het `subscription_id` uit `list_subscriptions`. Bij de gebeurtenissen van de koppeling verschijnt daarna een regel met *Genegeerd* (*Ignored*). Dat is goed: het testbericht is aangekomen, maar er hoort geen bestelling bij.
+- **Staat er niets?** Kijk met `list_subscriptions` of het abonnement bestaat, aan staat (`enabled`) en bij deze koppeling hoort (`for_this_connection`). Klopt dat, dan is het adres waarschijnlijk vervangen of verkeerd overgenomen.
+- **Mislukt een gebeurtenis met `missing_permission`?** Dan staat `get_order`, `get_order_addresses`, `get_shipment` of `get_process_status` uit bij de koppeling. Tailr Core laat de webhook dan ook niet bij dat pad.
+
+**bol kan een abonnement uitzetten.** Tailr Core moet binnen 5 seconden antwoorden. Lukt het afleveren niet, dan probeert bol het nog negen keer in ongeveer 10 minuten. Daarna vervalt het bericht en zet bol het abonnement uit: `list_subscriptions` toont dan `disabled_by_bol`. Dat kan dus gebeuren als Tailr Core langer dan 10 minuten onbereikbaar is. Verwijder het abonnement dan en maak het opnieuw met hetzelfde adres uit je wachtwoordbeheerder. Heb je het adres niet meer, vervang het dan eerst in Tailr Core. Gemiste meldingen stuurt bol niet na; haal ze op met `list_orders` en `changed_since`. Laat een app die geen bestelling mag missen, daarom ook af en toe zelf `list_orders` lezen.
+
+### Gebeurtenissen
+
+| Gebeurtenis | Wanneer | Bij bol |
+| --- | --- | --- |
+| `order.created` | Er is een nieuwe bestelling | `ORDER`, `ORDER_CREATED` |
+| `order.cancellation_requested` | De klant vraagt om annulering, en bij minstens één regel staat dat verzoek | `ORDER`, `ORDER_ITEM_CANCELLATION_REQUEST` |
+| `shipment.updated` | Er is nieuws over het vervoer, zoals onderweg of bezorgd | `SHIPMENT`, `UPDATE_TRANSPORT_EVENT` |
+| `process.succeeded`, `process.failed`, `process.timed_out` | Een verwerking is klaar, bijvoorbeeld van `create_shipment` | `PROCESS_STATUS` |
+
+Wat bol **niet** via een webhook meldt:
+
+- **een retour**: daar is geen melding voor, dus lees `list_returns`;
+- **een voltooide annulering** en **een nieuwe zending**: alleen het verzoek van de klant en nieuws over het vervoer;
+- **prijssterren, concurrerende aanbiedingen en het wel of niet te koop zijn van een aanbieding**: die stuurt bol alleen naar Google Pub/Sub of AWS SQS.
+
+**Voer een actie nooit twee keer uit.** bol kan dezelfde melding vaker sturen, ook in een andere volgorde, en geeft er geen eigen id bij. Kijk daarom naar het id: verwerk `order.created` maar één keer per bestelling.
+
+### Hoe de afzender wordt gecontroleerd
+
+bol ondertekent met een openbare sleutel (RSA), en dat kan Tailr Core nog niet controleren (tailr-core#547). Het token in het adres is dus de enige bescherming, en het bericht is alleen een seintje. De connector neemt er de soort en het id uit, haalt de stand op bij bol en geeft alleen door wat bol bevestigt. Iemand die het adres kent, kan dus hooguit een gebeurtenis herhalen over iets dat echt bij jouw winkel hoort.
+
+Kent bol het id nog niet, dan probeert Tailr Core het na 30 seconden en na ongeveer 2 minuten opnieuw. Daarna staat het bericht op *Genegeerd*.
+
+### Wat er in `data` staat
+
+Altijd de stand op het moment van ophalen, met de veldnamen van bol:
+
+- **Bestelling:** `orderId`, `orderPlacedDateTime` en per regel in `items`: `orderItemId`, `ean`, `offerId`, `quantity`, `quantityShipped`, `quantityCancelled`, `cancellationRequest`, `latestChangedDateTime`, `fulfilmentMethod` (FBR of FBB), `latestDeliveryDate`, `exactDeliveryDate` en `expiryDate`.
+- **Zending:** `shipmentId`, `shipmentDateTime`, `orderId`, `orderPlacedDateTime`, `transportId`, `transporterCode`, de regels in `items`, en `transportEvents` met `eventCode` en `eventDateTime`.
+- **Verwerking:** `processStatusId`, `entityId` (waar het over gaat), `eventType` (bijvoorbeeld `CREATE_SHIPMENT`), `status` en `createTimestamp`.
+- **Niet:** naam, adres, e-mail en telefoon van de klant, prijzen, producttitel, je eigen referentie, de track-and-tracecode, en de omschrijving en foutmelding van een verwerking. Een veld dat bol niet meestuurt, ontbreekt. Heb je meer nodig, haal het dan op met het id.
+
+### Waar het adres blijft
+
+- `create_subscription` is alleen voor de API (`audience: "api"`): de AI ziet de functie niet en kan hem niet uitvoeren. Hij neemt alleen een adres van Tailr Core aan dat bij deze koppeling hoort.
+- Geen enkele functie geeft het adres terug, en fouten van bol krijgen een eigen tekst omdat bol het adres erin kan herhalen. Ook het `removalToken` van bol blijft weg: daarmee kan iedereen het abonnement verwijderen.
+- Tailr Core bewaart bij schrijffuncties de invoer in het Log. Het adres staat daar dus bij deze aanroep, zichtbaar voor beheerders. De AI ziet in het Log alleen de namen van de parameters.
 
 ## Productcontent
 
@@ -142,6 +214,8 @@ bol stelt per endpoint een eigen limiet in, van 9 per minuut (factuurspecificati
 - `create_shipment`: `POST /retailer/shipments`, één verzoek.
 - `get_content_upload_report`: `GET /retailer/content/upload-report/*`; `get_catalog_product`: `GET /retailer/content/catalog-products/*`; `get_chunk_recommendations`: `POST /retailer/content/chunk-recommendations`.
 - `get_product_ratings`: `GET /retailer/products/*/ratings`, één verzoek.
+- `list_subscriptions`: `GET /retailer/subscriptions`; `create_subscription`: `POST /retailer/subscriptions/with-removal-token`; `test_subscription`: `POST /retailer/subscriptions/test/*`; `delete_subscription`: `DELETE /retailer/subscriptions/*`.
+- Webhook `notifications`: één `GET` per melding, op `/retailer/orders/*`, `/retailer/shipments/*` of `/shared/process-status/*`.
 - `list_orders`: `GET /retailer/orders` en hooguit 50 keer `GET /retailer/orders/*`.
 - `list_invoices`, `get_invoice`, `get_invoice_pdf`, `get_invoice_specification`: `GET /retailer/invoices`, `/retailer/invoices/*` en `/retailer/invoices/*/specification`.
 - Ids uit de invoer (offer-id, factuurnummer, EAN, economische operator, leverprofiel, upload-id) worden gecontroleerd op een vast patroon, zodat het pad niet kan veranderen. De code ziet het secret en het token niet.
@@ -157,8 +231,8 @@ bol stelt per endpoint een eigen limiet in, van 9 per minuut (factuurspecificati
 
 ## Testen
 
-`node tests/run.mjs bol` in de root van deze repository draait de code-functies tegen een nagebootste bol-API (`tests/bol.test.mts`), zonder account of netwerk: de juiste `Accept`-header per versie, de vorm van de antwoorden, de invoercontrole, aanmaken en wijzigen tegen een nagebootste Offer API die onthoudt wat er is aangemaakt (de toegestane levertijden, staffels die blijven staan, `409` als `conflict`, ongeldige invoer die bol niet bereikt), productcontent (attributen en foto's in de vorm van bol, de opgeschoonde omschrijving, merk alleen als het is meegegeven, stoppen bij `429`, ongeldige invoer die bol niet bereikt, uploadrapport, catalogusproduct en productgroepen), beoordelingen (totaal en gemiddelde op één decimaal, `404` als leeg resultaat), en de doorgifte van `429` met de `X-RateLimit`-headers en van `401`, `403` en `404`. bol heeft geen sandbox; test daarna met een eigen account en zet bij twijfel de winkel even op pauze.
+`node tests/run.mjs bol` in de root van deze repository draait de code-functies tegen een nagebootste bol-API (`tests/bol.test.mts`), zonder account of netwerk: de juiste `Accept`-header per versie, de vorm van de antwoorden, de invoercontrole, aanmaken en wijzigen tegen een nagebootste Offer API die onthoudt wat er is aangemaakt (de toegestane levertijden, staffels die blijven staan, `409` als `conflict`, ongeldige invoer die bol niet bereikt), productcontent (attributen en foto's in de vorm van bol, de opgeschoonde omschrijving, merk alleen als het is meegegeven, stoppen bij `429`, ongeldige invoer die bol niet bereikt, uploadrapport, catalogusproduct en productgroepen), beoordelingen (totaal en gemiddelde op één decimaal, `404` als leeg resultaat), en de doorgifte van `429` met de `X-RateLimit`-headers en van `401`, `403` en `404`. De webhook en de abonnementen staan in `tests/bol-webhooks.test.mts` (`node tests/run.mjs bol-webhooks`). bol heeft geen sandbox; test daarna met een eigen account en zet bij twijfel de winkel even op pauze.
 
 ## Een functie toevoegen
 
-Neem uit de specificaties van bol (`https://api.bol.com/retailer/public/apispec/Retailer%20API%20-%20v10`, `https://api.bol.com/registry/api-definitions/offers/offers-v11.yaml`, `https://api.bol.com/registry/api-definitions/product-content/product-content-v10.yaml`) alleen de feiten over en schrijf `title`, `summary` en `description` zelf. Een schrijffunctie krijgt `level: "write"` of `"admin"` en `confirmationRequired`. Verhoog `version` in `connector.json` en `connectors/index.json` en draai `tailr check`.
+Neem uit de specificaties van bol (`https://api.bol.com/retailer/public/apispec/Retailer%20API%20-%20v10`, `https://api.bol.com/registry/api-definitions/offers/offers-v11.yaml`, `https://api.bol.com/registry/api-definitions/product-content/product-content-v10.yaml`, `https://api.bol.com/registry/api-definitions/subscriptions/subscriptions-v11.yaml`) alleen de feiten over en schrijf `title`, `summary` en `description` zelf. Een schrijffunctie krijgt `level: "write"` of `"admin"` en `confirmationRequired`. Verhoog `version` in `connector.json` en `connectors/index.json` en draai `tailr check`.
