@@ -778,9 +778,17 @@ const WRITES: Record<string, string[]> = {
   update_offer: ["GET /retailer/offers/*", "PATCH /retailer/offers/*"],
   submit_product_content: ["POST /retailer/content/products"],
   create_shipment: ["POST /retailer/shipments"],
+  create_subscription: ["POST /retailer/subscriptions/with-removal-token"],
+  test_subscription: ["POST /retailer/subscriptions/test/*"],
 };
 const READS_WITH_POST: Record<string, string[]> = { get_chunk_recommendations: ["POST /retailer/content/chunk-recommendations"] };
 for (const t of [...manifest.tools, ...manifest.scripts]) {
+  if (t.name === "delete_subscription") {
+    assert.equal(t.level, "admin");
+    assert.equal(t.confirmationRequired, true);
+    assert.deepEqual(t.requests, [{ method: "DELETE", path: "/retailer/subscriptions/*" }]);
+    continue;
+  }
   if (WRITES[t.name]) {
     assert.equal(t.level, "write", `${t.name} must be write`);
     assert.equal(t.confirmationRequired, "ai", `${t.name} must ask the AI for confirmation`);

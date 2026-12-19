@@ -64,18 +64,18 @@
       }
     ],
     "whatsNew": {
-      "en": "bol: shipments. Report a shipment to bol with carrier and track and trace, and let authorised apps read the address of one order.",
-      "nl": "bol: zendingen. Meld een zending bij bol met vervoerder en track-and-trace, en laat bevoegde apps het adres van één bestelling lezen."
+      "en": "bol: incoming webhooks. Tailr Core can now receive a message from bol for a new order, a cancellation request, a transport update or a finished process, and pass it on to your own app. Includes functions to view, create, test and delete the subscriptions.",
+      "nl": "bol: inkomende webhooks. Tailr Core kan nu een melding van bol ontvangen bij een nieuwe bestelling, een annuleringsverzoek, nieuws over het vervoer of een afgeronde verwerking, en die doorsturen naar je eigen app. Met functies om de abonnementen te bekijken, te maken, te testen en te verwijderen."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "bol",
   "name": "bol",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "maturity": "beta",
   "description": {
-    "en": "bol (Retailer API v10 and Offer API v11): offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Creates offers and changes price, stock, delivery time and more, and submits product content (title, description, attributes, images), after confirmation. Reads the catalog content and the customer ratings of an EAN, the upload report of a content submission and bol's suggested product group. Without customer names or addresses in lists.",
-    "nl": "bol (Retailer API v10 en Offer API v11): aanbiedingen met prijs, voorraad, levertijd en waarom ze niet te koop zijn, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie per EAN en prijs, bezoekers en koopblok per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijsstergrenzen en de status van een verwerking. Maakt aanbiedingen aan en wijzigt prijs, voorraad, levertijd en meer, en levert productcontent aan (titel, omschrijving, eigenschappen, foto's), na bevestiging. Leest de catalogusgegevens en de beoordelingen door klanten van een EAN, het uploadrapport van aangeleverde content en de productgroep die bol voorstelt. Zonder namen of adressen van klanten in lijsten."
+    "en": "bol (Retailer API v10 and Offer API v11): offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Creates offers and changes price, stock, delivery time and more, and submits product content (title, description, attributes, images), after confirmation. Reads the catalog content and the customer ratings of an EAN, the upload report of a content submission and bol's suggested product group. Without customer names or addresses in lists. Receives bol's messages for new orders, cancellation requests, transport updates and finished processes through Tailr Core, and manages the subscriptions for them.",
+    "nl": "bol (Retailer API v10 en Offer API v11): aanbiedingen met prijs, voorraad, levertijd en waarom ze niet te koop zijn, bestellingen met de uiterste leverdatum, zendingen, retouren, facturen met specificatie, commissie per EAN en prijs, bezoekers en koopblok per aanbieding, zoekvolumes, prestatie-indicatoren, concurrerende aanbiedingen, prijsstergrenzen en de status van een verwerking. Maakt aanbiedingen aan en wijzigt prijs, voorraad, levertijd en meer, en levert productcontent aan (titel, omschrijving, eigenschappen, foto's), na bevestiging. Leest de catalogusgegevens en de beoordelingen door klanten van een EAN, het uploadrapport van aangeleverde content en de productgroep die bol voorstelt. Zonder namen of adressen van klanten in lijsten. Ontvangt via Tailr Core de meldingen van bol over nieuwe bestellingen, annuleringsverzoeken, vervoer en afgeronde verwerkingen, en beheert de abonnementen daarvoor."
   },
   "homepage": "https://api.bol.com/retailer/public/Retailer-API/",
   "category": "E-commerce",
@@ -121,7 +121,7 @@
         "title": "API-gegevens maken in het verkopersdashboard",
         "instruction": "Log in op het verkopersdashboard van bol, open je profiel en kies Instellingen → Diensten → API-instellingen. Vul eerst een technisch contactpersoon in en sla op. Klik daarna bij Client credentials voor de Retailer API op Aanmaken, geef een naam (bijv. Tailr Core) en klik op Aanmaken. Klik onder de nieuwe Client-ID op Toon secret: de Client-ID en het secret plak je op de invulpagina.",
         "url": "https://partner.bol.com/sdd/preferences/services/api",
-        "note": "API-gegevens met client credentials mogen bij bol alles, ook wijzigen. Deze koppeling leest, en maakt of wijzigt alleen aanbiedingen (na bevestiging); behandel het secret als een wachtwoord."
+        "note": "API-gegevens met client credentials mogen bij bol alles, ook wijzigen. Deze koppeling leest, en wijzigt alleen waar ze een functie voor heeft (na bevestiging); behandel het secret als een wachtwoord."
       }
     ]
   },
@@ -1911,6 +1911,199 @@
       "limits": {
         "maxCalls": 1,
         "timeoutSeconds": 60
+      }
+    },
+    {
+      "name": "list_subscriptions",
+      "title": {
+        "nl": "Abonnementen op meldingen",
+        "en": "Notification subscriptions"
+      },
+      "summary": {
+        "nl": "Toont welke meldingen bol stuurt, en of een abonnement aan staat.",
+        "en": "Shows which notifications bol sends, and whether a subscription is on."
+      },
+      "description": "Alle abonnementen van de winkel op meldingen van bol, ook die van andere pakketten. kinds zegt waarover (ORDER, SHIPMENT, PROCESS_STATUS enz.), for_this_connection of het adres bij deze koppeling in Tailr Core hoort (het token in dat adres kan ouder zijn), enabled of het aan staat. disabled_by_bol betekent dat bol het zelf uitzette omdat het afleveren bleef mislukken; disabled_reason is dan de reden, als die zonder adres te tonen is. Het adres zelf staat er nooit bij, want daar zit een token in.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_subscriptions.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/retailer/subscriptions"
+        }
+      ],
+      "params": {},
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "create_subscription",
+      "title": {
+        "nl": "Abonnement op meldingen maken",
+        "en": "Create notification subscription"
+      },
+      "summary": {
+        "nl": "Laat bol meldingen naar het adres van Tailr Core sturen. Vul het adres zelf in, niet via de AI.",
+        "en": "Has bol send notifications to the address of Tailr Core. Enter the address yourself, not through the AI."
+      },
+      "description": "Maakt bij bol een abonnement dat meldingen naar Tailr Core stuurt. Alleen voor de API: het adres bevat een token. De beheerder vult het adres zelf in en voert de functie uit met Test op de pagina van de koppeling in Tailr Core. Het antwoord bevat het adres en het removalToken van bol niet.",
+      "version": "0.1.0",
+      "level": "write",
+      "audience": "api",
+      "confirmationRequired": "ai",
+      "file": "tools/create_subscription.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/retailer/subscriptions/with-removal-token"
+        }
+      ],
+      "params": {
+        "address": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Het volledige webhookadres uit Tailr Core. Er staat een token in: alleen de beheerder vult het in, nooit via de AI."
+        },
+        "kinds": {
+          "in": "body",
+          "type": "array",
+          "description": "Waarover bol meldingen stuurt; weglaten = alle drie",
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "items": {
+              "type": "string",
+              "enum": [
+                "ORDER",
+                "SHIPMENT",
+                "PROCESS_STATUS"
+              ]
+            }
+          }
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "test_subscription",
+      "title": {
+        "nl": "Abonnement testen",
+        "en": "Test subscription"
+      },
+      "summary": {
+        "nl": "Laat bol een testbericht sturen, na bevestiging.",
+        "en": "Has bol send a test message, after confirmation."
+      },
+      "description": "Laat bol een testbericht sturen naar het adres van een abonnement, om te zien of het aankomt. sent true zegt alleen dat bol het testbericht verstuurt. Bij een abonnement met for_this_connection true ziet de beheerder het in Tailr Core bij de gebeurtenissen van de koppeling staan als Genegeerd: dat is goed, want er hoort geen bestelling bij. Tailr Core weigert precies dezelfde aanroep een dag lang (duplicate_run); wil de gebruiker bewust nog een keer testen, geef dan een nieuwe waarde voor _tailr_operation mee.",
+      "version": "0.1.0",
+      "level": "write",
+      "confirmationRequired": "ai",
+      "file": "tools/test_subscription.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/retailer/subscriptions/test/*"
+        }
+      ],
+      "params": {
+        "subscription_id": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "subscription_id uit list_subscriptions"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "delete_subscription",
+      "title": {
+        "nl": "Abonnement verwijderen",
+        "en": "Delete subscription"
+      },
+      "summary": {
+        "nl": "Stopt de meldingen van een abonnement definitief, na bevestiging.",
+        "en": "Stops the notifications of a subscription for good, after confirmation."
+      },
+      "description": "Verwijdert een abonnement op meldingen bij bol. Laat eerst met list_subscriptions zien om welk abonnement het gaat en wacht op een uitdrukkelijk ja: bij for_this_connection false hoort het bij een ander pakket van de winkel, dat dan geen meldingen meer krijgt. Een nieuw abonnement maakt de beheerder zelf, want daarvoor is het adres met token nodig.",
+      "version": "0.1.0",
+      "level": "admin",
+      "confirmationRequired": true,
+      "file": "tools/delete_subscription.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "DELETE",
+          "path": "/retailer/subscriptions/*"
+        }
+      ],
+      "params": {
+        "subscription_id": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "subscription_id uit list_subscriptions"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    }
+  ],
+  "webhooks": [
+    {
+      "name": "notifications",
+      "title": {
+        "en": "Notifications from bol",
+        "nl": "Meldingen van bol"
+      },
+      "summary": {
+        "en": "Reports a new order, a cancellation request from the customer, news about the transport of a shipment, and the outcome of a process.",
+        "nl": "Meldt een nieuwe bestelling, een annuleringsverzoek van de klant, nieuws over het vervoer van een zending en de uitkomst van een verwerking."
+      },
+      "events": [
+        "order.created",
+        "order.cancellation_requested",
+        "shipment.updated",
+        "process.succeeded",
+        "process.failed",
+        "process.timed_out"
+      ],
+      "verify": {
+        "type": "none"
+      },
+      "file": "webhooks/notifications.ts",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/retailer/orders/*"
+        },
+        {
+          "method": "GET",
+          "path": "/retailer/shipments/*"
+        },
+        {
+          "method": "GET",
+          "path": "/shared/process-status/*"
+        }
+      ],
+      "limits": {
+        "maxCalls": 1
       }
     }
   ]
