@@ -22,6 +22,11 @@
       "version": "1.4.0"
     },
     {
+      "id": "google-ads",
+      "file": "google-ads/connector.json",
+      "version": "0.1.0"
+    },
+    {
       "id": "google-analytics",
       "file": "google-analytics/connector.json",
       "version": "0.7.3"
@@ -34,7 +39,7 @@
     {
       "id": "google-merchant-center",
       "file": "google-merchant-center/connector.json",
-      "version": "0.1.0"
+      "version": "0.2.0"
     },
     {
       "id": "google-search-console",

@@ -55,3 +55,7 @@ Merchant Center bevat hier geen persoonsgegevens: producten, statussen en geaggr
 ## Een functie toevoegen
 
 Neem uit de discovery-documenten van Google (`https://merchantapi.googleapis.com/$discovery/rest?version=products_v1`, enz.) alleen de feiten over (pad, methode, parameters, veldnamen, toegestane waarden) en schrijf `title`, `summary` en `description` zelf. Schrijffuncties (producten invoegen of wijzigen) horen niet in deze connector. Verhoog `version` in `connector.json` en `connectors/index.json` en draai `tailr check`.
+
+## Verzendinstellingen (0.2.0)
+
+Geef de werkplek leesrecht op get_shipping_settings. Deze functie gebruikt de bestaande Merchant-koppeling. Ze leest de diensten en tariefgroepen van het account zonder de adressen van magazijnen terug te geven. Een accounttarief bewijst niet welk bedrag bij een afzonderlijk artikel wordt getoond. Controleer ook de feed.

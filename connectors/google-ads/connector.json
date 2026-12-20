@@ -1,0 +1,230 @@
+{
+  "$schema": "../../schemas/connector.json",
+  "id": "google-ads",
+  "name": "Google Ads",
+  "version": "0.1.0",
+  "maturity": "beta",
+  "category": "Marketing",
+  "description": {
+    "nl": "Bekijk conversieacties en de herkomst van aankopen.",
+    "en": "Inspect conversion actions and the source of purchases."
+  },
+  "presentation": {
+    "intro": {
+      "nl": "Bekijk conversieacties en de herkomst van aankopen.",
+      "en": "Inspect conversion actions and the source of purchases."
+    },
+    "examples": [
+      {
+        "prompt": {
+          "nl": "Welke aankoopacties komen uit GA4?",
+          "en": "Which purchase actions come from GA4?"
+        },
+        "requires": [
+          "list_conversion_actions"
+        ]
+      }
+    ]
+  },
+  "vars": [
+    {
+      "name": "SERVICE_ACCOUNT_KEY",
+      "label": {
+        "en": "Service account key",
+        "nl": "Sleutel van het serviceaccount"
+      },
+      "description": {
+        "nl": "Het JSON-sleutelbestand dat je voor het serviceaccount downloadde (stap 2, of met het commando in Cloud Shell). Plak het hele bestand, inclusief de accolades, of sleep het bestand op het veld.",
+        "en": "The JSON key file you downloaded for the service account (step 2, or with the Cloud Shell command). Paste the whole file, including the braces, or drop the file on the field."
+      },
+      "secret": true,
+      "required": true,
+      "multiline": true,
+      "pattern": "\"type\"\\s*:\\s*\"service_account\"",
+      "patternHint": "Plak het complete JSON-sleutelbestand van een serviceaccount (het bevat \"type\": \"service_account\"). Een OAuth-clientbestand (client_secret_….json) is iets anders."
+    },
+    {
+      "name": "CUSTOMER_ID",
+      "label": {
+        "nl": "Advertentieaccount zonder streepjes",
+        "en": "Customer ID without hyphens"
+      },
+      "description": {
+        "nl": "Het klantnummer van het advertentieaccount: rechtsboven in Google Ads, bij de accountnaam (bijv. 123-456-7890). Vul de tien cijfers in zonder streepjes.",
+        "en": "The customer ID of the advertising account: at the top right in Google Ads, next to the account name (e.g. 123-456-7890). Enter the ten digits without hyphens."
+      },
+      "secret": false,
+      "required": true,
+      "pattern": "^[0-9]{10}$",
+      "patternHint": "Tien cijfers zonder streepjes, bijv. 1234567890"
+    },
+    {
+      "name": "LOGIN_CUSTOMER_ID",
+      "label": {
+        "nl": "Optioneel manageraccount zonder streepjes",
+        "en": "Optional login customer ID"
+      },
+      "description": {
+        "nl": "Alleen invullen als het serviceaccount toegang heeft via een manageraccount en niet rechtstreeks tot het advertentieaccount: het klantnummer van dat manageraccount, tien cijfers zonder streepjes. Anders leeg laten.",
+        "en": "Only fill this in if the service account has access through a manager account and not directly to the advertising account: the customer ID of that manager account, ten digits without hyphens. Otherwise leave it empty."
+      },
+      "secret": false,
+      "required": false,
+      "pattern": "^[0-9]{10}$",
+      "patternHint": "Tien cijfers zonder streepjes, bijv. 1234567890"
+    }
+  ],
+  "setup": {
+    "minutes": 12,
+    "testWith": "list_conversion_actions",
+    "prerequisites": [
+      "Toegang tot Google Cloud Console (een nieuw project mag; gebruik je al een serviceaccount voor Google Analytics, Search Console of Merchant Center, dan kun je dat hergebruiken)",
+      "Beheerder van het Google Ads-account (alleen beheerders kunnen gebruikers toevoegen)"
+    ],
+    "steps": [
+      {
+        "id": "enable-apis",
+        "title": "Google Ads API inschakelen",
+        "instruction": "Open de link, kies je project (of maak er een) en klik op Inschakelen.",
+        "url": "https://console.cloud.google.com/flows/enableapi?apiid=googleads.googleapis.com",
+        "shortcut": {
+          "title": "Sneller: alles in één keer in Cloud Shell",
+          "instruction": "Open de link, kies bovenaan je project (of maak er een) en klik rechtsboven op Cloud Shell activeren (het pictogram >_). Plak het commando in Cloud Shell en druk op Enter. Het schakelt de Google Ads API in, maakt het serviceaccount Tailr Core (of gebruikt het als het er al is), maakt een JSON-sleutel en downloadt het sleutelbestand tailr-core-key.json naar je computer. Bevestig de download als je browser erom vraagt. Hiermee is ook de stap voor het serviceaccount klaar.",
+          "url": "https://console.cloud.google.com/?cloudshell=true",
+          "copy": {
+            "Commando voor Cloud Shell": "P=$(gcloud config get-value project) && gcloud services enable googleads.googleapis.com && (gcloud iam service-accounts describe tailr-core@$P.iam.gserviceaccount.com >/dev/null 2>&1 || gcloud iam service-accounts create tailr-core --display-name=\"Tailr Core\") && gcloud iam service-accounts keys create tailr-core-key.json --iam-account=tailr-core@$P.iam.gserviceaccount.com && cloudshell download tailr-core-key.json"
+          },
+          "note": "Verwijder het sleutelbestand daarna ook in Cloud Shell met rm tailr-core-key.json. Meldt Google dat sleutels maken niet mag (iam.disableServiceAccountKeyCreation), dan blokkeert een organisatiebeleid het; dat geldt ook voor de stap met de hand.",
+          "skips": [
+            "service-account"
+          ]
+        }
+      },
+      {
+        "id": "service-account",
+        "title": "Serviceaccount maken en JSON-sleutel downloaden",
+        "instruction": "Open de link in hetzelfde project (IAM en beheer → Serviceaccounts → Serviceaccount maken). Geef het serviceaccount een naam (bijv. Tailr Core) en klik op Gereed; rollen in het project zijn niet nodig. Open daarna het account, kies het tabblad Sleutels → Sleutel toevoegen → Nieuwe sleutel maken, kies JSON en klik op Maken. Bewaar het bestand tot je het op de invulpagina plakt.",
+        "url": "https://console.cloud.google.com/iam-admin/serviceaccounts/create",
+        "note": "Het sleutelbestand bevat de privésleutel van het serviceaccount: behandel het als een wachtwoord en verwijder het na het plakken."
+      },
+      {
+        "id": "access-level",
+        "title": "Toegang tot echte accounts aanvragen (Explorer)",
+        "instruction": "Staat er op de pagina al het toegangsniveau Explorer, Basic of Standard, sla deze stap dan over. Na het inschakelen heeft het project het niveau Test: daarmee leest Google alleen testaccounts. Open de link in hetzelfde project (Google Ads API → Overview), klap Upgrade access level uit, controleer dat het volgende niveau Explorer is en klik op Apply for access. Google beoordeelt de aanvraag meestal automatisch.",
+        "url": "https://console.cloud.google.com/google/ads-apis/overview",
+        "note": "Het toegangsniveau hoort bij het Google Cloud-project van het serviceaccount. Zolang het op Test staat, mislukt de test aan het eind met ACTION_NOT_PERMITTED. Een ontwikkelaarstoken is sinds 9 september 2026 niet meer nodig."
+      },
+      {
+        "id": "grant-access",
+        "title": "Serviceaccount toegang geven in Google Ads",
+        "instruction": "Open Google Ads met het advertentieaccount, ga naar Beheerder → Toegang en beveiliging en klik op het tabblad Gebruikers op de plusknop. Plak het e-mailadres van het serviceaccount ({{serviceAccountEmail}}), kies het toegangsniveau Alleen-lezen en bevestig.",
+        "url": "https://ads.google.com/aw/accountaccess/users",
+        "copy": {
+          "E-mailadres van het serviceaccount": "{{serviceAccountEmail}}"
+        },
+        "note": "Het niveau Alleen toegang voor e-mail werkt niet voor een serviceaccount. Google kan om goedkeuring door een tweede beheerder vragen; tot die tijd heeft het serviceaccount geen toegang. Geef je de toegang via een manageraccount in plaats van in het advertentieaccount zelf, vul dan daarna bij de instellingen van de koppeling ook het manageraccount in.",
+        "afterConnect": true
+      }
+    ]
+  },
+  "baseUrl": "https://googleads.googleapis.com",
+  "hosts": [
+    "oauth2.googleapis.com"
+  ],
+  "auth": {
+    "type": "oauth2",
+    "flow": "jwt_bearer",
+    "tokenUrl": "https://oauth2.googleapis.com/token",
+    "scopes": [
+      "https://www.googleapis.com/auth/adwords"
+    ],
+    "assertion": {
+      "fromJsonKey": "{{SERVICE_ACCOUNT_KEY}}"
+    }
+  },
+  "type": "rest",
+  "scripts": [
+    {
+      "name": "list_conversion_actions",
+      "title": {
+        "nl": "Conversieacties",
+        "en": "Conversion actions"
+      },
+      "summary": {
+        "nl": "Bekijk conversieacties en de herkomst van aankopen.",
+        "en": "Inspect conversion actions and the source of purchases."
+      },
+      "description": "Alleen lezen. Bekijk bron, status en primaire doelen. Dit bewijst geen ontvangst of gebruik door een specifieke campagne. Controleer complete.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_conversion_actions.ts",
+      "uses": [
+        "conversion_action_page"
+      ],
+      "requests": [],
+      "params": {},
+      "limits": {
+        "maxCalls": 5,
+        "timeoutSeconds": 30
+      }
+    }
+  ],
+  "tools": [
+    {
+      "name": "list_accessible_customers",
+      "title": {
+        "nl": "Toegankelijke accounts",
+        "en": "Accessible customers"
+      },
+      "summary": {
+        "nl": "Bekijk direct toegankelijke advertentieaccounts.",
+        "en": "List directly accessible accounts."
+      },
+      "description": "Alleen direct toegankelijke advertentieaccounts, zonder onderliggende accounts.",
+      "method": "GET",
+      "level": "read",
+      "path": "/v24/customers:listAccessibleCustomers",
+      "params": {}
+    },
+    {
+      "name": "conversion_action_page",
+      "title": {
+        "nl": "Conversieacties per pagina",
+        "en": "Conversion actions page"
+      },
+      "summary": {
+        "nl": "Lees één pagina conversieacties.",
+        "en": "Read one page of conversion actions."
+      },
+      "description": "Interne leesfunctie voor list_conversion_actions. Alleen de vaste GAQL-zoekopdracht voor conversieacties.",
+      "level": "read",
+      "method": "POST",
+      "readsWithPost": true,
+      "path": "/v24/customers/{account}/googleAds:search",
+      "params": {
+        "account": {
+          "in": "path",
+          "required": true,
+          "description": "Advertentieaccount zonder streepjes"
+        },
+        "manager": {
+          "in": "header",
+          "apiName": "login-customer-id",
+          "description": "Optioneel beheeraccount zonder streepjes"
+        },
+        "query": {
+          "in": "body",
+          "default": "SELECT conversion_action.id, conversion_action.name, conversion_action.status, conversion_action.category, conversion_action.type, conversion_action.primary_for_goal, conversion_action.google_analytics_4_settings.event_name, conversion_action.google_analytics_4_settings.property_id FROM conversion_action WHERE conversion_action.status != 'REMOVED'",
+          "enum": [
+            "SELECT conversion_action.id, conversion_action.name, conversion_action.status, conversion_action.category, conversion_action.type, conversion_action.primary_for_goal, conversion_action.google_analytics_4_settings.event_name, conversion_action.google_analytics_4_settings.property_id FROM conversion_action WHERE conversion_action.status != 'REMOVED'"
+          ],
+          "description": "Vaste zoekopdracht voor conversieacties"
+        },
+        "pageToken": {
+          "in": "body",
+          "description": "Volgende pagina uit hetzelfde rapport"
+        }
+      }
+    }
+  ]
+}

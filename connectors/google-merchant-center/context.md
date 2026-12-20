@@ -10,3 +10,4 @@ Google Merchant Center (Merchant API v1, alleen lezen):
 - Meldt Google 'not registered', dan is de koppeling nog niet af: de beheerder moet het project eenmalig registreren (register_gcp_project, zie de README). Gebruik register_gcp_project nooit zelf in een gewoon gesprek.
 - Meldt Google dat toegang ontbreekt bij een rapport, dan heeft het serviceaccount in Merchant Center de toegang Prestaties en inzichten nodig.
 - Deze koppeling wijzigt niets in Merchant Center: geen producten, geen feed, geen instellingen.
+- get_shipping_settings leest bezorglanden en tariefgroepen. Vergelijk alleen vaste tarieven rechtstreeks. Controleer voorwaarden, tabellen, vervoerderstarieven en eventuele tarieven in de productfeed apart.
