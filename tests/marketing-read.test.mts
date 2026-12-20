@@ -42,4 +42,6 @@ const page=manifest.tools.find((t:any)=>t.name==="conversion_action_page");
 assert(page.readsWithPost && page.level==="read");
 assert.match(page.params.query.default,/FROM conversion_action/);
 assert.deepEqual(page.params.query.enum,[page.params.query.default]);
+// Every Ads function uses the same API version, so an upgrade cannot leave one behind.
+assert.deepEqual([...new Set(manifest.tools.map((t:any)=>t.path.split("/")[1]))],["v26"]);
 console.log("Merchant and Ads read-only mocks passed");
