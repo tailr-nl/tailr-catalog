@@ -212,13 +212,14 @@ for (const reason of [`POST ${ADDRESS} failed`, `No route to core.example.test`,
   assert.equal(result.subscriptions[0].disabled_reason, null);
 }
 
-const CREATE = "POST /retailer/subscriptions/with-removal-token";
+const CREATE = "POST /retailer/subscriptions";
+const CREATE_NEW = "POST /retailer/subscriptions/with-removal-token";
 const LOOK = { method: "GET", path: "/retailer/subscriptions", headers: { accept: MEDIA } };
 {
   const { result, requests } = await call(createSubscription, { address: ` ${ADDRESS} `, kinds: ["order", "SHIPMENT", "ORDER"] }, { [CREATE]: (req: any) => ({ ...stored(), ...req.body }) });
   // Eerst kijken of het abonnement er al is; een 404 op de lijst telt als: nog geen enkel
   assert.deepEqual(requests, [LOOK, {
-    method: "POST", path: "/retailer/subscriptions/with-removal-token", headers: { accept: MEDIA, "content-type": MEDIA },
+    method: "POST", path: "/retailer/subscriptions", headers: { accept: MEDIA, "content-type": MEDIA },
     body: { resources: ["ORDER", "SHIPMENT"], eventDestination: ADDRESS, subscriptionType: "WEBHOOK" },
   }]);
   assert.deepEqual(result, { subscription_id: "1234", kinds: ["ORDER", "SHIPMENT"], destination_type: "WEBHOOK", for_this_connection: true, enabled: true });
@@ -286,7 +287,7 @@ const OTHERS = [
   assert.equal(manifest(register.function).params[register.addressParam].secret, true);
   assert.equal(manifest(register.function).audience, "api");
   // Elk verzoek staat in het manifest
-  for (const path of ["GET /retailer/subscriptions", CREATE]) assert.ok(manifest(register.function).requests.some((r: any) => `${r.method} ${r.path}` === path), path);
+  for (const path of ["GET /retailer/subscriptions", CREATE, CREATE_NEW]) assert.ok(manifest(register.function).requests.some((r: any) => `${r.method} ${r.path}` === path), path);
 }
 // Geen id in het antwoord (204, of een proces-status zoals in v10): opzoeken in de lijst
 for (const answer of [null, {}, { processStatusId: "987", status: "PENDING" }]) {
@@ -295,6 +296,29 @@ for (const answer of [null, {}, { processStatusId: "987", status: "PENDING" }]) 
   assert.deepEqual(result, { subscription_id: "101", kinds: ["ORDER", "SHIPMENT", "PROCESS_STATUS"], destination_type: "WEBHOOK", for_this_connection: true, enabled: true });
   assert.equal(requests.length, 3);
   assert.ok(requests.length <= manifest("create_subscription").limits.maxCalls);
+}
+// Zoals de echte API op 20 december 2026: de oude route geeft 204, de nieuwe 405. De nieuwe wordt dan niet geprobeerd
+{
+  const bol = fakeBol(OTHERS, () => null);
+  const { result, requests } = await call(createSubscription, { address: ADDRESS }, { ...bol.routes, [CREATE_NEW]: { __status: 405 } });
+  assert.equal(result.subscription_id, "101");
+  assert.deepEqual(requests.map((r: any) => `${r.method} ${r.path}`), [LIST, CREATE, LIST]);
+}
+// Haalt bol de oude route weg, dan de nieuwe. Bij elke andere weigering geen tweede poging
+for (const __status of [404, 405, 410]) {
+  const { result, requests } = await call(createSubscription, { address: ADDRESS }, { [LIST]: { subscriptions: [] }, [CREATE]: { __status }, [CREATE_NEW]: stored({ id: "77" }) });
+  assert.equal(result.subscription_id, "77");
+  assert.equal(posts(requests), 2);
+}
+for (const [__status, code] of [[400, "invalid_input"], [403, "source_auth_failed"], [409, "conflict"], [429, "rate_limited"], [500, "source_error"]] as const) {
+  await assert.rejects(call(createSubscription, { address: ADDRESS }, { [LIST]: { subscriptions: [] }, [CREATE]: { __status }, [CREATE_NEW]: stored() }), (e: any) => e.code === code && posts(e.requests) === 1, String(__status));
+}
+{
+  // bol toont het nieuwe abonnement pas bij de derde keer kijken na het aanmaken
+  let looks = 0;
+  const { result, requests } = await call(createSubscription, { address: ADDRESS }, { [LIST]: () => ({ subscriptions: ++looks > 3 ? [stored({ id: "88" })] : [] }), [CREATE]: null });
+  assert.equal(result.subscription_id, "88");
+  assert.ok(requests.length < manifest("create_subscription").limits.maxCalls);
 }
 // Staat het ook niet in de lijst, dan een duidelijke fout en nooit het id van een ander
 await assert.rejects(call(createSubscription, { address: ADDRESS }, { [LIST]: { subscriptions: OTHERS }, [CREATE]: { processStatusId: "987" } }), (e: any) => e.code === "source_error" && /did not return its id/.test(e.message));

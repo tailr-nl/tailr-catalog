@@ -37,6 +37,8 @@ export async function subscriptions(ctx: any, method: "GET" | "POST" | "DELETE",
     const status = Number(e?.status ?? 0);
     if (status === 429 || e?.code === "rate_limited") ctx.fail("rate_limited", "bol rate limit reached for subscriptions. Wait a minute and try again.");
     if (status === 401 || status === 403) ctx.fail("source_auth_failed", "bol refused access to subscriptions. Check the API credentials of this connection.");
+    // De specificatie en de echte API lopen niet gelijk: een route die er niet is, geeft 405 (of 410)
+    if (method === "POST" && (status === 405 || status === 410)) ctx.fail("not_found", `bol does not offer this route for subscriptions (HTTP ${status})`);
     if (status === 404) ctx.fail("not_found", "bol does not know this subscription, see list_subscriptions");
     if (status === 409) ctx.fail("conflict", "bol reports a conflict. Look at list_subscriptions first: the subscription may already exist.");
     if (status >= 400 && status < 500) ctx.fail("invalid_input", `bol refused the request (HTTP ${status})`);

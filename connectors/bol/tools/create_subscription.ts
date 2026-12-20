@@ -1,6 +1,9 @@
 import { oneOf, type Row } from "./lib/bol";
 import { KINDS, connectionOfAddress, shapeSubscription, subscriptionAt, subscriptions } from "./lib/subscriptions";
 
+/** Zo vaak zoeken we het nieuwe abonnement op; bol kan het iets later tonen */
+const LOOKS = 3;
+
 /**
  * Een abonnement maken op het adres van Tailr Core. Tailr Core roept deze functie zelf aan als de
  * beheerder webhooks aanzet of het adres vervangt (register in connector.json). Alleen voor de API:
@@ -28,9 +31,24 @@ export default async function createSubscription(args: Row, ctx: any) {
     return shapeSubscription(ctx, existing);
   }
 
-  const created = await subscriptions(ctx, "POST", "/with-removal-token", { resources: kinds, eventDestination: address, subscriptionType: "WEBHOOK" });
-  // bol hoort het id meteen te geven (201). Ontbreekt het, dan staat het in de lijst; zonder id kan Tailr Core niet afmelden
-  const id = created.id ?? (await subscriptionAt(ctx, address))?.id;
+  const created = await create(ctx, { resources: kinds, eventDestination: address, subscriptionType: "WEBHOOK" });
+  // Deze route geeft geen id terug (204): dat staat in de lijst. Zonder id kan Tailr Core niet afmelden
+  let id = created.id;
+  for (let look = 0; !id && look < LOOKS; look++) id = (await subscriptionAt(ctx, address))?.id;
   if (!id) ctx.fail("source_error", "bol accepted the subscription but did not return its id. Look at list_subscriptions before you try again.");
   return shapeSubscription(ctx, { resources: kinds, subscriptionType: "WEBHOOK", ...created, id, eventDestination: address });
+}
+
+/**
+ * bol noemt POST /retailer/subscriptions verouderd en wijst naar /with-removal-token, maar de echte API
+ * weigert die nieuwe route nog met 405 (20 december 2026). Daarom eerst de route die werkt. Haalt bol hem
+ * weg, dan de nieuwe: bij een route die er niet is, is er niets aangemaakt.
+ */
+async function create(ctx: any, body: Row): Promise<Row> {
+  try {
+    return await subscriptions(ctx, "POST", "", body);
+  } catch (e: any) {
+    if (e?.code !== "not_found") throw e;
+    return await subscriptions(ctx, "POST", "/with-removal-token", body);
+  }
 }
