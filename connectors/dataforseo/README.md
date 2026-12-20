@@ -39,6 +39,10 @@ Elk betaald antwoord heeft `status`:
 
 Een zoekwoord zonder cijfer krijgt `volume: null`. Ook dat is iets anders dan 0.
 
+**Omleidingen van Google.** Sinds eind augustus 2026 zet Google in de resultaten omleidingen (`https://google.com/goto?url=…`) in plaats van het echte adres. DataForSEO geeft die zonder extra optie door met `domain: "google.com"`. `get_top_results` herkent zo'n resultaat (host `google.com` of `www.google.com`, pad `/goto`) en geeft dan `domain: null` en `unresolved_redirect: true`. De `url` blijft het goto-adres, zodat de aanroeper hem zelf kan volgen. Onbekend is `null`, nooit `google.com`. Echte resultaten veranderen niet.
+
+De connector stuurt `resolve_goto_urls` bewust niet mee. Die optie van DataForSEO is gratis, maar maakt een opvraging tot 40 seconden langer, tot 260 seconden in totaal ([uitleg](https://dataforseo.com/help-center/how-to-resolve-google-goto-urls-with-dataforseo), [parameters](https://docs.dataforseo.com/v3/serp/google/organic/live/regular/)). De tijdslimiet van deze functie is 125 seconden. Na een time-out is de opvraging misschien al betaald en is het antwoord weg; een onopgelost adres is minder erg.
+
 ## Limieten
 
 Zoekvolume uit Google Ads mag 12 keer per minuut per account; de connector houdt dat aan voor alle functies. Per aanroep gaat er precies één verzoek naar DataForSEO. Zoekoperatoren zoals `site:` worden geweigerd, omdat DataForSEO daar een hogere prijs voor rekent. `resolve_poisoned_results` staat bewust uit: die optie kost een extra pagina.
@@ -60,4 +64,4 @@ De connector geeft zoekcijfers, webadressen en paginatitels. `get_account` laat 
 
 ## Testen
 
-`node tests/run.mjs dataforseo` in de root van deze repository draait de functies tegen een nagebootste DataForSEO API (`tests/dataforseo.test.mts`), zonder account, netwerk of kosten. Tegen het echte DataForSEO is versie 0.1.0 nog niet getest.
+`node tests/run.mjs dataforseo` in de root van deze repository draait de functies tegen een nagebootste DataForSEO API (`tests/dataforseo.test.mts`), zonder account, netwerk of kosten. Tegen het echte DataForSEO is de herkenning van omleidingen (0.1.2) niet getest; die test zou geld kosten.

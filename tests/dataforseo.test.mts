@@ -91,6 +91,25 @@ for (const [status, re] of [[402, /402 Payment Required/], [500, /^error$/]] as 
   assert.deepEqual(out.items[0], { position: 1, domain: "www.site1.example", url: "https://www.site1.example/x", title: "T1" });
 }
 
+// Omleidingen van Google (google.com/goto): domain null en unresolved_redirect, url blijft staan. resolve_goto_urls gaat niet mee.
+{
+  const goto = "https://google.com/goto?url=CAESABC&gsessionid=XYZ";
+  const items = [
+    { type: "organic", rank_group: 1, domain: "google.com", url: goto, title: "Krabpaal" },
+    { type: "organic", rank_group: 2, domain: "www.google.com", url: "https://www.google.com/goto/?url=CAESDEF", title: "Tweede" },
+    { type: "organic", rank_group: 3, domain: "www.site.example", url: "https://www.site.example/goto", title: "Echt" },
+    { type: "organic", rank_group: 4, domain: "support.google.com", url: "https://support.google.com/goto", title: "Google zelf" },
+    { type: "organic", rank_group: 5, domain: "google.com", url: "https://google.com/search?q=goto", title: "Geen omleiding" },
+  ];
+  const { out, requests } = await run(top, { keyword: "krabpaal", ...NL, depth: 20 }, SERP, answer([{ items }], { cost: 0.004 }));
+  assert.equal(requests[0].body[0].depth, 20);
+  assert.equal("resolve_goto_urls" in requests[0].body[0], false);
+  assert.deepEqual(out.items[0], { position: 1, domain: null, url: goto, title: "Krabpaal", unresolved_redirect: true });
+  assert.equal(out.items[1].domain, null);
+  assert.equal(out.items[1].unresolved_redirect, true);
+  assert.deepEqual(out.items.slice(2).map((i: any) => [i.domain, "unresolved_redirect" in i]), [["www.site.example", false], ["support.google.com", false], ["google.com", false]]);
+}
+
 // Suggesties en zoekwoorden van een concurrent.
 {
   const { out, requests } = await run(suggestions, { keyword: "stoel", limit: 2, ...NL }, SUGGEST, answer([{ total_count: 900, items: [
