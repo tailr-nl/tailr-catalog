@@ -119,7 +119,7 @@ bol noemt bij abonnementen een wachttijd tot ongeveer 15 minuten voordat een wij
 ### Wat aanmelden precies doet
 
 - `create_subscription` kijkt eerst of er al een abonnement op precies dit adres is. Dan komt er geen tweede bij. Heeft dat abonnement andere soorten of staat het uit, dan krijg je `conflict` en wijzigt er niets.
-- bol geeft het id direct terug (`201`, Subscriptions API v11). Ontbreekt het toch, dan zoekt de functie het abonnement op dit adres op in de lijst.
+- Het verzoek gaat eerst naar `POST /retailer/subscriptions/with-removal-token`, het pad dat de specificatie van bol (Subscriptions API v11) als opvolger noemt en dat het id direct teruggeeft (`201`). bol weigerde dat pad op 20 december 2026 nog met `405`. Kent bol het niet (`404` of `405`), dan gaat hetzelfde verzoek naar het oude `POST /retailer/subscriptions`. Dat antwoordt zonder inhoud (`204`); de functie zoekt het abonnement op dit adres dan op in de lijst.
 - De functie verwijdert nooit een abonnement.
 
 ### Controleren of het werkt
@@ -225,7 +225,7 @@ bol stelt per endpoint een eigen limiet in, van 9 per minuut (factuurspecificati
 - `create_shipment`: `POST /retailer/shipments`, één verzoek.
 - `get_content_upload_report`: `GET /retailer/content/upload-report/*`; `get_catalog_product`: `GET /retailer/content/catalog-products/*`; `get_chunk_recommendations`: `POST /retailer/content/chunk-recommendations`.
 - `get_product_ratings`: `GET /retailer/products/*/ratings`, één verzoek.
-- `list_subscriptions`: `GET /retailer/subscriptions`; `create_subscription`: `GET /retailer/subscriptions` en `POST /retailer/subscriptions/with-removal-token`; `test_subscription`: `POST /retailer/subscriptions/test/*`; `delete_subscription`: `DELETE /retailer/subscriptions/*`.
+- `list_subscriptions`: `GET /retailer/subscriptions`; `create_subscription`: `GET /retailer/subscriptions`, `POST /retailer/subscriptions/with-removal-token` en, als bol dat pad niet kent, `POST /retailer/subscriptions`; `test_subscription`: `POST /retailer/subscriptions/test/*`; `delete_subscription`: `DELETE /retailer/subscriptions/*`.
 - Webhook `notifications`: één `GET` per melding, op `/retailer/orders/*`, `/retailer/shipments/*` of `/shared/process-status/*`.
 - `list_orders`: `GET /retailer/orders` en hooguit 50 keer `GET /retailer/orders/*`.
 - `list_invoices`, `get_invoice`, `get_invoice_pdf`, `get_invoice_specification`: `GET /retailer/invoices`, `/retailer/invoices/*` en `/retailer/invoices/*/specification`.

@@ -213,6 +213,8 @@ for (const reason of [`POST ${ADDRESS} failed`, `No route to core.example.test`,
 }
 
 const CREATE = "POST /retailer/subscriptions/with-removal-token";
+// Het oude pad, waar de functie op terugvalt als bol het nieuwe niet kent
+const CREATE_OLD = "POST /retailer/subscriptions";
 const LOOK = { method: "GET", path: "/retailer/subscriptions", headers: { accept: MEDIA } };
 {
   const { result, requests } = await call(createSubscription, { address: ` ${ADDRESS} `, kinds: ["order", "SHIPMENT", "ORDER"] }, { [CREATE]: (req: any) => ({ ...stored(), ...req.body }) });
@@ -245,6 +247,8 @@ function fakeBol(start: any[] = [], answer: (made: any) => any = (made) => made)
       return answer(made);
     },
   };
+  // Het oude pad maakt hetzelfde abonnement, maar antwoordt zonder inhoud (204)
+  routes[CREATE_OLD] = (req: any) => { routes[CREATE](req); return null; };
   return { items, routes };
 }
 const posts = (requests: any[]) => requests.filter((r) => r.method !== "GET").length;
@@ -295,6 +299,26 @@ for (const answer of [null, {}, { processStatusId: "987", status: "PENDING" }]) 
   assert.deepEqual(result, { subscription_id: "101", kinds: ["ORDER", "SHIPMENT", "PROCESS_STATUS"], destination_type: "WEBHOOK", for_this_connection: true, enabled: true });
   assert.equal(requests.length, 3);
   assert.ok(requests.length <= manifest("create_subscription").limits.maxCalls);
+}
+// Kent bol het nieuwe pad niet (405, zoals op 20-12-2026, of 404), dan hetzelfde verzoek op het oude pad en het id uit de lijst
+for (const status of [404, 405]) {
+  const bol = fakeBol(OTHERS);
+  const made = bol.routes[CREATE_OLD];
+  const { result, requests } = await call(createSubscription, { address: ADDRESS }, { ...bol.routes, [CREATE]: { __status: status }, [CREATE_OLD]: made });
+  assert.deepEqual(result, { subscription_id: "101", kinds: ["ORDER", "SHIPMENT", "PROCESS_STATUS"], destination_type: "WEBHOOK", for_this_connection: true, enabled: true });
+  assert.deepEqual(requests.map((r) => `${r.method} ${r.path}`), [LIST, CREATE, CREATE_OLD, LIST]);
+  assert.deepEqual(requests[2]!.body, requests[1]!.body);
+  assert.deepEqual(requests[2]!.headers, { accept: MEDIA, "content-type": MEDIA });
+  assert.equal(bol.items.length, OTHERS.length + 1);
+  assert.ok(requests.length <= manifest("create_subscription").limits.maxCalls);
+  assert.ok(manifest("create_subscription").requests.some((r: any) => `${r.method} ${r.path}` === CREATE_OLD));
+  // Nog een keer: het abonnement staat er al, dus geen tweede
+  assert.equal(posts((await call(createSubscription, { address: ADDRESS }, { ...bol.routes, [CREATE]: { __status: status } })).requests), 0);
+}
+// Weigert bol ook het oude pad, dan die fout; een andere fout op het nieuwe pad gaat niet naar het oude
+await assert.rejects(call(createSubscription, { address: ADDRESS }, { [LIST]: {}, [CREATE]: { __status: 405 }, [CREATE_OLD]: { __status: 405 } }), (e: any) => e.code === "invalid_input" && /HTTP 405/.test(e.message) && e.requests.length === 3);
+for (const status of [400, 403, 409, 500]) {
+  await assert.rejects(call(createSubscription, { address: ADDRESS }, { [LIST]: {}, [CREATE]: { __status: status }, [CREATE_OLD]: stored() }), (e: any) => e.requests.length === 2, String(status));
 }
 // Staat het ook niet in de lijst, dan een duidelijke fout en nooit het id van een ander
 await assert.rejects(call(createSubscription, { address: ADDRESS }, { [LIST]: { subscriptions: OTHERS }, [CREATE]: { processStatusId: "987" } }), (e: any) => e.code === "source_error" && /did not return its id/.test(e.message));

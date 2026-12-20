@@ -1,5 +1,5 @@
 import { oneOf, type Row } from "./lib/bol";
-import { KINDS, connectionOfAddress, shapeSubscription, subscriptionAt, subscriptions } from "./lib/subscriptions";
+import { KINDS, connectionOfAddress, createAtBol, shapeSubscription, subscriptionAt } from "./lib/subscriptions";
 
 /**
  * Een abonnement maken op het adres van Tailr Core. Tailr Core roept deze functie zelf aan als de
@@ -28,8 +28,8 @@ export default async function createSubscription(args: Row, ctx: any) {
     return shapeSubscription(ctx, existing);
   }
 
-  const created = await subscriptions(ctx, "POST", "/with-removal-token", { resources: kinds, eventDestination: address, subscriptionType: "WEBHOOK" });
-  // bol hoort het id meteen te geven (201). Ontbreekt het, dan staat het in de lijst; zonder id kan Tailr Core niet afmelden
+  const created = await createAtBol(ctx, { resources: kinds, eventDestination: address, subscriptionType: "WEBHOOK" });
+  // Het nieuwe pad van bol geeft het id meteen (201), het oude niet (204). Dan staat het in de lijst; zonder id kan Tailr Core niet afmelden
   const id = created.id ?? (await subscriptionAt(ctx, address))?.id;
   if (!id) ctx.fail("source_error", "bol accepted the subscription but did not return its id. Look at list_subscriptions before you try again.");
   return shapeSubscription(ctx, { resources: kinds, subscriptionType: "WEBHOOK", ...created, id, eventDestination: address });

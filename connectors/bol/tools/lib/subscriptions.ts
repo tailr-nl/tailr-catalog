@@ -26,24 +26,49 @@ export function connectionOfAddress(address: unknown): string | undefined {
   return typeof address === "string" ? TAILR_ADDRESS.exec(address)?.[1] : undefined;
 }
 
-/** Een verzoek aan de Subscriptions API. Elke fout krijgt een vaste melding, zonder de tekst van bol. */
-export async function subscriptions(ctx: any, method: "GET" | "POST" | "DELETE", path = "", body?: Row): Promise<Row> {
+type Answer = { data: Row } | { status: number; code?: string };
+
+/** Een verzoek aan de Subscriptions API, zonder de tekst van een fout: alleen de status en de foutcode van Tailr Core. */
+async function send(ctx: any, method: "GET" | "POST" | "DELETE", path: string, body?: Row): Promise<Answer> {
   try {
     const headers: Row = { accept: SUBSCRIPTIONS_V11 };
     if (body) headers["content-type"] = SUBSCRIPTIONS_V11;
     const res = await ctx.request({ method, path: `/retailer/subscriptions${path}`, headers, ...(body ? { body } : {}) });
-    return res?.data && typeof res.data === "object" ? res.data : {};
+    return { data: res?.data && typeof res.data === "object" ? res.data : {} };
   } catch (e: any) {
-    const status = Number(e?.status ?? 0);
-    if (status === 429 || e?.code === "rate_limited") ctx.fail("rate_limited", "bol rate limit reached for subscriptions. Wait a minute and try again.");
-    if (status === 401 || status === 403) ctx.fail("source_auth_failed", "bol refused access to subscriptions. Check the API credentials of this connection.");
-    if (status === 404) ctx.fail("not_found", "bol does not know this subscription, see list_subscriptions");
-    if (status === 409) ctx.fail("conflict", "bol reports a conflict. Look at list_subscriptions first: the subscription may already exist.");
-    if (status >= 400 && status < 500) ctx.fail("invalid_input", `bol refused the request (HTTP ${status})`);
-    if (status >= 500) ctx.fail("source_error", `bol has a problem (HTTP ${status}). Look at list_subscriptions before you try again.`);
-    // Geen antwoord van bol: alleen de foutcode van Tailr Core, niet de tekst
-    ctx.fail(typeof e?.code === "string" ? e.code : "source_error", "The request to bol failed. Look at list_subscriptions before you try again.");
+    return { status: Number(e?.status ?? 0), ...(typeof e?.code === "string" ? { code: e.code } : {}) };
   }
+}
+
+/** Elke fout krijgt een vaste melding, zonder de tekst van bol. */
+function refuse(ctx: any, { status, code }: { status: number; code?: string }): never {
+  if (status === 429 || code === "rate_limited") ctx.fail("rate_limited", "bol rate limit reached for subscriptions. Wait a minute and try again.");
+  if (status === 401 || status === 403) ctx.fail("source_auth_failed", "bol refused access to subscriptions. Check the API credentials of this connection.");
+  if (status === 404) ctx.fail("not_found", "bol does not know this subscription, see list_subscriptions");
+  if (status === 409) ctx.fail("conflict", "bol reports a conflict. Look at list_subscriptions first: the subscription may already exist.");
+  if (status >= 400 && status < 500) ctx.fail("invalid_input", `bol refused the request (HTTP ${status})`);
+  if (status >= 500) ctx.fail("source_error", `bol has a problem (HTTP ${status}). Look at list_subscriptions before you try again.`);
+  // Geen antwoord van bol: alleen de foutcode van Tailr Core, niet de tekst
+  return ctx.fail(code ?? "source_error", "The request to bol failed. Look at list_subscriptions before you try again.");
+}
+
+/** Een verzoek aan de Subscriptions API. Elke fout krijgt een vaste melding, zonder de tekst van bol. */
+export async function subscriptions(ctx: any, method: "GET" | "POST" | "DELETE", path = "", body?: Row): Promise<Row> {
+  const answer = await send(ctx, method, path, body);
+  return "data" in answer ? answer.data : refuse(ctx, answer);
+}
+
+/**
+ * Een abonnement aanmaken. De specificatie van bol noemt /with-removal-token als het pad dat
+ * POST /retailer/subscriptions vervangt, maar bol weigert het in de praktijk nog met 405 (20-12-2026).
+ * Kent bol het nieuwe pad niet (404 of 405), dan gaat hetzelfde verzoek naar het oude pad. Dat
+ * antwoordt zonder inhoud (204): de aanroeper zoekt het id dan op in de lijst.
+ */
+export async function createAtBol(ctx: any, body: Row): Promise<Row> {
+  const answer = await send(ctx, "POST", "/with-removal-token", body);
+  if ("data" in answer) return answer.data;
+  if (answer.status === 404 || answer.status === 405) return subscriptions(ctx, "POST", "", body);
+  return refuse(ctx, answer);
 }
 
 /** Het webhookabonnement op precies dit adres, of undefined. Een 404 op de lijst betekent: nog geen enkel abonnement. */

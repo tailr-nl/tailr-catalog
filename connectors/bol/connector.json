@@ -71,7 +71,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "bol",
   "name": "bol",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "maturity": "beta",
   "description": {
     "en": "bol (Retailer API v10 and Offer API v11): offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Creates offers and changes price, stock, delivery time and more, and submits product content (title, description, attributes, images), after confirmation. Reads the catalog content and the customer ratings of an EAN, the upload report of a content submission and bol's suggested product group. Without customer names or addresses in lists. Receives bol's messages for new orders, cancellation requests, transport updates and finished processes through Tailr Core, and manages the subscriptions for them.",
@@ -1951,7 +1951,7 @@
         "en": "Has bol send notifications to the address of Tailr Core. Tailr Core does this itself when you turn webhooks on."
       },
       "description": "Maakt bij bol een abonnement dat meldingen naar Tailr Core stuurt. Tailr Core roept deze functie zelf aan als de beheerder webhooks aanzet of het adres vervangt. Alleen voor de API: het adres bevat een token. Bestaat er al een abonnement op precies dit adres, dan komt er geen tweede bij. Andere abonnementen blijven staan. Het antwoord bevat het adres en het removalToken van bol niet.",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "level": "write",
       "audience": "api",
       "confirmationRequired": "ai",
@@ -1965,6 +1965,10 @@
         {
           "method": "POST",
           "path": "/retailer/subscriptions/with-removal-token"
+        },
+        {
+          "method": "POST",
+          "path": "/retailer/subscriptions"
         }
       ],
       "params": {
@@ -1995,7 +1999,7 @@
         }
       },
       "limits": {
-        "maxCalls": 3,
+        "maxCalls": 4,
         "timeoutSeconds": 30
       }
     },
