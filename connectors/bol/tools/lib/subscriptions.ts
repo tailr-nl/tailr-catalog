@@ -46,6 +46,19 @@ export async function subscriptions(ctx: any, method: "GET" | "POST" | "DELETE",
   }
 }
 
+/** Het webhookabonnement op precies dit adres, of undefined. Een 404 op de lijst betekent: nog geen enkel abonnement. */
+export async function subscriptionAt(ctx: any, address: string): Promise<Row | undefined> {
+  let data: Row;
+  try {
+    data = await subscriptions(ctx, "GET");
+  } catch (e: any) {
+    if (e?.code === "not_found") return undefined;
+    throw e;
+  }
+  const list: Row[] = Array.isArray(data.subscriptions) ? data.subscriptions : [];
+  return list.find((s) => s?.subscriptionType === "WEBHOOK" && s.eventDestination === address && s.id);
+}
+
 /** Waarom bol een abonnement uitzette, alleen als er niets van het adres in kan staan. */
 function reasonOf(reason: unknown): string | null {
   if (typeof reason !== "string" || !/^[A-Za-z0-9 ()'",.:-]{1,200}$/.test(reason)) return null;

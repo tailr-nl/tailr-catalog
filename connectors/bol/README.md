@@ -58,7 +58,7 @@ Tailr Core haalt zelf een token bij `https://login.bol.com/token` (OAuth2 client
 | `get_process_status` | read | Status van één verwerking (`processStatusId`); bij productcontent is `entityId` bij `SUCCESS` de `upload_id`. |
 | `find_process_status` | read | Verwerkingen voor een object en soort opdracht. |
 | `list_subscriptions` (code) | read | Abonnementen op meldingen: waarover, aan of uit, en of het adres bij deze koppeling hoort. Zonder het adres. |
-| `create_subscription` (code, alleen API) | **write** | Abonnement maken op het adres van Tailr Core. De AI ziet deze functie niet; de beheerder voert hem zelf uit. Zie *Webhooks*. |
+| `create_subscription` (code, alleen API) | **write** | Abonnement maken op het adres van Tailr Core. Tailr Core roept hem zelf aan als je webhooks aanzet; de AI ziet hem niet. Zie *Webhooks*. |
 | `test_subscription` (code) | **write**, bevestiging bij de AI | bol een testbericht laten sturen. |
 | `delete_subscription` (code) | **admin**, altijd bevestiging | Abonnement verwijderen. |
 
@@ -95,29 +95,40 @@ bol kan zelf melden dat er iets gebeurt. Tailr Core ontvangt de melding, maakt e
 
 ### Inrichten
 
-Een abonnement maken kan bij bol via de API; een scherm ervoor in het verkopersdashboard staat niet in de documentatie. Daarom zit er een functie voor in deze koppeling. In het adres van Tailr Core staat een token, dus **jij vult het in en niet de AI**.
+Inrichten is **één bevestiging in Tailr Core**. Je neemt geen adres over en maakt zelf niets aan bij bol. Hiervoor is **Tailr Core 0.3.0 of nieuwer** nodig.
 
-1. **Stel de bestemming in** bij *Webhooks* op de pagina van de koppeling in Tailr Core: het adres van je eigen app of automatisering. Bewaar het geheim dat je daar krijgt; daarmee controleert je app dat een bericht echt van Tailr Core komt. Doe dit eerst: wat zonder bestemming binnenkomt, wordt niet bewaard.
-2. **Zet webhooks aan** en kopieer het adres. Je ziet het maar één keer. Behandel het als een wachtwoord: bewaar het in je wachtwoordbeheerder en plak het niet in een gesprek met de AI. Blijf op deze pagina.
-3. **Maak het abonnement.** Zoek op dezelfde pagina in de lijst met functies *Abonnement op meldingen maken* (`create_subscription`), klik op *Test*, vul dit in met je eigen adres en voer het uit. *Test* voert de functie echt uit. De knop werkt alleen als de koppeling ook voor apps (API) open staat.
+1. **Stel de bestemming in** bij *Webhooks* op de pagina van de koppeling in Tailr Core: je eigen app of automatisering. Doe dit eerst: wat zonder bestemming binnenkomt, wordt niet bewaard.
+2. **Zet webhooks aan** en bevestig. Tailr Core maakt dan zelf het abonnement bij bol (`create_subscription`) voor `ORDER`, `SHIPMENT` en `PROCESS_STATUS`, en bewaart het id.
 
-   ```json
-   { "address": "https://…/hooks/…/…/notifications", "kinds": ["ORDER", "SHIPMENT", "PROCESS_STATUS"] }
-   ```
+bol noemt bij abonnementen een wachttijd tot ongeveer 15 minuten voordat een wijziging overal werkt. Reken daar ook op bij de eerste melding.
 
-   Kies in `kinds` alleen wat je gebruikt, want elke melding kost een verzoek bij bol. Zonder `kinds` krijg je alle drie. Het antwoord geeft het `subscription_id`. Krijg je een fout, kijk dan eerst met `list_subscriptions` of het abonnement er toch al staat.
+**Adres vervangen.** Tailr Core maakt eerst een nieuw abonnement en verwijdert daarna het oude, op id. Andere abonnementen van je winkel blijven staan. Haal na het vervangen de bestellingen van het laatste uur op met `list_orders` en `changed_since`, want het nieuwe abonnement kan later beginnen dan het oude stopt.
 
-**Nog een keer dezelfde aanroep?** Tailr Core weigert dat een dag lang, en na een fout tot een beheerder de run vrijgeeft (`duplicate_run`). Zo ontstaat er niet per ongeluk een tweede abonnement. Weet je zeker dat het nodig is, voeg dan `"_tailr_operation": "poging-2"` toe, met telkens een nieuwe waarde. Dat geldt ook voor `test_subscription`.
+**Uitzetten.** Tailr Core verwijdert het abonnement bij bol.
 
-Kreeg de AI het adres toch te zien? Dan geldt het als gelekt: vervang het in Tailr Core, verwijder het abonnement en maak een nieuw.
+**Had je al een abonnement dat je zelf maakte?** Dat kent Tailr Core niet. Het blijft werken zolang het adres gelijk blijft. Vervang je het adres, verwijder het oude abonnement dan één keer zelf met `delete_subscription`. Je herkent het in `list_subscriptions` aan `for_this_connection: true` met een ander `subscription_id`.
+
+**Lukt het aanmelden niet?** Dan verandert er niets: webhooks blijven uit, of het oude adres blijft gelden. Tailr Core toont de reden.
+
+- **Geen toegang:** controleer de API-gegevens van de koppeling.
+- **Conflict:** kijk met `list_subscriptions` wat er al staat. De documentatie van bol noemt geen maximum en geen verbod op meer abonnementen naast elkaar, maar bevestigt het ook niet. Weigert bol een tweede abonnement bij het vervangen, zet webhooks dan uit en weer aan: dan gaat het oude eerst weg.
+- **Onduidelijk of het gelukt is:** kijk met `list_subscriptions` of er een abonnement is bijgekomen, en verwijder het met `delete_subscription` voordat je het opnieuw probeert.
+
+**Uitwijk: met de hand.** Alleen op een Tailr Core ouder dan 0.3.0. Die negeert het automatische aanmelden en toont het adres één keer. Voer dan op de pagina van de koppeling `create_subscription` uit met *Test* en vul het adres zelf in, nooit via de AI. Het adres staat daar dan wel in het Log.
+
+### Wat aanmelden precies doet
+
+- `create_subscription` kijkt eerst of er al een abonnement op precies dit adres is. Dan komt er geen tweede bij. Heeft dat abonnement andere soorten of staat het uit, dan krijg je `conflict` en wijzigt er niets.
+- bol geeft het id direct terug (`201`, Subscriptions API v11). Ontbreekt het toch, dan zoekt de functie het abonnement op dit adres op in de lijst.
+- De functie verwijdert nooit een abonnement.
 
 ### Controleren of het werkt
 
-- Voer `test_subscription` uit met het `subscription_id` uit `list_subscriptions`. Bij de gebeurtenissen van de koppeling verschijnt daarna een regel met *Genegeerd* (*Ignored*). Dat is goed: het testbericht is aangekomen, maar er hoort geen bestelling bij.
-- **Staat er niets?** Kijk met `list_subscriptions` of het abonnement bestaat, aan staat (`enabled`) en bij deze koppeling hoort (`for_this_connection`). Klopt dat, dan is het adres waarschijnlijk vervangen of verkeerd overgenomen.
+- Voer `test_subscription` uit met het `subscription_id` uit `list_subscriptions`. Dezelfde test nog eens op één dag weigert Tailr Core (`duplicate_run`); voeg dan `"_tailr_operation": "poging-2"` toe, met telkens een nieuwe waarde. Bij de gebeurtenissen van de koppeling verschijnt daarna een regel met *Genegeerd* (*Ignored*). Dat is goed: het testbericht is aangekomen, maar er hoort geen bestelling bij.
+- **Staat er niets?** Kijk met `list_subscriptions` of het abonnement bestaat, aan staat (`enabled`) en bij deze koppeling hoort (`for_this_connection`). Klopt dat, wacht dan tot een kwartier na het aanzetten. Blijft het stil, vervang dan het adres in Tailr Core.
 - **Mislukt een gebeurtenis met `missing_permission`?** Dan staat `get_order`, `get_order_addresses`, `get_shipment` of `get_process_status` uit bij de koppeling. Tailr Core laat de webhook dan ook niet bij dat pad.
 
-**bol kan een abonnement uitzetten.** Tailr Core moet binnen 5 seconden antwoorden. Lukt het afleveren niet, dan probeert bol het nog negen keer in ongeveer 10 minuten. Daarna vervalt het bericht en zet bol het abonnement uit: `list_subscriptions` toont dan `disabled_by_bol`. Dat kan dus gebeuren als Tailr Core langer dan 10 minuten onbereikbaar is. Verwijder het abonnement dan en maak het opnieuw met hetzelfde adres uit je wachtwoordbeheerder. Heb je het adres niet meer, vervang het dan eerst in Tailr Core. Gemiste meldingen stuurt bol niet na; haal ze op met `list_orders` en `changed_since`. Laat een app die geen bestelling mag missen, daarom ook af en toe zelf `list_orders` lezen.
+**bol kan een abonnement uitzetten.** Tailr Core moet binnen 5 seconden antwoorden. Lukt het afleveren niet, dan probeert bol het nog negen keer in ongeveer 10 minuten. Daarna vervalt het bericht en zet bol het abonnement uit: `list_subscriptions` toont dan `disabled_by_bol`. Dat kan dus gebeuren als Tailr Core langer dan 10 minuten onbereikbaar is. Vervang het adres dan in Tailr Core: die maakt een nieuw abonnement en verwijdert het oude. Gemiste meldingen stuurt bol niet na; haal ze op met `list_orders` en `changed_since`. Laat een app die geen bestelling mag missen, daarom ook af en toe zelf `list_orders` lezen.
 
 ### Gebeurtenissen
 
@@ -155,7 +166,7 @@ Altijd de stand op het moment van ophalen, met de veldnamen van bol:
 
 - `create_subscription` is alleen voor de API (`audience: "api"`): de AI ziet de functie niet en kan hem niet uitvoeren. Hij neemt alleen een adres van Tailr Core aan dat bij deze koppeling hoort.
 - Geen enkele functie geeft het adres terug, en fouten van bol krijgen een eigen tekst omdat bol het adres erin kan herhalen. Ook het `removalToken` van bol blijft weg: daarmee kan iedereen het abonnement verwijderen.
-- Tailr Core bewaart bij schrijffuncties de invoer in het Log. Het adres staat daar dus bij deze aanroep, zichtbaar voor beheerders. De AI ziet in het Log alleen de namen van de parameters.
+- Tailr Core 0.3.0 houdt het adres uit het Log (`"secret": true`). Een oudere versie negeert dat: het adres staat dan bij de aanroep van `create_subscription` in het Log, zichtbaar voor beheerders.
 
 ## Productcontent
 
@@ -214,7 +225,7 @@ bol stelt per endpoint een eigen limiet in, van 9 per minuut (factuurspecificati
 - `create_shipment`: `POST /retailer/shipments`, één verzoek.
 - `get_content_upload_report`: `GET /retailer/content/upload-report/*`; `get_catalog_product`: `GET /retailer/content/catalog-products/*`; `get_chunk_recommendations`: `POST /retailer/content/chunk-recommendations`.
 - `get_product_ratings`: `GET /retailer/products/*/ratings`, één verzoek.
-- `list_subscriptions`: `GET /retailer/subscriptions`; `create_subscription`: `POST /retailer/subscriptions/with-removal-token`; `test_subscription`: `POST /retailer/subscriptions/test/*`; `delete_subscription`: `DELETE /retailer/subscriptions/*`.
+- `list_subscriptions`: `GET /retailer/subscriptions`; `create_subscription`: `GET /retailer/subscriptions` en `POST /retailer/subscriptions/with-removal-token`; `test_subscription`: `POST /retailer/subscriptions/test/*`; `delete_subscription`: `DELETE /retailer/subscriptions/*`.
 - Webhook `notifications`: één `GET` per melding, op `/retailer/orders/*`, `/retailer/shipments/*` of `/shared/process-status/*`.
 - `list_orders`: `GET /retailer/orders` en hooguit 50 keer `GET /retailer/orders/*`.
 - `list_invoices`, `get_invoice`, `get_invoice_pdf`, `get_invoice_specification`: `GET /retailer/invoices`, `/retailer/invoices/*` en `/retailer/invoices/*/specification`.
