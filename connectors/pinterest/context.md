@@ -7,4 +7,5 @@ Pinterest (API v5):
 - Bord: zonder board_id gaat de pin naar het standaardbord van de koppeling. Twijfel je welk bord, toon dan list_boards en laat kiezen.
 - Cijfers (get_pin_analytics): IMPRESSION = vertoningen, SAVE = opslagen, PIN_CLICK = klikken op de pin (vergroten), OUTBOUND_CLICK = klikken naar de link (bezoek aan de winkel). Datums zijn UTC; hoogstens 90 dagen terug en een periode van hoogstens 90 dagen. Vergelijk je twee periodes, vraag ze dan apart op. Dagen met data_status anders dan READY zijn nog voorlopig.
 - Per pin hooguit 25 pins per aanroep; haal de pin-ids eerst op met list_pins. Zonder pin_ids krijg je de totalen van het hele account (ook van pins die anderen van jou opslaan).
+- list_boards met items null: Pinterest gaf geen borden terwijl het account ze wel heeft. Noem reden_code en reden; zeg niet dat er geen borden zijn. sandbox_omgeving betekent dat de koppeling op de testomgeving staat: de beheerder zet Pinterest-omgeving op Echte account en verbindt opnieuw. items [] betekent echt geen borden.
 - Lijsten bladeren met bookmark: is bookmark null, dan is dit de laatste pagina.

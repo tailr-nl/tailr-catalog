@@ -36,14 +36,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Pinterest: the choice between your real account and the sandbox is now a list (needs Tailr Core with setting options). Nothing is cleared by this update.",
-      "nl": "Pinterest: de keuze tussen je echte account en de sandbox is nu een keuzelijst (vraagt Tailr Core met keuzelijsten voor instellingen). Deze update wist niets."
+      "en": "Pinterest: when Pinterest returns no boards while the account has them (for example because the connection uses the sandbox), the board list now says why instead of showing an empty list.",
+      "nl": "Pinterest: geeft Pinterest geen borden terwijl het account ze wel heeft (bijvoorbeeld omdat de koppeling op de sandbox staat), dan zegt de lijst met borden nu waarom, in plaats van een lege lijst."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "pinterest",
   "name": "Pinterest",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "maturity": "beta",
   "description": {
     "en": "Pinterest (API v5): boards, your own pins, placing a pin with an image from your shop after confirmation, and impressions, saves and clicks per pin or for the account.",
@@ -229,7 +229,9 @@
         }
       },
       "cacheTtlSeconds": 3600
-    },
+    }
+  ],
+  "scripts": [
     {
       "name": "list_boards",
       "title": {
@@ -240,25 +242,38 @@
         "nl": "De borden van het Pinterest-account, met het aantal pins per bord.",
         "en": "The boards of the Pinterest account, with the number of pins per board."
       },
-      "description": "Borden van het gekoppelde account. Antwoord: items (per bord id, name, description, privacy PUBLIC/PROTECTED/SECRET, pin_count, follower_count, created_at) en bookmark. Is bookmark niet leeg, dan zijn er meer borden: vraag de volgende pagina op met die bookmark. Gebruik id als board_id bij create_pin en list_pins. Geheime borden staan er alleen in als de app daar het recht voor heeft (boards:read_secret, niet gevraagd).",
+      "description": "Borden van het gekoppelde account. Antwoord: environment (live of sandbox), items (per bord id, name, description, privacy PUBLIC/PROTECTED/SECRET, pin_count, follower_count, created_at) en bookmark. Is bookmark niet null, dan zijn er meer borden: vraag de volgende pagina op met die bookmark. Gebruik id als board_id bij create_pin en list_pins. Geheime borden staan er alleen in als de app daar het recht voor heeft (boards:read_secret, niet gevraagd). Geeft Pinterest geen borden terwijl het account er volgens Pinterest wel heeft (board_count), dan is items null (onbekend, niet leeg) met board_count, reden_code (sandbox_omgeving, bron_gaf_geen_borden, aantal_onbekend, controle_mislukt of onverwacht_antwoord), reden en bron_melding (de letterlijke melding van Pinterest, of null als die er niet is). Meld dan de reden aan de gebruiker; zeg niet dat er geen borden zijn. Een lege lijst items [] betekent dat het account echt geen borden heeft.",
+      "version": "0.1.0",
       "level": "read",
-      "method": "GET",
-      "path": "/boards",
+      "file": "tools/list_boards.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/boards"
+        },
+        {
+          "method": "GET",
+          "path": "/user_account"
+        }
+      ],
       "params": {
         "page_size": {
-          "in": "query",
+          "in": "body",
           "type": "integer",
           "description": "Aantal borden per pagina, 1 tot 250 (standaard 25)"
         },
         "bookmark": {
-          "in": "query",
+          "in": "body",
+          "type": "string",
           "description": "bookmark uit het vorige antwoord, voor de volgende pagina"
         }
       },
-      "cacheTtlSeconds": 600
-    }
-  ],
-  "scripts": [
+      "limits": {
+        "maxCalls": 2,
+        "timeoutSeconds": 30
+      }
+    },
     {
       "name": "list_pins",
       "title": {
