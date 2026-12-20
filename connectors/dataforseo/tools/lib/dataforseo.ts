@@ -76,7 +76,14 @@ export function environment(ctx: any): string {
  * cost_usd is null als de bron geen bedrag noemt: dan zijn de kosten onbekend, niet nul.
  */
 export async function runTask(ctx: any, path: string, task: Row): Promise<{ head: Row; result: Row[] }> {
-  const body = (await ctx.request({ method: "POST", path, body: [task] })).data ?? {};
+  let body: any;
+  try {
+    body = (await ctx.request({ method: "POST", path, body: [task] })).data ?? {};
+  } catch (e: any) {
+    // HTTP 402 komt zonder tekst van de bron door; zonder deze melding lijkt het een fout in de invoer.
+    if (e?.status === 402) ctx.fail("invalid_input", "DataForSEO: 402 Payment Required. The balance of the DataForSEO account is too low or billing failed; nothing was delivered.");
+    throw e;
+  }
   const t = Array.isArray(body.tasks) ? body.tasks[0] : undefined;
   const code = Number(t?.status_code ?? body.status_code ?? 0);
   const status = code === 20000 ? "ok" : code === 40106 ? "partial" : code === 40102 ? "no_results" : "failed";

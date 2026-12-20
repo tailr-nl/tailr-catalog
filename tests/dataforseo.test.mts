@@ -71,6 +71,13 @@ for (const [code, status] of [[40102, "no_results"], [40106, "partial"]] as cons
   assert.equal(out.count, 0);
 }
 
+// HTTP 402: een duidelijke melding en geen tweede poging. Andere HTTP-fouten blijven van Tailr Core.
+for (const [status, re] of [[402, /402 Payment Required/], [500, /^error$/]] as const) {
+  const { ctx, requests } = makeCtx({ routes: { [`POST ${SERP}`]: { __status: status } } });
+  await assert.rejects(top({ keyword: "a", ...NL }, ctx), (e: any) => re.test(e.message));
+  assert.equal(requests.length, 1);
+}
+
 // De top 10: alleen gewone resultaten, met de positie van Google. De dure extra's staan uit.
 {
   const items = [

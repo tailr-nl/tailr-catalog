@@ -33,7 +33,7 @@ Richtprijzen in USD, gelezen op 19 december 2026 op [dataforseo.com/pricing](htt
 Elk betaald antwoord heeft `status`:
 
 - `ok`: gelukt; `partial`: de bron gaf maar een deel; `no_results`: de bron kent geen resultaten;
-- `failed`: de bron kon de opdracht niet uitvoeren, met `error.code` en `error.message`. Een fout bij het inloggen of een storing geeft een gewone foutmelding van Tailr Core.
+- `failed`: de bron kon de opdracht niet uitvoeren, met `error.code` en `error.message`. Een fout bij het inloggen of een storing geeft een gewone foutmelding van Tailr Core. Weigert DataForSEO met HTTP 402 (tegoed te laag), dan staat dat in de melding.
 
 `cost_usd` zijn de kosten die DataForSEO noemt, zonder btw. `null` betekent onbekend, niet nul. Na een time-out is niet te zien of er is afgeschreven; kijk dan in het [gebruiksoverzicht](https://app.dataforseo.com/) van DataForSEO.
 
