@@ -778,7 +778,7 @@ const WRITES: Record<string, string[]> = {
   update_offer: ["GET /retailer/offers/*", "PATCH /retailer/offers/*"],
   submit_product_content: ["POST /retailer/content/products"],
   create_shipment: ["POST /retailer/shipments"],
-  create_subscription: ["GET /retailer/subscriptions", "POST /retailer/subscriptions/with-removal-token"],
+  create_subscription: ["GET /retailer/subscriptions", "POST /retailer/subscriptions", "POST /retailer/subscriptions/with-removal-token"],
   test_subscription: ["POST /retailer/subscriptions/test/*"],
 };
 const READS_WITH_POST: Record<string, string[]> = { get_chunk_recommendations: ["POST /retailer/content/chunk-recommendations"] };
