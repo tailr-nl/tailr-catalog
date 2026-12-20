@@ -2,7 +2,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "google-ads",
   "name": "Google Ads",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "maturity": "beta",
   "category": "Marketing",
   "description": {
@@ -183,7 +183,7 @@
       "description": "Alleen direct toegankelijke advertentieaccounts, zonder onderliggende accounts.",
       "method": "GET",
       "level": "read",
-      "path": "/v24/customers:listAccessibleCustomers",
+      "path": "/v26/customers:listAccessibleCustomers",
       "params": {}
     },
     {
@@ -200,7 +200,7 @@
       "level": "read",
       "method": "POST",
       "readsWithPost": true,
-      "path": "/v24/customers/{account}/googleAds:search",
+      "path": "/v26/customers/{account}/googleAds:search",
       "params": {
         "account": {
           "in": "path",
