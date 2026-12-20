@@ -42,7 +42,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "dataforseo",
   "name": "DataForSEO",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "maturity": "beta",
   "description": {
     "en": "DataForSEO (API v3): monthly search volumes with history, keyword suggestions, Google results per country and keywords competitors rank for. Paid per request, no subscription.",
@@ -61,6 +61,7 @@
         "en": "The login on app.dataforseo.com → API Access.",
         "nl": "De login op app.dataforseo.com → API Access."
       },
+      "secret": false,
       "required": true
     },
     {
@@ -116,7 +117,7 @@
       {
         "id": "credentials",
         "title": "API-login en wachtwoord ophalen",
-        "instruction": "Log in bij DataForSEO en open API Access. Daar staan de API-login en het API-wachtwoord. Plak ze straks op de invulpagina, niet in de chat.",
+        "instruction": "Log in bij DataForSEO en open API Access. Daar staan de API-login en het API-wachtwoord. Vul ze straks in op de invulpagina. Zet het wachtwoord nooit in de chat.",
         "url": "https://app.dataforseo.com/api-access",
         "note": "Het API-wachtwoord is een ander wachtwoord dan dat van je account."
       },

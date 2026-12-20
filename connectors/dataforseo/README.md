@@ -9,7 +9,7 @@ Zoekvolumes per maand, zoekwoordsuggesties, de resultaten van Google per land en
 1. Een account bij [DataForSEO](https://app.dataforseo.com/register), met bevestigd e-mailadres.
 2. Op [API Access](https://app.dataforseo.com/api-access): de **API-login** en het **API-wachtwoord**. Dat is een ander wachtwoord dan dat van het account.
 3. Op [API Settings](https://app.dataforseo.com/api-settings): een laag maximumbedrag per dag. Dat is een extra rem bij DataForSEO zelf.
-4. In Tailr Core: voeg de koppeling **DataForSEO** toe en vul login en wachtwoord in. `get_account` test de verbinding en is gratis.
+4. In Tailr Core: voeg de koppeling **DataForSEO** toe en vul login en wachtwoord in. De login is een gewone, zichtbare instelling, zodat je een verkeerde login ziet; alleen het wachtwoord is geheim. `get_account` test de verbinding en is gratis.
 
 **Testomgeving.** Met *Omgeving* op *Testomgeving* gaan verzoeken naar `sandbox.dataforseo.com`. Dat is gratis en geeft verzonnen gegevens in dezelfde vorm. Elk antwoord vermeldt `environment`: `live` of `sandbox`.
 
@@ -52,7 +52,7 @@ Zoekvolume uit Google Ads mag 12 keer per minuut per account; de connector houdt
 - `get_top_results`: `POST /serp/google/organic/live/regular`.
 - `get_keyword_suggestions`: `POST /dataforseo_labs/google/keyword_suggestions/live`.
 - `get_competitor_keywords`: `POST /dataforseo_labs/google/domain_intersection/live`.
-- De code ziet geen login of wachtwoord: Tailr Core voegt die toe.
+- De code krijgt het wachtwoord niet: Tailr Core logt in. De login is een gewone instelling en dus leesbaar voor de code, maar wordt niet gebruikt of teruggegeven.
 
 ## Persoonsgegevens
 

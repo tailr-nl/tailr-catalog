@@ -2508,6 +2508,8 @@
     "App permissions could not be checked locally.": "De apprechten konden niet lokaal worden gecontroleerd.",
     "Review app permissions": "Apprechten controleren",
     "These functions need additional access after the update. The update does not change app permissions.": "Deze functies hebben na de update extra toegang nodig. De apprechten blijven bij de update ongewijzigd.",
-    "Set app exceptions": "Uitzonderingen voor een app instellen"
+    "Set app exceptions": "Uitzonderingen voor een app instellen",
+    "This value starts or ends with a space.": "Deze waarde begint of eindigt met een spatie.",
+    "Remove spaces": "Spaties weghalen"
   }
 }
