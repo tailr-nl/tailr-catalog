@@ -49,6 +49,10 @@
         "nl": "Ontwikkelaarstoken",
         "en": "Developer token"
       },
+      "description": {
+        "nl": "Beheeraccount in Google Ads (manager account) → API-centrum: ads.google.com/aw/apicenter. Het token hoort bij dat beheeraccount en gaat met elke aanvraag mee. Een token met alleen testtoegang werkt alleen op testaccounts.",
+        "en": "Google Ads manager account → API Center: ads.google.com/aw/apicenter. The token belongs to that manager account and is sent with every request. A token with test access only works on test accounts."
+      },
       "secret": true,
       "required": true,
       "pattern": "^[A-Za-z0-9_-]+$"
