@@ -42,7 +42,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "dataforseo",
   "name": "DataForSEO",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "maturity": "beta",
   "description": {
     "en": "DataForSEO (API v3): monthly search volumes with history, keyword suggestions, Google results per country and keywords competitors rank for. Paid per request, no subscription.",
@@ -262,8 +262,8 @@
         "en": "The websites in Google's results for one keyword in one country. Costs money per 10 results.",
         "nl": "De websites in de resultaten van Google voor één zoekwoord in één land. Kost geld per 10 resultaten."
       },
-      "description": "BETAALD, per 10 resultaten. De gewone resultaten van Google op dit moment, zonder advertenties: position, domain, url en title. Posities verschillen per moment, plaats en apparaat. Antwoord: status (ok, partial, no_results of failed met error), cost_usd (echte kosten in USD zonder btw, null = onbekend), fetched_at, environment en items. Bij environment sandbox zijn het nepgegevens.",
-      "version": "0.1.0",
+      "description": "BETAALD, per 10 resultaten. De gewone resultaten van Google op dit moment, zonder advertenties: position, domain, url en title. Een omleiding van Google die DataForSEO niet heeft opgelost (url https://google.com/goto?url=…) heeft domain null en unresolved_redirect true; url is dan het goto-adres, dat de aanroeper zelf kan volgen. domain is nooit google.com voor zo'n omleiding. Posities verschillen per moment, plaats en apparaat. Antwoord: status (ok, partial, no_results of failed met error), cost_usd (echte kosten in USD zonder btw, null = onbekend), fetched_at, environment en items. Bij environment sandbox zijn het nepgegevens.",
+      "version": "0.1.1",
       "level": "write",
       "confirmationRequired": "ai",
       "file": "tools/get_top_results.ts",

@@ -9,7 +9,7 @@
     {
       "id": "dataforseo",
       "file": "dataforseo/connector.json",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "id": "exact-online",
@@ -64,7 +64,7 @@
     {
       "id": "pinterest",
       "file": "pinterest/connector.json",
-      "version": "0.3.2"
+      "version": "0.3.3"
     },
     {
       "id": "woocommerce",

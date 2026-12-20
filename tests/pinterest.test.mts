@@ -6,6 +6,7 @@ const tools = new URL("../connectors/pinterest/tools/", import.meta.url).href;
 const listPins = (await import(tools + "list_pins.ts")).default;
 const createPin = (await import(tools + "create_pin.ts")).default;
 const analytics = (await import(tools + "get_pin_analytics.ts")).default;
+const listBoards = (await import(tools + "list_boards.ts")).default;
 
 const pin = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
@@ -158,4 +159,39 @@ await assert.rejects(analytics({}, broken), (e: any) => e.status === 429);
   // In de sandbox geen Trial-uitleg: dan is 403 iets anders
   const sandbox = makeCtx({ vars: { DEFAULT_BOARD_ID: "100", PINTEREST_API: "api-sandbox" }, routes: trialRoutes }).ctx;
   await assert.rejects(createPin(good, sandbox), (e: any) => !/Standard access/.test(String(e.message)));
+}
+
+// list_boards: borden compact; een lege lijst terwijl het account borden heeft is null met een reden (20 december 2026)
+{
+  const board = { id: "100", name: "Krabpalen", description: "", privacy: "PUBLIC", pin_count: 5, follower_count: 2, created_at: "2026-01-01T00:00:00", owner: { username: "x" }, media: {} };
+  const full = makeCtx({ routes: { "GET /boards": (r: any) => ({ items: [board], bookmark: r.query.bookmark ? null : "B2" }) } });
+  const r1: any = await listBoards({ page_size: 50 }, full.ctx);
+  assert.equal(full.requests[0].query.page_size, 50);
+  assert.deepEqual(r1, { environment: "live", items: [{ id: "100", name: "Krabpalen", description: "", privacy: "PUBLIC", pin_count: 5, follower_count: 2, created_at: "2026-01-01T00:00:00" }], bookmark: "B2" });
+  assert.equal(full.requests.length, 1);
+
+  const empty = (vars: Record<string, string>, account: any) => makeCtx({ vars, routes: { "GET /boards": { items: [], bookmark: null }, "GET /user_account": account } });
+  // Sandbox, account met 3 borden: items null met sandbox_omgeving, precies één extra verzoek
+  const sb = empty({ PINTEREST_API: "api-sandbox" }, { account_type: "BUSINESS", board_count: 3 });
+  const r2: any = await listBoards({}, sb.ctx);
+  assert.deepEqual([r2.environment, r2.items, r2.board_count, r2.reden_code, r2.bron_melding], ["sandbox", null, 3, "sandbox_omgeving", null]);
+  assert.match(r2.reden, /Echte account/);
+  assert.deepEqual(sb.requests.map((q: any) => q.path), ["/boards", "/user_account"]);
+  // Echte omgeving, toch leeg
+  const r3: any = await listBoards({}, empty({}, { board_count: 3 }).ctx);
+  assert.deepEqual([r3.environment, r3.items, r3.reden_code], ["live", null, "bron_gaf_geen_borden"]);
+  // Echt geen borden: een lege lijst
+  assert.deepEqual(await listBoards({}, empty({}, { board_count: 0 }).ctx), { environment: "live", items: [], bookmark: null });
+  // Aantal onbekend, en de controle mislukt: null met de melding van Pinterest
+  assert.equal((await listBoards({}, empty({}, {}).ctx) as any).reden_code, "aantal_onbekend");
+  const r4: any = await listBoards({}, empty({}, { __status: 401, body: { code: 2, message: "Authentication failed." } }).ctx);
+  assert.deepEqual([r4.items, r4.reden_code, r4.bron_melding], [null, "controle_mislukt", "HTTP 401: Authentication failed."]);
+  // Een lege vervolgpagina is gewoon leeg, zonder extra verzoek
+  const page = empty({}, { board_count: 3 });
+  assert.deepEqual((await listBoards({ bookmark: "B2" }, page.ctx) as any).items, []);
+  assert.equal(page.requests.length, 1);
+  // Een fout bij GET /boards gaat door zoals bij de andere functies
+  const forbidden = makeCtx({ routes: { "GET /boards": { __status: 403, body: { code: 3, message: "Not authorized to access the board" } } } }).ctx;
+  await assert.rejects(listBoards({}, forbidden), (e: any) => e.status === 403);
+  await fails(listBoards({ page_size: 300 }, forbidden), "invalid_input");
 }

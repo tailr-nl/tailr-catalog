@@ -7,5 +7,6 @@ DataForSEO (API v3), zoekgegevens per betaalde opvraging:
 - months: from is de eerste maand, volumes loopt per maand door, oudste eerst. Google geeft de cijfers van een maand pas in de loop van de volgende maand.
 - data_is_for: Google heeft de spelling aangepast; het cijfer hoort bij dat woord.
 - Landcodes: 2528 Nederland, 2056 België (talen nl, fr en de), 2276 Duitsland. Een zoekwoord in twee landen zijn twee opvragingen.
+- get_top_results: unresolved_redirect true betekent een omleiding van Google die niet is opgelost; domain is dan null (onbekend) en url het goto-adres. Tel zo'n resultaat niet als google.com en niet als het eigen domein.
 - Posities uit get_top_results zijn een momentopname, zonder persoonlijke resultaten. Eén meting is geen trend.
 - Noem bij cijfers de bron (data_source), de datum (fetched_at) en het land.
