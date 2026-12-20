@@ -29,21 +29,40 @@ Een betaling heeft maar één `webhookUrl`. Vervang dus nooit het adres dat je w
 
 ### Inrichten
 
-1. **Vul het webhookgeheim in** bij de instellingen van de koppeling in Tailr Core. Zonder waarde kun je webhooks niet aanzetten. Je hebt het geheim van Mollie nu nog niet: vul eerst een lange willekeurige waarde in, bijvoorbeeld uit je wachtwoordbeheerder. Gebruik je alleen `payments`, dan blijft die waarde staan.
-2. **Zet webhooks aan** bij de koppeling en kopieer de adressen. Je ziet ze maar één keer. Er staat een token in: behandel ze als een wachtwoord en plak ze niet in een gesprek met de AI.
-3. **Vul het adres in bij Mollie.**
-   - **`payments`:** geef het adres mee als `webhookUrl` als je app een betaling, abonnement of betaallink aanmaakt. Bij een abonnement geldt het voor elke betaling die eruit volgt.
-   - **`events`:** maak in het Mollie-dashboard bij *Developers → Webhooks* een webhook met dit adres en kies de gebeurtenissen. Kun je kiezen, neem dan de volledige inhoud (*full payload*).
-4. **Maak het geheim gelijk** (alleen `events`). Vraagt Mollie om een geheim, geef dan de waarde uit stap 1. Maakt Mollie er zelf een, zet dat dan in Tailr Core. Ben je het kwijt, maak dan een nieuw geheim met *Roll secret*. Zolang de geheimen verschillen, weigert Tailr Core de berichten.
-5. **Stel de bestemming in** in Tailr Core: het adres van je eigen app of automatisering. Bewaar het geheim dat je daar krijgt; daarmee controleert je app dat een bericht echt van Tailr Core komt.
+Inrichten is **één bevestiging in Tailr Core**. Voor `events` neem je geen adres of geheim over. Hiervoor is **Tailr Core 0.3.0 of nieuwer** nodig.
 
-Het token van Mollie heeft voor `payments` de rechten `payments.read` en `refunds.read` nodig. Voor `events` is geen extra recht nodig om te ontvangen.
+1. **Geef het token de rechten** uit de tabel hieronder. Zonder `webhooks.write` lukt aanmelden niet.
+2. **Stel de bestemming in** bij *Webhooks* op de pagina van de koppeling in Tailr Core: je eigen app of automatisering.
+3. **Zet webhooks aan** en bevestig. Tailr Core maakt dan zelf bij Mollie een webhook met de naam *Tailr Core* (`create_webhook`). Mollie geeft het webhookgeheim in het antwoord terug; Tailr Core bewaart het en toont het aan niemand.
+4. **Alleen voor `payments`:** Tailr Core toont dit adres één keer. Geef het in je eigen app mee als `webhookUrl` bij een betaling, abonnement of betaallink. Dit gaat per betaling, dus Tailr Core kan het niet zelf aanmelden. Bij een abonnement geldt het voor elke betaling die eruit volgt. Er staat een token in: behandel het als een wachtwoord en plak het niet in een gesprek met de AI. Gebruik je alleen `events`, dan heb je dit adres niet nodig.
+
+| Recht van het token | Waarvoor |
+| --- | --- |
+| `webhooks.write` | Aan- en afmelden. Ook nodig als je alleen `payments` gebruikt: Tailr Core zet beide webhooks tegelijk aan |
+| `payments.read`, `payment-links.read`, `payouts.read`, `invoices.read` | De gebeurtenissen van `events`; Mollie noemt per soort een recht |
+| `payments.read`, `refunds.read` | De stand ophalen bij `payments` |
+
+**Adres vervangen.** Tailr Core maakt eerst een nieuwe webhook met een nieuw geheim en verwijdert daarna de oude, op id. Het nieuwe adres voor `payments` zet je daarna zelf in je app.
+
+**Uitzetten.** Tailr Core verwijdert de webhook bij Mollie.
+
+**Had je al een webhook die je zelf maakte?** Die kent Tailr Core niet. Hij blijft werken zolang het adres en het geheim gelijk blijven. Vervang je het adres, verwijder de oude webhook dan één keer zelf in het Mollie-dashboard.
+
+**Lukt het aanmelden niet?** Dan verandert er niets: webhooks blijven uit, of het oude adres blijft gelden. Tailr Core toont de reden.
+
+- **Geen toegang:** het token mist een recht. Maak een nieuw token met de rechten hierboven.
+- **Te veel webhooks:** Mollie staat per organisatie hooguit 3 actieve webhooks toe, en 2 in testmodus. Bij het vervangen zijn er even twee van Tailr Core, dus er moet één plek vrij zijn.
+- **Een soort gebeurtenis geweigerd:** Mollie noemt `refund.*`, `chargeback.*` en `capture.*` bèta en geeft daar toegang toe op verzoek. Vraag die aan bij de support van Mollie. Of Mollie het aanmelden zonder die toegang weigert, staat niet in de documentatie.
+
+**Uitwijk: met de hand.** Alleen op een Tailr Core ouder dan 0.3.0. Die negeert het automatische aanmelden en toont beide adressen. Vul eerst een lange willekeurige waarde in als webhookgeheim, zet webhooks aan, maak in het Mollie-dashboard bij *Developers → Webhooks* een webhook met het adres van `events` en zet daarna het geheim van Mollie in Tailr Core.
+
+**Geheim vernieuwen.** Dat doe je door het adres te vervangen. Kies je toch *Roll secret* in het Mollie-dashboard, vul het nieuwe geheim dan zelf in bij de instellingen van de koppeling. Tot dan weigert Tailr Core de berichten.
 
 ### Controleren of het werkt
 
 - **`payments`:** maak een betaling met het adres als `webhookUrl` en rond die af. In de lijst met gebeurtenissen bij de koppeling staat daarna `payment.paid`. Wil je dat zonder echt geld doen, gebruik dan een aparte koppeling met een test-token: een testbetaling valt weg bij een koppeling met een live-token, en andersom.
 - **`events`:** stuur een testbericht vanuit Mollie of met `test_webhook`. Mollie beschrijft de vorm daarvan niet; het kan in Tailr Core als *Genegeerd* (*Ignored*) staan. Dat is goed: het bericht is aangekomen en de handtekening klopt.
-- **Staat er niets?** Kijk dan in de foutenlog van Tailr Core. `signature_invalid` betekent dat het geheim anders is dan bij Mollie. Mollie probeert het tien keer in 26 uur opnieuw.
+- **Staat er niets?** Kijk dan in de foutenlog van Tailr Core. `signature_invalid` betekent dat het geheim anders is dan bij Mollie: vervang dan het adres in Tailr Core. Mollie probeert het tien keer in 26 uur opnieuw.
 
 ### Gebeurtenissen
 
@@ -68,13 +87,20 @@ Gebruik je beide voor dezelfde betalingen, dan krijg je twee gebeurtenissen per 
 - **`reference`:** je eigen ordernummer, als dat in `metadata` staat onder `order_id`, `orderId`, `order_number`, `orderNumber` of `reference`.
 - **Niet:** naam, e-mail, adres, rekening- en kaartnummer, de omschrijving, de rest van `metadata` en alle webadressen. Omschrijving en `metadata` zijn vrije tekst, dus daar kan een naam in staan. Heb je meer nodig, haal het object dan op met het id.
 
+## Overstappen naar 4.1.0
+
+- **Tailr Core 0.3.0 is nodig** voor het automatisch aanmelden en om het webhookgeheim af te schermen. Een oudere versie installeert deze versie wel, maar negeert de nieuwe velden. Het gevolg: het antwoord van `create_webhook` bevat `webhookSecret` dan leesbaar voor een app of beheerder die de functie zelf aanroept, en het adres staat in het Log. Het geheim komt niet in het Log en de AI krijgt het niet. Werk dus eerst Tailr Core bij.
+- **`create_webhook` is alleen nog voor apps (API).** De AI ziet de functie niet meer.
+- **Niet meer in het Log:** `webhookUrl`, het adres van een webhook (`url`) en betaaltokens (`cardToken`, `applePayPaymentToken`, `googlePayPaymentToken`) bij functies die schrijven.
+- Webhooks die al aanstaan, blijven werken. Zie *Inrichten*.
+
 ## Overstappen naar 4.0.0
 
 Deze velden staan niet meer in antwoorden, ook niet voor apps:
 
 - `webhookUrl` bij abonnementen, betaallinks en checkoutsessies (bij betalingen al sinds 3.0.0);
 - `redirectUrl` en `cancelUrl` bij betalingen, betaallinks en checkoutsessies: bij WooCommerce staat daar de bestelsleutel in;
-- `url` bij `list_webhooks`, `get_webhook`, `create_webhook` en `update_webhook`, en `webhookSecret` bij `create_webhook`.
+- `url` bij `list_webhooks`, `get_webhook`, `create_webhook` en `update_webhook`, en `webhookSecret` bij `create_webhook` (sinds 4.1.0 haalt Tailr Core dat zelf uit het antwoord).
 
 In deze adressen kan een geheim of token staan, en met het webhookgeheim kan iemand berichten namaken. De velden zijn weggelaten en niet gemaskeerd, omdat een geheim ook in het pad van een adres kan staan. Je herkent een webhook aan de naam; het adres staat in het Mollie-dashboard. Instellen kan nog steeds.
 

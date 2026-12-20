@@ -4,7 +4,7 @@
     {
       "id": "bol",
       "file": "bol/connector.json",
-      "version": "0.7.0"
+      "version": "0.8.0"
     },
     {
       "id": "dataforseo",
@@ -54,7 +54,7 @@
     {
       "id": "mollie",
       "file": "mollie/connector.json",
-      "version": "4.0.0"
+      "version": "4.1.0"
     },
     {
       "id": "pinterest",

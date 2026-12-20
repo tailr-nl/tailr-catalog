@@ -175,6 +175,7 @@ const subscription = { id: "sub_1", webhookUrl: url };
 const withPayment = { id: "x_1", _embedded: { payment: { id: "tr_1", ...urls } } };
 const endpoint = { id: "hook_1", name: "Core", url, webhookSecret: TOKEN };
 const session = { id: "sess_1", redirectUrl: url, cancelUrl: url, payment: { webhookUrl: url, description: "x" } };
+const { register, unregister } = hook("events") as any;
 /** Elk antwoord van Mollie waar volgens de API-specificatie zo'n adres in kan staan */
 const ANSWERS: Record<string, any> = {
   ...Object.fromEntries(["get_payment", "create_payment", "update_payment", "cancel_payment", "create_customer_payment"].map(n => [n, { id: "tr_1", ...urls }])),
@@ -204,6 +205,11 @@ for (const [name, answer] of Object.entries(ANSWERS)) {
   assert.ok(tool, name);
   const data = structuredClone(answer);
   for (const path of tool.transform?.exclude ?? []) remove(data, path.split("."));
+  // Het geheim dat Mollie bij het aanmaken geeft, haalt Tailr Core zelf uit het antwoord (register.secretField)
+  if (name === register.function) {
+    assert.equal(data[register.secretField], TOKEN);
+    delete data[register.secretField];
+  }
   assert.ok(!JSON.stringify(data).includes(TOKEN), `${name}: ${JSON.stringify(data)}`);
   assert.ok(/"id":/.test(JSON.stringify(data)), name);
   assert.equal(tool.transform.onError, "fail", name);
@@ -222,4 +228,59 @@ import listPayments from "../connectors/mollie/tools/list_payments.ts";
 // Het webhookgeheim en het adres komen niet in de code of de uitleg voor de AI terecht
 for (const file of ["webhooks/payments.ts", "webhooks/events.ts", "webhooks/lib/fields.ts", "context.md"]) {
   assert.ok(!readFileSync(new URL(`../connectors/mollie/${file}`, import.meta.url), "utf8").includes("WEBHOOK_SECRET"), file);
+}
+
+// --- Aanmelden bij Mollie (register en unregister) ---------------------------------------------
+
+const toolOf = (name: string): any => connector.tools.find(t => t.name === name);
+{
+  assert.ok(!("register" in hook("payments")), "payments gaat per betaling");
+  assert.deepEqual(register.input.eventTypes, hook("events").events);
+  const create = toolOf(register.function);
+  assert.equal(create.audience, "api");
+  assert.equal(create.params[register.addressParam].secret, true);
+  for (const name of Object.keys(register.input)) assert.ok(create.params[name], name);
+  for (const [name, param] of Object.entries<any>(create.params)) if (param.required) assert.ok(name === register.addressParam || name in register.input, name);
+  const allowed = create.params.eventTypes.schema.items.enum;
+  for (const type of register.input.eventTypes) assert.ok(allowed.includes(type), type);
+  assert.equal(register.secretField, "webhookSecret");
+  assert.equal((hook("events").verify as any).secretVar, "WEBHOOK_SECRET");
+  assert.ok(toolOf(unregister.function).params[unregister.idParam].required);
+}
+{
+  // Een nagebootst Mollie: vervangen is eerst nieuw aanmelden, dan oud verwijderen op id. Alleen het aanmaken geeft het geheim.
+  const hooks: any[] = [{ id: "hook_other", name: "Shop", url: "https://other.example.test/mollie", webhookSecret: "fake-other" }];
+  let next = 0;
+  const run = (name: string, args: any): any => {
+    const tool = toolOf(name);
+    for (const key of Object.keys(args)) assert.ok(tool.params[key], key);
+    let answer: any;
+    if (tool.method === "POST" && tool.path === "/webhooks") {
+      const { name: label, url: address, eventTypes } = args;
+      hooks.push({ resource: "webhook", id: `hook_${++next}`, name: label, url: address, eventTypes, status: "enabled", webhookSecret: `fake-secret-${next}` });
+      answer = structuredClone(hooks.at(-1));
+    } else {
+      assert.deepEqual([tool.method, tool.path], ["DELETE", "/webhooks/{webhookId}"]);
+      hooks.splice(hooks.findIndex(h => h.id === args.webhookId), 1);
+      answer = null;
+    }
+    for (const path of tool.transform?.exclude ?? []) remove(answer, path.split("."));
+    return answer;
+  };
+  const signUp = (token: string) => run(register.function, { ...register.input, [register.addressParam]: `https://core.example.test/hooks/mollie/${token}/events` });
+  const old = signUp("fake-token-1");
+  const fresh = signUp("fake-token-2");
+  for (const answer of [old, fresh]) assert.ok(!JSON.stringify(answer).includes("fake-token"), JSON.stringify(answer));
+  assert.deepEqual([old[register.idField], old[register.secretField]], ["hook_1", "fake-secret-1"]);
+  assert.deepEqual([fresh[register.idField], fresh[register.secretField]], ["hook_2", "fake-secret-2"]);
+  run(unregister.function, { [unregister.idParam]: old[register.idField] });
+  assert.deepEqual(hooks.map(h => h.id), ["hook_other", "hook_2"]);
+}
+
+// Adressen met een token en betaaltokens blijven uit het log bij functies die schrijven
+for (const tool of connector.tools as any[]) {
+  if (tool.level === "read") continue;
+  for (const [name, param] of Object.entries<any>(tool.params ?? {})) {
+    if (/^(webhookUrl|cardToken|applePayPaymentToken|googlePayPaymentToken)$/.test(name) || (name === "url" && tool.path.startsWith("/webhooks"))) assert.equal(param.secret, true, `${tool.name}.${name}`);
+  }
 }

@@ -64,14 +64,14 @@
       }
     ],
     "whatsNew": {
-      "en": "bol: incoming webhooks. Tailr Core can now receive a message from bol for a new order, a cancellation request, a transport update or a finished process, and pass it on to your own app. Includes functions to view, create, test and delete the subscriptions.",
-      "nl": "bol: inkomende webhooks. Tailr Core kan nu een melding van bol ontvangen bij een nieuwe bestelling, een annuleringsverzoek, nieuws over het vervoer of een afgeronde verwerking, en die doorsturen naar je eigen app. Met functies om de abonnementen te bekijken, te maken, te testen en te verwijderen."
+      "en": "bol: webhooks with one confirmation. Tailr Core 0.3.0 creates the subscription at bol itself when you turn webhooks on, replaces it when you replace the address, and removes it when you turn them off. You no longer copy an address.",
+      "nl": "bol: webhooks met één bevestiging. Tailr Core 0.3.0 maakt het abonnement bij bol zelf als je webhooks aanzet, vervangt het als je het adres vervangt en haalt het weg als je ze uitzet. Je neemt geen adres meer over."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "bol",
   "name": "bol",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "maturity": "beta",
   "description": {
     "en": "bol (Retailer API v10 and Offer API v11): offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Creates offers and changes price, stock, delivery time and more, and submits product content (title, description, attributes, images), after confirmation. Reads the catalog content and the customer ratings of an EAN, the upload report of a content submission and bol's suggested product group. Without customer names or addresses in lists. Receives bol's messages for new orders, cancellation requests, transport updates and finished processes through Tailr Core, and manages the subscriptions for them.",
@@ -1947,17 +1947,21 @@
         "en": "Create notification subscription"
       },
       "summary": {
-        "nl": "Laat bol meldingen naar het adres van Tailr Core sturen. Vul het adres zelf in, niet via de AI.",
-        "en": "Has bol send notifications to the address of Tailr Core. Enter the address yourself, not through the AI."
+        "nl": "Laat bol meldingen naar het adres van Tailr Core sturen. Tailr Core doet dit zelf als je webhooks aanzet.",
+        "en": "Has bol send notifications to the address of Tailr Core. Tailr Core does this itself when you turn webhooks on."
       },
-      "description": "Maakt bij bol een abonnement dat meldingen naar Tailr Core stuurt. Alleen voor de API: het adres bevat een token. De beheerder vult het adres zelf in en voert de functie uit met Test op de pagina van de koppeling in Tailr Core. Het antwoord bevat het adres en het removalToken van bol niet.",
-      "version": "0.1.0",
+      "description": "Maakt bij bol een abonnement dat meldingen naar Tailr Core stuurt. Tailr Core roept deze functie zelf aan als de beheerder webhooks aanzet of het adres vervangt. Alleen voor de API: het adres bevat een token. Bestaat er al een abonnement op precies dit adres, dan komt er geen tweede bij. Andere abonnementen blijven staan. Het antwoord bevat het adres en het removalToken van bol niet.",
+      "version": "0.2.0",
       "level": "write",
       "audience": "api",
       "confirmationRequired": "ai",
       "file": "tools/create_subscription.ts",
       "uses": [],
       "requests": [
+        {
+          "method": "GET",
+          "path": "/retailer/subscriptions"
+        },
         {
           "method": "POST",
           "path": "/retailer/subscriptions/with-removal-token"
@@ -1968,7 +1972,8 @@
           "in": "body",
           "type": "string",
           "required": true,
-          "description": "Het volledige webhookadres uit Tailr Core. Er staat een token in: alleen de beheerder vult het in, nooit via de AI."
+          "description": "Het volledige webhookadres van Tailr Core. Er staat een token in: Tailr Core vult het in, nooit de AI.",
+          "secret": true
         },
         "kinds": {
           "in": "body",
@@ -1990,7 +1995,7 @@
         }
       },
       "limits": {
-        "maxCalls": 1,
+        "maxCalls": 3,
         "timeoutSeconds": 30
       }
     },
@@ -2039,8 +2044,8 @@
         "nl": "Stopt de meldingen van een abonnement definitief, na bevestiging.",
         "en": "Stops the notifications of a subscription for good, after confirmation."
       },
-      "description": "Verwijdert een abonnement op meldingen bij bol. Laat eerst met list_subscriptions zien om welk abonnement het gaat en wacht op een uitdrukkelijk ja: bij for_this_connection false hoort het bij een ander pakket van de winkel, dat dan geen meldingen meer krijgt. Een nieuw abonnement maakt de beheerder zelf, want daarvoor is het adres met token nodig.",
-      "version": "0.1.0",
+      "description": "Verwijdert een abonnement op meldingen bij bol. Laat eerst met list_subscriptions zien om welk abonnement het gaat en wacht op een uitdrukkelijk ja: bij for_this_connection false hoort het bij een ander pakket van de winkel, dat dan geen meldingen meer krijgt. Een nieuw abonnement maakt Tailr Core zelf als de beheerder het webhookadres vervangt, of webhooks uit- en weer aanzet.",
+      "version": "0.1.1",
       "level": "admin",
       "confirmationRequired": true,
       "file": "tools/delete_subscription.ts",
@@ -2104,6 +2109,22 @@
       ],
       "limits": {
         "maxCalls": 1
+      },
+      "register": {
+        "function": "create_subscription",
+        "addressParam": "address",
+        "input": {
+          "kinds": [
+            "ORDER",
+            "SHIPMENT",
+            "PROCESS_STATUS"
+          ]
+        },
+        "idField": "subscription_id"
+      },
+      "unregister": {
+        "function": "delete_subscription",
+        "idParam": "subscription_id"
       }
     }
   ]

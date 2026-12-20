@@ -213,21 +213,98 @@ for (const reason of [`POST ${ADDRESS} failed`, `No route to core.example.test`,
 }
 
 const CREATE = "POST /retailer/subscriptions/with-removal-token";
+const LOOK = { method: "GET", path: "/retailer/subscriptions", headers: { accept: MEDIA } };
 {
   const { result, requests } = await call(createSubscription, { address: ` ${ADDRESS} `, kinds: ["order", "SHIPMENT", "ORDER"] }, { [CREATE]: (req: any) => ({ ...stored(), ...req.body }) });
-  assert.deepEqual(requests, [{
+  // Eerst kijken of het abonnement er al is; een 404 op de lijst telt als: nog geen enkel
+  assert.deepEqual(requests, [LOOK, {
     method: "POST", path: "/retailer/subscriptions/with-removal-token", headers: { accept: MEDIA, "content-type": MEDIA },
     body: { resources: ["ORDER", "SHIPMENT"], eventDestination: ADDRESS, subscriptionType: "WEBHOOK" },
   }]);
   assert.deepEqual(result, { subscription_id: "1234", kinds: ["ORDER", "SHIPMENT"], destination_type: "WEBHOOK", for_this_connection: true, enabled: true });
 }
-assert.deepEqual((await call(createSubscription, { address: ADDRESS }, { [CREATE]: stored() })).requests[0]!.body!.resources, ["ORDER", "SHIPMENT", "PROCESS_STATUS"]);
+assert.deepEqual((await call(createSubscription, { address: ADDRESS }, { [CREATE]: stored() })).requests[1]!.body!.resources, ["ORDER", "SHIPMENT", "PROCESS_STATUS"]);
 for (const address of [undefined, "", "https://other.example.test/bol", ADDRESS.replace("https", "http"), ADDRESS.replace("/bol/", "/bol-2/"), ADDRESS.replace(TOKEN, "<token>"), ADDRESS.replace(TOKEN, "••••••••"),
   ADDRESS.replace("/notifications", "/payments"), `${ADDRESS}?x=1`, `${ADDRESS}#x`, ADDRESS.replace("core.", `user:${TOKEN}@core.`), `${ADDRESS}\n${ADDRESS}`, [ADDRESS, ADDRESS]]) {
   await assert.rejects(call(createSubscription, { address }, { [CREATE]: stored() }), (e: any) => e.code === "invalid_input" && e.requests.length === 0, String(address));
 }
 for (const kinds of [[], "ORDER", ["OFFER_FOR_SALE"], ["TEST"], [""], [null], [ADDRESS]]) {
   await assert.rejects(call(createSubscription, { address: ADDRESS, kinds }, { [CREATE]: stored() }), (e: any) => e.code === "invalid_input" && e.requests.length === 0, String(kinds));
+}
+
+// Een nagebootst bol dat onthoudt welke abonnementen er zijn
+function fakeBol(start: any[] = [], answer: (made: any) => any = (made) => made) {
+  const items = [...start];
+  let next = 100;
+  const routes: Record<string, any> = {
+    [LIST]: () => ({ subscriptions: items.map(({ removalToken: _hidden, ...item }) => item) }),
+    [CREATE]: (req: any) => {
+      const made = { id: String(++next), enabled: true, removalToken: REMOVAL, ...req.body };
+      items.push(made);
+      routes[`DELETE /retailer/subscriptions/${made.id}`] = () => { items.splice(items.indexOf(made), 1); return null; };
+      return answer(made);
+    },
+  };
+  return { items, routes };
+}
+const posts = (requests: any[]) => requests.filter((r) => r.method !== "GET").length;
+const OTHERS = [
+  stored({ id: "1", eventDestination: ADDRESS.replace(TOKEN, "older-token-0123456789-ABCDEF") }),
+  stored({ id: "2", eventDestination: ADDRESS.replace("/bol/", "/bol-2/") }),
+  stored({ id: "3", eventDestination: "https://other.example.test/bol" }),
+  stored({ id: "4", subscriptionType: "GCP_PUBSUB" }),
+];
+{
+  // Twee keer hetzelfde adres: één abonnement, hetzelfde id, en wat er al stond blijft staan
+  const bol = fakeBol(OTHERS);
+  const first = await call(createSubscription, { address: ADDRESS }, bol.routes);
+  const again = await call(createSubscription, { address: ADDRESS, kinds: ["PROCESS_STATUS", "ORDER", "SHIPMENT"] }, bol.routes);
+  assert.deepEqual(again.result, first.result);
+  assert.deepEqual([posts(first.requests), posts(again.requests)], [1, 0]);
+  assert.deepEqual(bol.items.map((s) => s.id), ["1", "2", "3", "4", "101"]);
+  // Andere soorten op hetzelfde adres: niets wijzigen, wel zeggen
+  await assert.rejects(call(createSubscription, { address: ADDRESS, kinds: ["ORDER"] }, bol.routes), (e: any) => e.code === "conflict" && posts(e.requests) === 0);
+  bol.items.at(-1)!.enabled = false;
+  await assert.rejects(call(createSubscription, { address: ADDRESS }, bol.routes), (e: any) => e.code === "conflict" && posts(e.requests) === 0);
+}
+{
+  // Zoals Tailr Core het doet, met precies wat register en unregister zeggen: nieuw aanmelden, dan oud afmelden op id
+  const { register, unregister } = hook;
+  const fns: Record<string, any> = { create_subscription: createSubscription, delete_subscription: deleteSubscription };
+  const bol = fakeBol(OTHERS);
+  const signUp = async (token: string) => {
+    const { result } = await call(fns[register.function], { ...register.input, [register.addressParam]: ADDRESS.replace(TOKEN, token) }, bol.routes);
+    assert.equal(typeof result[register.idField], "string");
+    return result[register.idField];
+  };
+  const old = await signUp(`${TOKEN}-1`);
+  const fresh = await signUp(`${TOKEN}-2`);
+  assert.notEqual(old, fresh);
+  await call(fns[unregister.function], { [unregister.idParam]: old }, bol.routes);
+  assert.deepEqual(bol.items.map((s) => s.id), ["1", "2", "3", "4", fresh]);
+  assert.deepEqual(bol.items.at(-1)!.resources, ["ORDER", "SHIPMENT", "PROCESS_STATUS"]);
+  assert.equal(manifest(register.function).params[register.addressParam].secret, true);
+  assert.equal(manifest(register.function).audience, "api");
+  // Elk verzoek staat in het manifest
+  for (const path of ["GET /retailer/subscriptions", CREATE]) assert.ok(manifest(register.function).requests.some((r: any) => `${r.method} ${r.path}` === path), path);
+}
+// Geen id in het antwoord (204, of een proces-status zoals in v10): opzoeken in de lijst
+for (const answer of [null, {}, { processStatusId: "987", status: "PENDING" }]) {
+  const bol = fakeBol(OTHERS, () => answer);
+  const { result, requests } = await call(createSubscription, { address: ADDRESS }, bol.routes);
+  assert.deepEqual(result, { subscription_id: "101", kinds: ["ORDER", "SHIPMENT", "PROCESS_STATUS"], destination_type: "WEBHOOK", for_this_connection: true, enabled: true });
+  assert.equal(requests.length, 3);
+  assert.ok(requests.length <= manifest("create_subscription").limits.maxCalls);
+}
+// Staat het ook niet in de lijst, dan een duidelijke fout en nooit het id van een ander
+await assert.rejects(call(createSubscription, { address: ADDRESS }, { [LIST]: { subscriptions: OTHERS }, [CREATE]: { processStatusId: "987" } }), (e: any) => e.code === "source_error" && /did not return its id/.test(e.message));
+// Is de lijst niet te lezen, dan maakt de functie niets aan
+await assert.rejects(call(createSubscription, { address: ADDRESS }, { [LIST]: { __status: 500 }, [CREATE]: stored() }), (e: any) => e.code === "source_error" && posts(e.requests) === 0);
+// Staat bol geen tweede abonnement toe, dan blijft het oude staan
+{
+  const bol = fakeBol(OTHERS);
+  await assert.rejects(call(createSubscription, { address: ADDRESS }, { ...bol.routes, [CREATE]: { __status: 409 } }), (e: any) => e.code === "conflict" && e.requests.length === 2);
+  assert.equal(bol.items.length, OTHERS.length);
 }
 
 {
