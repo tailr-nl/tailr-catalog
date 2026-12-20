@@ -19,7 +19,7 @@ export default async function listPayments(args: any, ctx: any) {
     if (payment?.mode !== expected) {
       ctx.fail("source_error", "Payment mode mismatch. Check the Mollie token and testmode. No payments returned.");
     }
-    for (const key of ["webhookUrl", "_links", "billingAddress", "shippingAddress"]) delete payment[key];
+    for (const key of ["webhookUrl", "redirectUrl", "cancelUrl", "_links", "billingAddress", "shippingAddress"]) delete payment[key];
     if (payment.details) {
       for (const key of ["consumerName", "consumerAccount", "cardHolder", "cardNumber", "cardFingerprint", "paypalPayerId", "shippingAddress"]) {
         delete payment.details[key];

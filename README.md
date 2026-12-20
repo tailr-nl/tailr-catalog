@@ -19,7 +19,7 @@ schemas/        JSON schemas for connector.json, plugin.json, translation files 
 
 | Connector | What |
 | --- | --- |
-| [bol](connectors/bol/) | Offers and why they are offline, orders with the latest delivery date, shipments, returns, invoices, commission, insights, performance indicators and competing offers; creates offers and changes price, stock and delivery time after confirmation (Retailer API v10, Offer API v11, client credentials, code functions) |
+| [bol](connectors/bol/) | Offers and why they are offline, orders with the latest delivery date, shipments, returns, invoices, commission, insights, performance indicators and competing offers; creates offers and changes price, stock and delivery time after confirmation, and incoming webhooks (Retailer API v10, Offer API v11, Subscriptions API v11, client credentials, code functions) |
 | [DataForSEO](connectors/dataforseo/) | Monthly search volumes, keyword suggestions, Google results per country and keywords of competitors; paid per request, always after confirmation (API v3, code functions) |
 | [Exact Online](connectors/exact-online) | General ledger, entries, matching status, bank lines (OAuth2, code functions) |
 | [GitHub](connectors/github.json) | Repositories, files, issues and pull requests |
@@ -27,7 +27,7 @@ schemas/        JSON schemas for connector.json, plugin.json, translation files 
 | [Google Merchant Center](connectors/google-merchant-center/) | Products and their status, disapprovals with reasons, a summary per status, and clicks and impressions from the free listings (Merchant API v1, service account, code functions) |
 | [Google Search Console](connectors/google-search-console/) | Search performance (also Discover and Google News), sitemaps and URL inspection, read only (service account; [signing in with your own Google account](connectors/google-search-console-signin/) as a variant) |
 | [Matomo](connectors/matomo.json) | Website statistics, read only |
-| [Mollie](connectors/mollie) | Payments, refunds, customers, mandates, subscriptions, settlements and more: the full API v2 (126 functions, code functions for settlements) |
+| [Mollie](connectors/mollie) | Payments, refunds, customers, mandates, subscriptions, settlements and more: the full API v2 (126 functions, code functions for settlements), and incoming webhooks |
 | [Pinterest](connectors/pinterest/) | Boards, your own pins, placing a pin after confirmation, and analytics per pin or account (API v5, OAuth2, code functions) |
 | [WooCommerce](connectors/woocommerce/) | Orders, products and customers (REST API v3) |
 

@@ -26,14 +26,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Payment lists and order searches verify live/test mode. Payment responses omit webhook URLs. list_payments now returns the list under data.",
-      "nl": "Betaallijsten en orderzoekopdrachten controleren de test- of livemodus. Webhook-URL’s worden bij betalingen weggelaten. De lijst van list_payments staat nu onder data."
+      "en": "Mollie can report payments, refunds and chargebacks to Tailr Core with webhooks, with or without a signature. Answers, also for apps, no longer contain webhook or return addresses, or the signing secret of a webhook.",
+      "nl": "Mollie kan betalingen, terugbetalingen en chargebacks met webhooks melden aan Tailr Core, met of zonder handtekening. Antwoorden, ook voor apps, bevatten geen webhook- of terugkeeradressen meer, en ook niet het geheim van een webhook."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "mollie",
   "name": "Mollie",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": {
     "en": "Payments, refunds, customers, mandates, subscriptions, payment links, invoices, settlements and balances from Mollie. Personal data uses pseudonyms by default; selected names can be shared under your administrator policy.",
     "nl": "Betalingen, terugbetalingen, klanten, machtigingen, abonnementen, betaallinks, facturen, uitbetalingen en saldi uit Mollie. Persoonsgegevens krijgen standaard schuilnamen; bepaalde namen kunnen volgens het beheerbeleid gedeeld worden."
@@ -80,6 +80,19 @@
       "pattern": "^pfl_[A-Za-z0-9]{1,64}$",
       "patternHint": "Een profiel-id begint met pfl_",
       "chooseWith": "list_profiles"
+    },
+    {
+      "name": "WEBHOOK_SECRET",
+      "label": {
+        "en": "Webhook signing secret",
+        "nl": "Webhookgeheim"
+      },
+      "description": {
+        "en": "Only needed for webhooks. Mollie signs its new webhooks with this secret: Mollie dashboard → Developers → Webhooks. Tailr Core needs a value here before webhooks can be turned on; until you have the secret from Mollie, or if you only use webhookUrl, fill in a long random value.",
+        "nl": "Alleen nodig voor webhooks. Mollie ondertekent de nieuwe webhooks met dit geheim: Mollie-dashboard → Developers → Webhooks. Tailr Core wil hier een waarde voordat je webhooks kunt aanzetten. Heb je het geheim van Mollie nog niet, of gebruik je alleen webhookUrl, vul dan een lange willekeurige waarde in."
+      },
+      "secret": true,
+      "required": false
     }
   ],
   "limits": {
@@ -209,7 +222,7 @@
       },
       "description": "Betalingen (tr_…), nieuwste eerst, met bedrag, status, methode, omschrijving en data. Naam, rekeningnummer, kaarthouder en adressen van de betaler zijn weggelaten; die zie je bij één betaling met get_payment. Zoeken op ordernummer: find_payments. Resultaat in data._embedded.payments. Gebruik testmode: true voor testbetalingen.",
       "level": "read",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "file": "tools/list_payments.ts",
       "uses": [],
       "requests": [
@@ -263,6 +276,103 @@
       "limits": {
         "maxCalls": 1
       }
+    }
+  ],
+  "webhooks": [
+    {
+      "name": "payments",
+      "title": {
+        "en": "Payments (webhookUrl)",
+        "nl": "Betalingen (webhookUrl)"
+      },
+      "summary": {
+        "en": "Reports that a payment with this address as webhookUrl was paid, failed, expired, was canceled, refunded or charged back.",
+        "nl": "Meldt dat een betaling met dit adres als webhookUrl is betaald, mislukt, verlopen, geannuleerd, terugbetaald of teruggeboekt (chargeback)."
+      },
+      "events": [
+        "payment.paid",
+        "payment.authorized",
+        "payment.failed",
+        "payment.expired",
+        "payment.canceled",
+        "payment.refunded",
+        "payment.refund_failed",
+        "payment.charged_back"
+      ],
+      "verify": {
+        "type": "none"
+      },
+      "file": "webhooks/payments.ts",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/payments/*"
+        },
+        {
+          "method": "GET",
+          "path": "/payments/*/refunds"
+        },
+        {
+          "method": "GET",
+          "path": "/payments/*/chargebacks"
+        }
+      ],
+      "limits": {
+        "maxCalls": 3
+      }
+    },
+    {
+      "name": "events",
+      "title": {
+        "en": "Events (signed)",
+        "nl": "Gebeurtenissen (ondertekend)"
+      },
+      "summary": {
+        "en": "Reports changes in your whole Mollie account: payments, refunds, chargebacks, captures, payment links, payouts and sales invoices.",
+        "nl": "Meldt wijzigingen in je hele Mollie-account: betalingen, terugbetalingen, chargebacks, captures, betaallinks, uitbetalingen en verkoopfacturen."
+      },
+      "events": [
+        "payment.paid",
+        "payment.authorized",
+        "payment.pending",
+        "payment.failed",
+        "payment.canceled",
+        "payment.expired",
+        "refund.queued",
+        "refund.pending",
+        "refund.processing",
+        "refund.refunded",
+        "refund.failed",
+        "refund.canceled",
+        "chargeback.received",
+        "chargeback.reversed",
+        "capture.succeeded",
+        "capture.failed",
+        "payment-link.paid",
+        "payout.initiated",
+        "payout.processing-at-bank",
+        "payout.completed",
+        "payout.canceled",
+        "payout.failed",
+        "sales-invoice.created",
+        "sales-invoice.issued",
+        "sales-invoice.canceled",
+        "sales-invoice.paid",
+        "sales-invoice.e-invoice-issued",
+        "sales-invoice.e-invoice-failed"
+      ],
+      "verify": {
+        "type": "hmac",
+        "header": "X-Mollie-Signature",
+        "algorithm": "sha256",
+        "encoding": "hex",
+        "prefix": "sha256=",
+        "secretVar": "WEBHOOK_SECRET"
+      },
+      "deliveryId": {
+        "field": "id"
+      },
+      "file": "webhooks/events.ts"
     }
   ],
   "tools": [
@@ -748,7 +858,9 @@
           "_embedded.payments.details.paypalPayerId",
           "_embedded.payments.details.shippingAddress",
           "_embedded.payments.billingAddress",
-          "_embedded.payments.shippingAddress"
+          "_embedded.payments.shippingAddress",
+          "_embedded.payments.redirectUrl",
+          "_embedded.payments.cancelUrl"
         ],
         "onError": "fail"
       }
@@ -816,7 +928,9 @@
           "_embedded.captures._embedded.payment.details.paypalPayerId",
           "_embedded.captures._embedded.payment.details.shippingAddress",
           "_embedded.captures._embedded.payment.billingAddress",
-          "_embedded.captures._embedded.payment.shippingAddress"
+          "_embedded.captures._embedded.payment.shippingAddress",
+          "_embedded.captures._embedded.payment.redirectUrl",
+          "_embedded.captures._embedded.payment.cancelUrl"
         ],
         "onError": "fail"
       }
@@ -884,7 +998,9 @@
           "_embedded.refunds._embedded.payment.details.paypalPayerId",
           "_embedded.refunds._embedded.payment.details.shippingAddress",
           "_embedded.refunds._embedded.payment.billingAddress",
-          "_embedded.refunds._embedded.payment.shippingAddress"
+          "_embedded.refunds._embedded.payment.shippingAddress",
+          "_embedded.refunds._embedded.payment.redirectUrl",
+          "_embedded.refunds._embedded.payment.cancelUrl"
         ],
         "onError": "fail"
       }
@@ -959,7 +1075,9 @@
           "_embedded.chargebacks._embedded.payment.details.paypalPayerId",
           "_embedded.chargebacks._embedded.payment.details.shippingAddress",
           "_embedded.chargebacks._embedded.payment.billingAddress",
-          "_embedded.chargebacks._embedded.payment.shippingAddress"
+          "_embedded.chargebacks._embedded.payment.shippingAddress",
+          "_embedded.chargebacks._embedded.payment.redirectUrl",
+          "_embedded.chargebacks._embedded.payment.cancelUrl"
         ],
         "onError": "fail"
       }
@@ -1946,7 +2064,7 @@
         "nl": "De webhooks die je hebt ingesteld voor gebeurtenissen.",
         "en": "The webhooks you have set up for events."
       },
-      "description": "Ingestelde webhooks (hook_…) met adres, gebeurtenissen en status.",
+      "description": "Ingestelde webhooks (hook_…) met naam, gebeurtenissen en status. Het adres is weggelaten, want daar kan een token in staan; dat staat in het Mollie-dashboard.",
       "level": "read",
       "method": "GET",
       "path": "/webhooks",
@@ -2050,7 +2168,9 @@
       },
       "transform": {
         "exclude": [
-          "_embedded.webhooks._links"
+          "_embedded.webhooks._links",
+          "_embedded.webhooks.url",
+          "_embedded.webhooks.webhookSecret"
         ],
         "onError": "fail"
       }
@@ -2065,7 +2185,7 @@
         "nl": "Laat Mollie een adres aanroepen bij bepaalde gebeurtenissen.",
         "en": "Has Mollie call an address on certain events."
       },
-      "description": "Maakt een webhook. Het antwoord bevat een geheim om de handtekening van de berichten te controleren; dat zie je maar één keer.",
+      "description": "Maakt een webhook. Het antwoord bevat het adres en het geheim voor de handtekening niet. De beheerder haalt het geheim zelf uit het Mollie-dashboard (Developers → Webhooks, met Roll secret een nieuw geheim); vraag er niet om in het gesprek.",
       "level": "write",
       "method": "POST",
       "path": "/webhooks",
@@ -2160,6 +2280,13 @@
           "description": "true = testgegevens in plaats van live. Werkt alleen als het token ook test mag.",
           "apiName": "testmode"
         }
+      },
+      "transform": {
+        "exclude": [
+          "url",
+          "webhookSecret"
+        ],
+        "onError": "fail"
       }
     },
     {
@@ -2169,10 +2296,10 @@
         "en": "Webhook"
       },
       "summary": {
-        "nl": "Eén webhook met adres en gebeurtenissen.",
-        "en": "One webhook with address and events."
+        "nl": "Eén webhook met naam, gebeurtenissen en status.",
+        "en": "One webhook with name, events and status."
       },
-      "description": "Eén webhook op id: naam, adres, gebeurtenissen en status.",
+      "description": "Eén webhook op id: naam, gebeurtenissen en status. Het adres is weggelaten, want daar kan een token in staan; dat staat in het Mollie-dashboard.",
       "level": "read",
       "method": "GET",
       "path": "/webhooks/{webhookId}",
@@ -2198,6 +2325,13 @@
           "description": "Eigen unieke sleutel (UUID v4). Geef bij een nieuwe poging dezelfde sleutel mee: Mollie voert het verzoek dan maar één keer uit.",
           "apiName": "idempotency-key"
         }
+      },
+      "transform": {
+        "exclude": [
+          "url",
+          "webhookSecret"
+        ],
+        "onError": "fail"
       }
     },
     {
@@ -2210,7 +2344,7 @@
         "nl": "Past naam, adres of gebeurtenissen van een webhook aan.",
         "en": "Changes the name, address or events of a webhook."
       },
-      "description": "Wijzigt een webhook; alleen de velden die je meegeeft veranderen.",
+      "description": "Wijzigt een webhook; alleen de velden die je meegeeft veranderen. Het antwoord bevat het adres niet.",
       "level": "write",
       "method": "PATCH",
       "path": "/webhooks/{webhookId}",
@@ -2312,6 +2446,13 @@
           "description": "true = testgegevens in plaats van live. Werkt alleen als het token ook test mag.",
           "apiName": "testmode"
         }
+      },
+      "transform": {
+        "exclude": [
+          "url",
+          "webhookSecret"
+        ],
+        "onError": "fail"
       }
     },
     {
@@ -2455,7 +2596,9 @@
           "_embedded.entity.email",
           "_embedded.entity.source.accountHolderName",
           "_embedded.entity.source.iban",
-          "_embedded.entity.counterparty"
+          "_embedded.entity.counterparty",
+          "_embedded.entity.redirectUrl",
+          "_embedded.entity.cancelUrl"
         ],
         "onError": "fail"
       }
@@ -3425,7 +3568,9 @@
       },
       "transform": {
         "exclude": [
-          "webhookUrl"
+          "webhookUrl",
+          "redirectUrl",
+          "cancelUrl"
         ],
         "onError": "fail"
       }
@@ -3511,9 +3656,6 @@
           "captureDelay": "none",
           "captureBefore": "none",
           "storeCredentials": "none",
-          "redirectUrl": "none",
-          "cancelUrl": "none",
-          "webhookUrl": "none",
           "profileId": "none",
           "customerId": "none",
           "mandateId": "none",
@@ -3605,7 +3747,9 @@
       },
       "transform": {
         "exclude": [
-          "webhookUrl"
+          "webhookUrl",
+          "redirectUrl",
+          "cancelUrl"
         ],
         "onError": "fail"
       }
@@ -3877,7 +4021,9 @@
       },
       "transform": {
         "exclude": [
-          "webhookUrl"
+          "webhookUrl",
+          "redirectUrl",
+          "cancelUrl"
         ],
         "onError": "fail"
       }
@@ -3922,7 +4068,9 @@
       "confirmationRequired": true,
       "transform": {
         "exclude": [
-          "webhookUrl"
+          "webhookUrl",
+          "redirectUrl",
+          "cancelUrl"
         ],
         "onError": "fail"
       }
@@ -4556,6 +4704,14 @@
           "description": "true = testgegevens in plaats van live. Werkt alleen als het token ook test mag.",
           "apiName": "testmode"
         }
+      },
+      "transform": {
+        "exclude": [
+          "payment.webhookUrl",
+          "redirectUrl",
+          "cancelUrl"
+        ],
+        "onError": "fail"
       }
     },
     {
@@ -4591,7 +4747,10 @@
       "transform": {
         "exclude": [
           "billingAddress",
-          "shippingAddress"
+          "shippingAddress",
+          "payment.webhookUrl",
+          "redirectUrl",
+          "cancelUrl"
         ],
         "onError": "fail"
       }
@@ -5373,7 +5532,9 @@
           "_embedded.refunds._embedded.payment.details.paypalPayerId",
           "_embedded.refunds._embedded.payment.details.shippingAddress",
           "_embedded.refunds._embedded.payment.billingAddress",
-          "_embedded.refunds._embedded.payment.shippingAddress"
+          "_embedded.refunds._embedded.payment.shippingAddress",
+          "_embedded.refunds._embedded.payment.redirectUrl",
+          "_embedded.refunds._embedded.payment.cancelUrl"
         ],
         "onError": "fail"
       }
@@ -5572,7 +5733,9 @@
           "_embedded.payment.details.paypalPayerId",
           "_embedded.payment.details.shippingAddress",
           "_embedded.payment.billingAddress",
-          "_embedded.payment.shippingAddress"
+          "_embedded.payment.shippingAddress",
+          "_embedded.payment.redirectUrl",
+          "_embedded.payment.cancelUrl"
         ],
         "onError": "fail"
       }
@@ -5705,7 +5868,9 @@
           "_embedded.refunds._embedded.payment.details.paypalPayerId",
           "_embedded.refunds._embedded.payment.details.shippingAddress",
           "_embedded.refunds._embedded.payment.billingAddress",
-          "_embedded.refunds._embedded.payment.shippingAddress"
+          "_embedded.refunds._embedded.payment.shippingAddress",
+          "_embedded.refunds._embedded.payment.redirectUrl",
+          "_embedded.refunds._embedded.payment.cancelUrl"
         ],
         "onError": "fail"
       }
@@ -5780,7 +5945,9 @@
           "_embedded.chargebacks._embedded.payment.details.paypalPayerId",
           "_embedded.chargebacks._embedded.payment.details.shippingAddress",
           "_embedded.chargebacks._embedded.payment.billingAddress",
-          "_embedded.chargebacks._embedded.payment.shippingAddress"
+          "_embedded.chargebacks._embedded.payment.shippingAddress",
+          "_embedded.chargebacks._embedded.payment.redirectUrl",
+          "_embedded.chargebacks._embedded.payment.cancelUrl"
         ],
         "onError": "fail"
       }
@@ -5847,7 +6014,9 @@
           "_embedded.payment.details.paypalPayerId",
           "_embedded.payment.details.shippingAddress",
           "_embedded.payment.billingAddress",
-          "_embedded.payment.shippingAddress"
+          "_embedded.payment.shippingAddress",
+          "_embedded.payment.redirectUrl",
+          "_embedded.payment.cancelUrl"
         ],
         "onError": "fail"
       }
@@ -5934,7 +6103,9 @@
           "_embedded.chargebacks._embedded.payment.details.paypalPayerId",
           "_embedded.chargebacks._embedded.payment.details.shippingAddress",
           "_embedded.chargebacks._embedded.payment.billingAddress",
-          "_embedded.chargebacks._embedded.payment.shippingAddress"
+          "_embedded.chargebacks._embedded.payment.shippingAddress",
+          "_embedded.chargebacks._embedded.payment.redirectUrl",
+          "_embedded.chargebacks._embedded.payment.cancelUrl"
         ],
         "onError": "fail"
       }
@@ -6009,7 +6180,9 @@
           "_embedded.captures._embedded.payment.details.paypalPayerId",
           "_embedded.captures._embedded.payment.details.shippingAddress",
           "_embedded.captures._embedded.payment.billingAddress",
-          "_embedded.captures._embedded.payment.shippingAddress"
+          "_embedded.captures._embedded.payment.shippingAddress",
+          "_embedded.captures._embedded.payment.redirectUrl",
+          "_embedded.captures._embedded.payment.cancelUrl"
         ],
         "onError": "fail"
       }
@@ -6151,7 +6324,9 @@
           "_embedded.payment.details.paypalPayerId",
           "_embedded.payment.details.shippingAddress",
           "_embedded.payment.billingAddress",
-          "_embedded.payment.shippingAddress"
+          "_embedded.payment.shippingAddress",
+          "_embedded.payment.redirectUrl",
+          "_embedded.payment.cancelUrl"
         ],
         "onError": "fail"
       }
@@ -6250,7 +6425,9 @@
         "exclude": [
           "_embedded.payment_links._links",
           "_embedded.payment_links.billingAddress",
-          "_embedded.payment_links.shippingAddress"
+          "_embedded.payment_links.shippingAddress",
+          "_embedded.payment_links.webhookUrl",
+          "_embedded.payment_links.redirectUrl"
         ],
         "onError": "fail"
       }
@@ -6740,6 +6917,13 @@
           "description": "true = testgegevens in plaats van live. Werkt alleen als het token ook test mag.",
           "apiName": "testmode"
         }
+      },
+      "transform": {
+        "exclude": [
+          "webhookUrl",
+          "redirectUrl"
+        ],
+        "onError": "fail"
       }
     },
     {
@@ -6782,7 +6966,9 @@
       "transform": {
         "exclude": [
           "billingAddress",
-          "shippingAddress"
+          "shippingAddress",
+          "webhookUrl",
+          "redirectUrl"
         ],
         "onError": "fail"
       }
@@ -7172,6 +7358,13 @@
           "description": "true = testgegevens in plaats van live. Werkt alleen als het token ook test mag.",
           "apiName": "testmode"
         }
+      },
+      "transform": {
+        "exclude": [
+          "webhookUrl",
+          "redirectUrl"
+        ],
+        "onError": "fail"
       }
     },
     {
@@ -7287,7 +7480,9 @@
           "_embedded.payments.details.paypalPayerId",
           "_embedded.payments.details.shippingAddress",
           "_embedded.payments.billingAddress",
-          "_embedded.payments.shippingAddress"
+          "_embedded.payments.shippingAddress",
+          "_embedded.payments.redirectUrl",
+          "_embedded.payments.cancelUrl"
         ],
         "onError": "fail"
       }
@@ -8249,7 +8444,9 @@
           "_embedded.payments.details.paypalPayerId",
           "_embedded.payments.details.shippingAddress",
           "_embedded.payments.billingAddress",
-          "_embedded.payments.shippingAddress"
+          "_embedded.payments.shippingAddress",
+          "_embedded.payments.redirectUrl",
+          "_embedded.payments.cancelUrl"
         ],
         "onError": "fail"
       }
@@ -8965,7 +9162,9 @@
       "confirmationRequired": true,
       "transform": {
         "exclude": [
-          "webhookUrl"
+          "webhookUrl",
+          "redirectUrl",
+          "cancelUrl"
         ],
         "onError": "fail"
       }
@@ -9385,7 +9584,8 @@
       },
       "transform": {
         "exclude": [
-          "_embedded.subscriptions._links"
+          "_embedded.subscriptions._links",
+          "_embedded.subscriptions.webhookUrl"
         ],
         "onError": "fail"
       }
@@ -9556,7 +9756,13 @@
           "apiName": "testmode"
         }
       },
-      "confirmationRequired": true
+      "confirmationRequired": true,
+      "transform": {
+        "exclude": [
+          "webhookUrl"
+        ],
+        "onError": "fail"
+      }
     },
     {
       "name": "get_subscription",
@@ -9601,6 +9807,12 @@
           "description": "Eigen unieke sleutel (UUID v4). Geef bij een nieuwe poging dezelfde sleutel mee: Mollie voert het verzoek dan maar één keer uit.",
           "apiName": "idempotency-key"
         }
+      },
+      "transform": {
+        "exclude": [
+          "webhookUrl"
+        ],
+        "onError": "fail"
       }
     },
     {
@@ -9719,7 +9931,13 @@
           "apiName": "testmode"
         }
       },
-      "confirmationRequired": true
+      "confirmationRequired": true,
+      "transform": {
+        "exclude": [
+          "webhookUrl"
+        ],
+        "onError": "fail"
+      }
     },
     {
       "name": "cancel_subscription",
@@ -9765,7 +9983,13 @@
           "apiName": "testmode"
         }
       },
-      "confirmationRequired": true
+      "confirmationRequired": true,
+      "transform": {
+        "exclude": [
+          "webhookUrl"
+        ],
+        "onError": "fail"
+      }
     },
     {
       "name": "list_all_subscriptions",
@@ -9821,7 +10045,8 @@
       },
       "transform": {
         "exclude": [
-          "_embedded.subscriptions._links"
+          "_embedded.subscriptions._links",
+          "_embedded.subscriptions.webhookUrl"
         ],
         "onError": "fail"
       }
@@ -9915,7 +10140,9 @@
           "_embedded.payments.details.paypalPayerId",
           "_embedded.payments.details.shippingAddress",
           "_embedded.payments.billingAddress",
-          "_embedded.payments.shippingAddress"
+          "_embedded.payments.shippingAddress",
+          "_embedded.payments.redirectUrl",
+          "_embedded.payments.cancelUrl"
         ],
         "onError": "fail"
       }
