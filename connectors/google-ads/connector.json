@@ -2,7 +2,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "google-ads",
   "name": "Google Ads",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "maturity": "beta",
   "category": "Marketing",
   "description": {
@@ -122,7 +122,7 @@
         "copy": {
           "E-mailadres van het serviceaccount": "{{serviceAccountEmail}}"
         },
-        "note": "Het niveau Alleen toegang voor e-mail werkt niet voor een serviceaccount. Google kan om goedkeuring door een tweede beheerder vragen; tot die tijd heeft het serviceaccount geen toegang. Geef je de toegang via een manageraccount in plaats van in het advertentieaccount zelf, vul dan daarna bij de instellingen van de koppeling ook het manageraccount in.",
+        "note": "Het niveau Alleen toegang voor e-mail werkt niet voor een serviceaccount. Google kan om goedkeuring door een tweede beheerder vragen; tot die tijd is er geen toegang. Ook zonder die goedkeuring kan het een paar minuten duren voordat de toegang werkt: meldt de test dat een recht ontbreekt, wacht dan even en test opnieuw. Loopt de toegang via een manageraccount, vul dat account dan daarna ook in bij de instellingen van de koppeling.",
         "afterConnect": true
       }
     ]
