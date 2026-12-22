@@ -77,7 +77,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "exact-online",
   "name": "Exact Online",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "description": {
     "en": "Invoices, contacts, items, general ledger entries, matching status and bank transactions from Exact Online, and sales invoices and credit notes prepared as drafts. A sales invoice can be processed after confirmation; nothing is ever sent.",
     "nl": "Facturen, relaties, artikelen, grootboekregels, afletterstatus en banktransacties uit Exact Online, en verkoopfacturen en creditnota's klaarzetten als concept. Een verkoopfactuur verwerken kan na bevestiging; versturen doet de koppeling nooit."

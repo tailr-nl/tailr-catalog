@@ -28,6 +28,9 @@ let files = [file];
 const upper = (v:string) => v.toUpperCase();
 const exactLine = {...a.lines[0],Item:upper(id(4)),GLAccount:upper(id(5)),VATCode:"2  ",InvoiceID:upper(id(2)),LineNumber:1,ID:id(7)};
 let lineRows:any[] = [exactLine];
+// Exact returns DocumentCreationSuccess as text (Edm.String), in words we do not know.
+const created = {InvoiceID:id(2),Document:id(3),DocumentCreationSuccess:"Document created"};
+let printed:any = created;
 const message = "Check the invoice, division, order reference and amounts in Exact before continuing.";
 const conflict = (label:string) => ({message:"conflict: "+message+" (check: "+label+")"});
 const ctx = {vars:{DIVISION:"123"}, fail(code:string,text:string){throw Error(code+": "+text)}, async request(r:any){
@@ -41,7 +44,7 @@ const ctx = {vars:{DIVISION:"123"}, fail(code:string,text:string){throw Error(co
     assert.deepEqual(r.body,{InvoiceID:id(2),InvoiceDate:"2026-01-02T00:00:00",SendEmailToCustomer:false,
       SendInvoiceToCustomerPostbox:false,SendInvoiceViaPeppol:false,SendOutputBasedOnAccount:false});
     Object.assign(rows[0],{Status:50,InvoiceNumber:789,InvoiceDate:"/Date("+Date.UTC(2026,0,2)+")/"});
-    return {data:{d:{InvoiceID:id(2),Document:id(3),DocumentCreationSuccess:true}}};
+    return {data:{d:printed}};
   }
   assert.equal(r.method,"GET");
   const results = (data:any[])=>({data:{d:{results:data}}});
@@ -97,6 +100,18 @@ assert.equal(posts.length,1);
 assert.equal((await processInvoice(a,ctx)).document_id,id(3));
 await assert.rejects(processInvoice(a,ctx),conflict("process.before.invoice.Status"));
 assert.equal(posts.length,2);
+// The text in DocumentCreationSuccess never decides; the invoice, the document and the error message do.
+const {DocumentCreationSuccess:_,...withoutText} = created;
+for (const [answer,field] of [[created],[{...created,DocumentCreationSuccess:""}],[{...created,DocumentCreationSuccess:null}],[withoutText],
+  [{...created,DocumentCreationError:""}],[{...created,DocumentCreationError:"layout"},"DocumentCreationError"],
+  [{...created,Document:null},"Document"],[{InvoiceID:id(2),DocumentCreationSuccess:"Document created"},"Document"],
+  [{...created,InvoiceID:id(8)},"InvoiceID"]] as [any,string?][]) {
+  rows[0].Status = 20; posts.length = 1; printed = answer;
+  if (field) await assert.rejects(processInvoice(a,ctx),conflict("process.response."+field));
+  else assert.deepEqual(await processInvoice(a,ctx),{invoice_id:id(2),invoice_number:789,document_id:id(3)});
+  assert.equal(posts.length,2);
+}
+printed = created;
 assert.equal((await pdf(a,ctx)).size,11);
 Object.assign(doc,{ID:upper(id(3)),FinancialTransactionEntryID:upper(id(2)),Account:upper(id(1))});
 files=[{...file,ID:upper(id(6)),Document:upper(id(3))}];
@@ -156,7 +171,7 @@ function processing(change:any={}, opts:any={}) {
       state.writes.push(r);
       if (opts.postError) throw failure("timeout","source timed out");
       Object.assign(state.header,{Status:50,InvoiceNumber:789},opts.after);
-      return {data:{d:{InvoiceID:upper(id(2)),Document:upper(id(3)),DocumentCreationSuccess:"true",...opts.printed}}};
+      return {data:{d:{InvoiceID:upper(id(2)),Document:upper(id(3)),DocumentCreationSuccess:"Document created",...opts.printed}}};
     }
     if (r.path === "/123/system/Divisions") return results([{Code:123,Description:"Test",Currency:"EUR"}]);
     assert.equal(r.query.$filter,"InvoiceID eq guid'"+id(2)+"'");
@@ -340,7 +355,7 @@ function crediting(opts:any={}) {
       }
       assert.equal(r.path,PRINTED);
       Object.assign(state.headers.find((h:any)=>h.InvoiceID===upper(r.body.InvoiceID)),{Status:50,InvoiceNumber:790,InvoiceDate:exactDay("2026-01-05"),...opts.after});
-      return {data:{d:{InvoiceID:upper(id(6)),Document:upper(id(3)),DocumentCreationSuccess:"true",...opts.printed}}};
+      return {data:{d:{InvoiceID:upper(id(6)),Document:upper(id(3)),DocumentCreationSuccess:"Document created",...opts.printed}}};
     }
     assert.equal(r.method,"GET");
     if (state.down) throw Object.assign(Error("down"),{code:"source_error"});
