@@ -1,6 +1,6 @@
 # Exact Online
 
-Facturen, relaties, artikelen en boekingsregels uit Exact Online. Daarnaast code-functies voor het boekhoudwerk: grootboekkaart, boekingen, afletterstatus, bankregels per periode, bewijs bij bankuitgaven en documenten zoeken. Verder kan hij een verkoopfactuur of creditnota klaarzetten (niet verwerken of versturen) en een opmerking bij een document zetten; verder **alleen lezen**.
+Facturen, relaties, artikelen en boekingsregels uit Exact Online. Daarnaast code-functies voor het boekhoudwerk: grootboekkaart, boekingen, afletterstatus, bankregels per periode, bewijs bij bankuitgaven en documenten zoeken. Verder kan hij een verkoopfactuur of creditnota klaarzetten, een klaargezette verkoopfactuur na bevestiging definitief verwerken en een opmerking bij een document zetten. Versturen of verwijderen doet hij nooit. De overige functies voor de AI zijn **alleen lezen**.
 
 De code-functies zijn gebaseerd op `exact-mcp` (Joep Herrmann, 2026) en draaien in de zandbak van Tailr Core.
 
@@ -28,6 +28,7 @@ De code-functies zijn gebaseerd op `exact-mcp` (Joep Herrmann, 2026) en draaien 
 | `get_sales_invoice` (code) | Eén verkoopfactuur met al haar regels, op nummer of de laatste van een klant. Optioneel de weken van een maand (maandag in die maand) om weekregels door te tellen. |
 | `preview_sales_invoice` (code) | Rekent een nieuwe verkoopfactuur uit (regels, btw, totalen) zonder iets te schrijven. |
 | `create_sales_invoice_draft` (code, schrijven) | Zet een verkoopfactuur klaar in Exact, niet verwerkt en niet verstuurd. Zie [Verkoopfactuur klaarzetten](#verkoopfactuur-klaarzetten). |
+| `process_sales_invoice` (code, schrijven) | Verwerkt een klaargezette verkoopfactuur definitief, zonder haar te versturen. De AI vraagt altijd bevestiging in Tailr Core. Zie [Verkoopfactuur verwerken](#verkoopfactuur-verwerken). |
 | `preview_sales_credit_note` (code) | Rekent een creditnota bij een verwerkte factuur uit zonder iets te schrijven. |
 | `create_sales_credit_note_draft` (code, schrijven) | Zet een creditnota klaar in Exact, niet verwerkt en niet verstuurd. Zie [Creditnota klaarzetten](#creditnota-klaarzetten). |
 | `list_mailboxes` (code) | Het inkoopadres waar je bonnen naartoe mailt (`scan_mailbox`, `…@inkoop.exactonline.nl`), plus alle Exact-mailboxen, de digitale postbus en de interne scanservice van Exact (`preferred_for_operation`; daar niet naartoe mailen). Het adres kan in Exact veranderen; lees het op vlak voor het mailen. |
@@ -37,7 +38,7 @@ De code-functies zijn gebaseerd op `exact-mcp` (Joep Herrmann, 2026) en draaien 
 ## Wat de code mag (manifest)
 
 - **Host:** alleen het Exact-domein uit de instellingen (standaard `start.exactonline.nl`).
-- **Verzoeken:** `GET` op vaste resources: TransactionLines, BankEntryLines, ReportingBalance, FinancialPeriods, GLAccounts, Journals, Receivables, Payments, PayablesList, Documents, DocumentAttachments, PurchaseEntries, SalesInvoices, SalesInvoiceLines, Accounts, Items, VATCodes en Divisions. Schrijven alleen: `PUT` op een document (`add_document_note`), `POST` op SalesInvoices en een `PUT` met alleen de factuurdatum als Exact die niet overnam (`create_sales_invoice_draft`, `create_sales_credit_note_draft`). De koppeling verwijdert nooit iets. Nooit PrintedSalesInvoices: de koppeling verwerkt of verstuurt geen facturen.
+- **Verzoeken:** `GET` op vaste resources: TransactionLines, BankEntryLines, ReportingBalance, FinancialPeriods, GLAccounts, Journals, Receivables, Payments, PayablesList, Documents, DocumentAttachments, PurchaseEntries, SalesInvoices, SalesInvoiceLines, Accounts, Items, VATCodes en Divisions. Schrijven voor de AI alleen: `PUT` op een document (`add_document_note`), `POST` op SalesInvoices en een `PUT` met alleen de factuurdatum als Exact die niet overnam (`create_sales_invoice_draft`, `create_sales_credit_note_draft`). Verwerken gaat met een `POST` op PrintedSalesInvoices, alleen in `process_sales_invoice` en in `shop_invoice_process` (alleen voor een app), met alle verzendopties uit. De overige `shop_*`-functies zijn ook alleen voor een app en kunnen een winkelfactuur, klant of artikel aanmaken. De koppeling verwijdert nooit iets en verstuurt nooit een factuur.
 - Bladeren alleen met de `$skiptoken` uit `__next`; de volgende URL zelf wordt nooit opgevraagd.
 - De code ziet het OAuth-token niet. Tailr Core voegt het toe en vernieuwt het.
 
@@ -63,7 +64,7 @@ Bonnen aanleveren via de API kan niet: in proeven met versie 0.7 ging een docume
 
 ## Opmerking bij een document (`add_document_note`)
 
-De enige functie van deze koppeling die iets in Exact verandert. Hij zet een opmerking die jij geeft in het tekstveld van één document, bijvoorbeeld "privé" of "hoort bij project X" voor je boekhouder. Bestaande tekst blijft staan; de opmerking komt erachter als `[datum Tailr] tekst`. Daarna leest de functie het document terug (`verified`). Bij een upload hoort de opmerking bij de herkende inkoopfactuur (soort 20), want die verwerkt de boekhouder. Teruglezen kan met `list_documents` en `include_body: true`.
+Zet een opmerking die jij geeft in het tekstveld van één document, bijvoorbeeld "privé" of "hoort bij project X" voor je boekhouder. Bestaande tekst blijft staan; de opmerking komt erachter als `[datum Tailr] tekst`. Daarna leest de functie het document terug (`verified`). Bij een upload hoort de opmerking bij de herkende inkoopfactuur (soort 20), want die verwerkt de boekhouder. Teruglezen kan met `list_documents` en `include_body: true`.
 
 Een opmerking in de mail waarmee je een bon instuurt, komt niet in Exact terecht: het tekstveld van gemailde uploads is leeg.
 
@@ -139,13 +140,14 @@ Er wordt nooit gekoppeld op bedrag, datum, omschrijving of OffsetID. Geen factuu
 
 ## Verkoopfactuur klaarzetten
 
-`create_sales_invoice_draft` zet één verkoopfactuur in Exact met status *open*: ingevoerd, niet verwerkt en niet verstuurd. Verwerken en versturen doe je zelf in Exact, en daar kies je ook de layout (Exact kent geen layout op de factuur zelf, alleen bij printen of versturen).
+`create_sales_invoice_draft` zet één verkoopfactuur in Exact met status *open*: ingevoerd, niet verwerkt en niet verstuurd. Verwerken doe je daarna in Exact of met [`process_sales_invoice`](#verkoopfactuur-verwerken). Versturen doe je zelf in Exact, en daar kies je ook de layout (Exact kent geen layout op de factuur zelf, alleen bij printen of versturen).
 
 - **Klant en datum:** relatiecode (`account_code`) of id, en de factuurdatum die jij opgeeft.
 - **Regels:** artikelcode, omschrijving, aantal en prijs per stuk excl. btw (`unit_price`), of een regeltotaal incl. btw (`amount_incl_vat`), bijvoorbeeld het bedrag van verkopen via een platform.
 - **Standaarden:** dagboek, betalingsconditie, valuta en de btw-code per artikel komen uit de laatste factuur van de klant; anders de btw-code van het artikel. Alles is te overschrijven.
-- **Eerst een voorstel:** `preview_sales_invoice` rekent regels en totalen uit zonder iets te schrijven. De AI vat dat samen en maakt de factuur pas na jouw ja, met dezelfde invoer. Je keurt de factuur daarna goed in Exact zelf.
-- **Factuurdatum en vervaldatum:** volgens de API-documentatie van Exact is de factuurdatum bij het invoeren gelijk aan de invoerdatum (vandaag) en vul je hem in bij het afdrukken of verwerken. De datum uit het aanmaken neemt Exact dus niet over; de vervaldatum rekent Exact ook vanaf de invoerdatum uit. De functie probeert de datum daarna nog met één aanpassing te zetten (`invoice_date_fix`), maar reken daar niet op: vul bij het verwerken in Exact de factuurdatum in en kijk de vervaldatum na.
+- **Omzetrekening:** het voorstel toont per regel de omzetrekening (`revenue_account`): de rekening die je met `gl_account_code` op de regel opgeeft, en anders de standaard op het artikel in Exact. Heeft het artikel zelf geen omzetrekening, dan gebruikt Exact die van de artikelgroep en staat er `null`. Een opgegeven code moet precies één, niet-geblokkeerde grootboekrekening opleveren; na het aanmaken controleert de functie of de regel daarop staat.
+- **Eerst een voorstel:** `preview_sales_invoice` rekent regels en totalen uit zonder iets te schrijven. De AI vat dat samen en maakt de factuur pas na jouw ja, met dezelfde invoer. Kijk het concept daarna na, in Exact of in de chat.
+- **Factuurdatum en vervaldatum:** volgens de API-documentatie van Exact is de factuurdatum bij het invoeren gelijk aan de invoerdatum (vandaag) en vul je hem in bij het afdrukken of verwerken. De datum uit het aanmaken neemt Exact dus niet over; de vervaldatum rekent Exact ook vanaf de invoerdatum uit. De functie probeert de datum daarna nog met één aanpassing te zetten (`invoice_date_fix`), maar reken daar niet op: staat `invoice_date_fix` op `failed`, verwerk de factuur dan in Exact, vul daar de factuurdatum in en kijk de vervaldatum na.
 - **Links naar Exact:** `get_sales_invoice` en `create_sales_invoice_draft` geven `invoice.exact_url` (de factuur in Exact) en `invoices_to_process_url` (Verkoop → Facturen → Afdrukken: alle ingevoerde, niet-verwerkte facturen); het voorstel geeft een link bij elke mogelijk dubbele factuur. Ze werken in een browser waarin je bij Exact bent ingelogd.
 - **Onbekende velden:** beide functies weigeren een veld dat ze niet kennen (bijvoorbeeld `dry_run` uit een oude toollijst) en maken dan niets aan.
 - **Controle:** de factuur wordt teruggelezen en vergeleken met het voorstel (`verified`, `mismatches`). Rekent Exact anders, dan meldt de functie dat; ze verwijdert niets, je kijkt de factuur na in Exact.
@@ -153,6 +155,18 @@ Er wordt nooit gekoppeld op bedrag, datum, omschrijving of OffsetID. Geen factuu
 - **Dubbel:** heeft de klant al een niet-verwerkte factuur met hetzelfde totaal incl. btw, dezelfde referentie (`your_ref`) of dezelfde datum, dan weigert de functie, tenzij je uitdrukkelijk toch een factuur wilt (`allow_possible_duplicate`; de oude naam `allow_same_date` werkt nog). Alleen op datum vergelijken is niet genoeg: tot het verwerken staat een factuur in Exact op de invoerdatum. Het voorstel toont de mogelijke dubbele facturen al (`possible_duplicates`).
 
 Voorbeeld: een maandfactuur met een regel per week. `get_sales_invoice` met de relatiecode geeft de laatste factuur (regels zoals "Services Delivered 44", 13 uur à 44,50) en met `weeks_for_month: "2026-11"` de weken 45 t/m 49. Jij geeft de uren per week, de AI zet het voorstel klaar.
+
+## Verkoopfactuur verwerken
+
+`process_sales_invoice` verwerkt één klaargezette verkoopfactuur definitief. **Dat is niet terug te draaien:** een verwerkte factuur kan alleen met een creditnota terug. De functie mailt of verstuurt niets; dat doe je in Exact.
+
+- **Invoer:** `invoice_id` (het id van het concept) en `expected_total_incl_vat` (het totaal dat je hebt gezien). De administratie komt uit de koppeling.
+- **Bevestigen:** de AI laat eerst het concept zien en vraagt om een uitdrukkelijk ja. Daarna bevestig je de aanroep zelf in Tailr Core (`confirmationRequired: "ai"`). Alleen een app die de beheerder voor precies deze functie op *Toestaan* zet, verwerkt direct; die app zorgt dan zelf voor de menselijke stap.
+- **Controle vooraf:** de factuur bestaat in deze administratie, is een gewone verkoopfactuur (soort 8020), staat open (status 20), heeft regels, en het totaal incl. btw klopt op de cent. Anders weigert de functie en is er niets geschreven.
+- **Factuurdatum:** die van het concept. Klopt die niet, verwerk de factuur dan in Exact.
+- **Controle achteraf:** status 50, een factuurnummer, en dezelfde datum en totalen. Is het verwerken gelukt maar klopt er iets niet, dan geeft de functie geen fout maar een antwoord met `processed: true`, `verified: false` en het verschil in `mismatches`. Kan ze niet vaststellen dat de factuur verwerkt is, dan is `processed` `null`: de uitkomst is onzeker. Verwerk in beide gevallen niet opnieuw, maar kijk de factuur na in Exact.
+- **Fout tijdens het verwerken** (bijvoorbeeld een time-out): Tailr Core meldt dat de schrijfstap onzeker is en houdt dezelfde aanroep tegen tot een beheerder het heeft nagekeken.
+- **Alleen verkoopfacturen:** een creditnota verwerk je in Exact.
 
 ## Creditnota klaarzetten
 
