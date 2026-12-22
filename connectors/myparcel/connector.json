@@ -1,0 +1,789 @@
+{
+  "$schema": "../../schemas/connector.json",
+  "id": "myparcel",
+  "name": "MyParcel",
+  "version": "0.4.0",
+  "maturity": "beta",
+  "description": {
+    "en": "Look up shipments, retrieve existing PostNL A6 labels and prepare packages and CheapCargo pallets for an authorised app.",
+    "nl": "Bekijk zendingen, haal bestaande PostNL-labels op A6 op en bereid pakketten en CheapCargo-pallets voor via een bevoegde app."
+  },
+  "homepage": "https://developer.myparcel.nl/api-reference/",
+  "category": "Shipping",
+  "type": "rest",
+  "baseUrl": "https://api.myparcel.nl",
+  "auth": {
+    "type": "bearer",
+    "token": "{{API_KEY}}",
+    "encoding": "base64"
+  },
+  "headers": {
+    "User-Agent": "TailrMyParcel/0.1.0",
+    "Accept": "application/json"
+  },
+  "vars": [
+    {
+      "name": "API_KEY",
+      "label": {
+        "nl": "Originele MyParcel API-sleutel",
+        "en": "Original MyParcel API key"
+      },
+      "description": {
+        "nl": "Plak de originele sleutel uit MyParcel. Tailr verzorgt de Base64-codering. Laat Bearer weg.",
+        "en": "Paste the original MyParcel key without the Bearer prefix. Tailr handles Base64 encoding."
+      },
+      "secret": true,
+      "required": true
+    }
+  ],
+  "limits": {
+    "perMinute": 30,
+    "concurrency": 1,
+    "retries": 0,
+    "cacheTtlSeconds": 0
+  },
+  "tools": [
+    {
+      "name": "find_shipment_by_reference",
+      "title": {
+        "en": "Find shipment by reference",
+        "nl": "Zending zoeken op referentie"
+      },
+      "summary": {
+        "en": "Check shipment IDs for one reference before handling an uncertain result.",
+        "nl": "Zoek de zendingsnummers bij één referentie na een onzekere uitkomst."
+      },
+      "description": "Look up shipment IDs by the exact opaque reference used for creation. Missing results do not prove that a new booking is safe.",
+      "level": "read",
+      "audience": "api",
+      "method": "GET",
+      "path": "/shipments",
+      "params": {
+        "reference_identifier": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "description": "Unique opaque shipment reference. Use the same value to investigate a timeout. No personal data.",
+          "schema": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          }
+        }
+      },
+      "transform": {
+        "select": {
+          "shipment_ids": "data.shipments.id",
+          "total": "data.results"
+        },
+        "onError": "fail"
+      }
+    }
+  ],
+  "scripts": [
+    {
+      "name": "get_shipment",
+      "title": {
+        "en": "Look up shipment",
+        "nl": "Zending opvragen"
+      },
+      "summary": {
+        "en": "Read one shipment by ID, without the address or recipient.",
+        "nl": "Lees één zending op nummer zonder adres of ontvanger."
+      },
+      "description": "Read one shipment by ID, without the address or recipient.",
+      "version": "0.2.0",
+      "level": "read",
+      "audience": "api",
+      "file": "tools/get_shipment.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/shipments/*"
+        }
+      ],
+      "params": {
+        "shipment_id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Positive MyParcel shipment ID."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "get_label_a6",
+      "title": {
+        "en": "Retrieve registered A6 label",
+        "nl": "Geregistreerd A6-label ophalen"
+      },
+      "summary": {
+        "en": "Fetch the existing PDF for one registered or delivered PostNL package. Delivered packages require a matching barcode.",
+        "nl": "Haal de bestaande pdf van één geregistreerd of bezorgd PostNL-pakket op. Bij bezorgde pakketten moet de barcode overeenkomen."
+      },
+      "description": "Fetch the existing PDF for one registered or delivered PostNL package. Delivered packages require a matching barcode.",
+      "version": "0.3.2",
+      "level": "write",
+      "audience": "api",
+      "confirmationRequired": "ai",
+      "file": "tools/get_label_a6.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/shipments/*"
+        },
+        {
+          "method": "GET",
+          "path": "/shipment_labels/*"
+        }
+      ],
+      "params": {
+        "shipment_id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Positive MyParcel shipment ID."
+        },
+        "expected_barcode": {
+          "type": "string",
+          "required": false,
+          "description": "Barcode from the original shipment. Required for delivered packages.",
+          "in": "body"
+        }
+      },
+      "limits": {
+        "maxCalls": 2,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "create_package",
+      "title": {
+        "en": "Create PostNL package",
+        "nl": "PostNL-pakket aanmaken"
+      },
+      "summary": {
+        "en": "After confirmation, create one PostNL shipment to NL or BE after checking its reference. No label request.",
+        "nl": "Maak na bevestiging en controle van de referentie één PostNL-zending naar NL of BE aan, zonder een label op te vragen."
+      },
+      "description": "After confirmation, create one PostNL shipment to NL or BE after checking its reference. No label request.",
+      "version": "0.3.5",
+      "level": "write",
+      "audience": "api",
+      "confirmationRequired": "ai",
+      "file": "tools/create_package.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/shipments"
+        },
+        {
+          "method": "POST",
+          "path": "/shipments"
+        }
+      ],
+      "params": {
+        "reference_identifier": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Unique opaque shipment reference. Use the same value to investigate a timeout. No personal data."
+        },
+        "recipient": {
+          "in": "body",
+          "type": "object",
+          "required": true,
+          "description": "Recipient in NL or BE. A pallet requires a phone number.",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "company": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "phone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "email": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "cc": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "postal_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "city": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "street": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "number": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "person": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "number_suffix": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "person",
+              "cc",
+              "postal_code",
+              "city",
+              "street",
+              "number"
+            ]
+          }
+        },
+        "weight_g": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Weight in whole grams."
+        }
+      },
+      "limits": {
+        "maxCalls": 2,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "create_pallet",
+      "title": {
+        "en": "Create CheapCargo pallet",
+        "nl": "CheapCargo-pallet aanmaken"
+      },
+      "summary": {
+        "en": "After confirmation, create one CheapCargo pallet shipment to NL or BE. No pickup date or label request.",
+        "nl": "Maak na bevestiging één CheapCargo-palletzending naar NL of BE aan, zonder ophaaldatum of labelaanvraag."
+      },
+      "description": "After confirmation, create one CheapCargo pallet shipment to NL or BE. No pickup date or label request.",
+      "version": "0.3.5",
+      "level": "write",
+      "audience": "api",
+      "confirmationRequired": "ai",
+      "file": "tools/create_pallet.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/shipments"
+        },
+        {
+          "method": "POST",
+          "path": "/shipments"
+        }
+      ],
+      "params": {
+        "reference_identifier": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Unique opaque shipment reference. Use the same value to investigate a timeout. No personal data."
+        },
+        "recipient": {
+          "in": "body",
+          "type": "object",
+          "required": true,
+          "description": "Recipient in NL or BE. A pallet requires a phone number.",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "company": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "phone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "email": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "cc": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "postal_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "city": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "street": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "number": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "person": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "number_suffix": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "person",
+              "cc",
+              "postal_code",
+              "city",
+              "street",
+              "number"
+            ]
+          }
+        },
+        "weight_g": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Weight in whole grams."
+        },
+        "collection_contact": {
+          "in": "body",
+          "type": "object",
+          "required": true,
+          "description": "Pickup contact in the Netherlands.",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "company": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "phone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "email": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "cc": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "postal_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "city": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "street": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "number": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "first_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "last_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "first_name",
+              "last_name",
+              "company",
+              "phone",
+              "email",
+              "cc",
+              "postal_code",
+              "city",
+              "street",
+              "number"
+            ]
+          }
+        },
+        "length_cm": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Whole centimetres."
+        },
+        "width_cm": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Whole centimetres."
+        },
+        "height_cm": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Whole centimetres."
+        }
+      },
+      "limits": {
+        "maxCalls": 2,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "book_package",
+      "title": {
+        "en": "Book PostNL package",
+        "nl": "PostNL-pakket boeken"
+      },
+      "summary": {
+        "en": "Approve costs and register one draft PostNL package. Returns an A6 PDF.",
+        "nl": "Bevestig de kosten en registreer één PostNL-concept. Geeft een pdf op A6."
+      },
+      "description": "Approve costs and register one draft PostNL package. Returns an A6 PDF. Never use for reprints. Check MyParcel after any uncertain result.",
+      "version": "0.3.2",
+      "level": "write",
+      "audience": "api",
+      "confirmationRequired": "ai",
+      "file": "tools/book_package.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/shipments/*"
+        },
+        {
+          "method": "GET",
+          "path": "/shipment_labels/*"
+        }
+      ],
+      "params": {
+        "shipment_id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Positive MyParcel shipment ID."
+        },
+        "reference_identifier": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Unique opaque shipment reference. Use the same value to investigate a timeout. No personal data."
+        },
+        "confirm_costs": {
+          "in": "body",
+          "type": "boolean",
+          "required": true,
+          "description": "Must be true to authorise this chargeable booking."
+        }
+      },
+      "limits": {
+        "maxCalls": 2,
+        "timeoutSeconds": 30
+      },
+      "idempotent": false
+    },
+    {
+      "name": "book_pallet",
+      "title": {
+        "en": "Book pallet pickup",
+        "nl": "Palletophaling boeken"
+      },
+      "summary": {
+        "en": "Approve costs and book the selected pickup date for one CheapCargo draft. Returns an A4 PDF.",
+        "nl": "Bevestig de kosten en boek de gekozen afhaaldatum voor één CheapCargo-concept. Geeft een pdf op A4."
+      },
+      "description": "Approve costs and book the selected pickup date for one CheapCargo draft. Returns an A4 PDF. Never use for reprints. Check MyParcel after any uncertain result.",
+      "version": "0.3.3",
+      "level": "write",
+      "audience": "api",
+      "confirmationRequired": "ai",
+      "file": "tools/book_pallet.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/shipments/*"
+        },
+        {
+          "method": "GET",
+          "path": "/shipment_labels/*"
+        }
+      ],
+      "params": {
+        "shipment_id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Positive MyParcel shipment ID."
+        },
+        "reference_identifier": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Unique opaque shipment reference. Use the same value to investigate a timeout. No personal data."
+        },
+        "confirm_costs": {
+          "in": "body",
+          "type": "boolean",
+          "required": true,
+          "description": "Must be true to authorise this chargeable booking."
+        },
+        "collect_date": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Explicit collection date YYYY-MM-DD. No default."
+        }
+      },
+      "limits": {
+        "maxCalls": 2,
+        "timeoutSeconds": 30
+      },
+      "idempotent": false
+    },
+    {
+      "name": "pallet_dates",
+      "title": {
+        "nl": "Ophaaldagen voor pallets",
+        "en": "Pallet collection dates"
+      },
+      "summary": {
+        "nl": "Lees de ophaaldagen bij Cheap Cargo.",
+        "en": "Check available collection dates."
+      },
+      "description": "Get Cheap Cargo collection dates for the recipient postcode and house number.",
+      "version": "0.3.4",
+      "level": "read",
+      "audience": "api",
+      "file": "tools/pallet_dates.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/delivery_options"
+        }
+      ],
+      "params": {
+        "cc": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "NL or BE"
+        },
+        "postal_code": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Recipient postcode without spaces"
+        },
+        "number": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Recipient house number"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 10
+      }
+    },
+    {
+      "name": "list_subscriptions",
+      "title": {
+        "nl": "Webhooks bij MyParcel",
+        "en": "Webhooks at MyParcel"
+      },
+      "summary": {
+        "nl": "Toont welke webhooks er bij MyParcel staan, ook die van andere systemen.",
+        "en": "Shows which webhooks are registered at MyParcel, including those of other systems."
+      },
+      "description": "All webhooks of the MyParcel account. hook is the kind (shipment_status_change and others); for_this_connection says whether the address belongs to this connection in Tailr Core. false means another system uses it. The address itself is never shown, because it contains a token.",
+      "version": "0.1.0",
+      "level": "read",
+      "file": "tools/list_subscriptions.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/webhook_subscriptions"
+        }
+      ],
+      "params": {},
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "create_subscription",
+      "title": {
+        "nl": "Webhook aanmelden",
+        "en": "Register webhook"
+      },
+      "summary": {
+        "nl": "Laat MyParcel statuswijzigingen naar Tailr Core sturen. Tailr Core doet dit zelf als je webhooks aanzet.",
+        "en": "Has MyParcel send status changes to Tailr Core. Tailr Core does this itself when you turn webhooks on."
+      },
+      "description": "Registers the shipment_status_change webhook at the address of Tailr Core. Tailr Core calls this function itself. API only: the address contains a token. Refuses when another system already has this webhook, because MyParcel would replace it.",
+      "version": "0.1.0",
+      "level": "write",
+      "audience": "api",
+      "confirmationRequired": "ai",
+      "file": "tools/create_subscription.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/webhook_subscriptions"
+        },
+        {
+          "method": "POST",
+          "path": "/webhook_subscriptions"
+        }
+      ],
+      "params": {
+        "address": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "The complete webhook address of Tailr Core. Contains a token: Tailr Core fills it in, never the AI.",
+          "secret": true
+        }
+      },
+      "limits": {
+        "maxCalls": 2,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "delete_subscription",
+      "title": {
+        "nl": "Webhook verwijderen",
+        "en": "Delete webhook"
+      },
+      "summary": {
+        "nl": "Verwijdert een webhook bij MyParcel, na bevestiging.",
+        "en": "Deletes a webhook at MyParcel, after confirmation."
+      },
+      "description": "Deletes one webhook at MyParcel. First show with list_subscriptions which one it is and wait for an explicit yes: with for_this_connection false it belongs to another system, which then no longer receives messages.",
+      "version": "0.1.0",
+      "level": "admin",
+      "confirmationRequired": true,
+      "file": "tools/delete_subscription.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "DELETE",
+          "path": "/webhook_subscriptions/*"
+        }
+      ],
+      "params": {
+        "subscription_id": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "subscription_id from list_subscriptions"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    }
+  ],
+  "webhooks": [
+    {
+      "name": "shipments",
+      "title": {
+        "nl": "Status van een zending",
+        "en": "Shipment status"
+      },
+      "summary": {
+        "nl": "Meldt dat de status van een zending is gewijzigd, bijvoorbeeld onderweg of bezorgd.",
+        "en": "Reports that the status of a shipment changed, for example in transit or delivered."
+      },
+      "events": [
+        "shipment.status_changed"
+      ],
+      "verify": {
+        "type": "none"
+      },
+      "file": "webhooks/shipments.ts",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/shipments/*"
+        }
+      ],
+      "limits": {
+        "maxCalls": 1
+      },
+      "register": {
+        "function": "create_subscription",
+        "addressParam": "address",
+        "idField": "subscription_id"
+      },
+      "unregister": {
+        "function": "delete_subscription",
+        "idParam": "subscription_id"
+      }
+    }
+  ]
+}
