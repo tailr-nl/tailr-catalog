@@ -302,3 +302,158 @@ for (const bad of ["81'00","",8100]) {
   const {ctx} = selling({item:{GLRevenue:null,GLRevenueCode:null,GLRevenueDescription:null}});
   assert.equal((await previewSales({...sale,lines:[line]},ctx)).preview.lines[0]!.revenue_account,null);
 }
+
+// --- shop_credit_*: one credit note for a whole shop invoice, for an app
+const creditHook = registerHooks({resolve(name, context, next) {
+  if (/^\.\.?\//.test(name) && !name.endsWith(".ts")) return next(name + ".ts", context);
+  return name === "@tailr/connector" ? next(new URL("./connector-module.mts",import.meta.url).href,context) : next(name,context);
+}});
+const {default:creditDraft} = await import("../connectors/exact-online/tools/shop_credit_draft.ts");
+const {default:creditProcess} = await import("../connectors/exact-online/tools/shop_credit_process.ts");
+const {default:creditPdf} = await import("../connectors/exact-online/tools/shop_credit_pdf.ts");
+creditHook.deregister();
+
+const credit = {division:"123",reference:"456",account_id:id(1),invoice_id:id(2),invoice_number:789,total_cents:1205,vat_cents:209,
+  credit_date:"2026-01-05"};
+const made = {...credit,credit_id:id(6)};
+const pdfInput = {...made,credit_number:790,document_id:id(3)};
+function crediting(opts:any={}) {
+  // A product line and a rounding line without an item: 3 x 3.3333 = 10.00 and 1 x -0.04.
+  const invoice = {InvoiceID:upper(id(2)),Division:123,YourRef:"456",InvoiceNumber:789,Type:8020,Journal:"70 ",InvoiceTo:upper(id(1)),
+    OrderedBy:upper(id(1)),Currency:"EUR",Status:50,AmountFC:12.05,VATAmountFC:2.09,InvoiceDate:exactDay("2026-01-02"),PaymentCondition:"30 ",...opts.invoice};
+  const invoiceLines = opts.lines ?? [
+    {ID:id(8),LineNumber:2,Item:null,GLAccount:upper(id(5)),Description:"Rounding",Quantity:1,UnitPrice:-0.04,VATCode:"2  ",AmountFC:-0.04,VATAmountFC:-0.01,...opts.line2},
+    {ID:id(7),LineNumber:1,Item:upper(id(4)),GLAccount:upper(id(5)),Description:"Product",Quantity:3,UnitPrice:3.3333,VATCode:"2  ",AmountFC:10,VATAmountFC:2.1,...opts.line1}];
+  const state = {headers:[invoice,...(opts.others ?? [])] as any[], lines:invoiceLines.map((l:any)=>({...l,InvoiceID:upper(id(2))})), writes:[] as any[], down:false};
+  const ctx = {vars:{DIVISION:"123"}, fail(code:string,text:string){throw Object.assign(Error(text),{code})}, async request(r:any){
+    const results = (data:any[])=>({data:{d:{results:data}}});
+    if (r.method === "POST") {
+      state.writes.push(r);
+      if (opts.postError) throw Object.assign(Error("source timed out"),{code:"timeout"});
+      if (opts.readError) state.down = true;
+      if (r.path === "/123/salesinvoice/SalesInvoices") {
+        const total = (k:string)=>Number(r.body.SalesInvoiceLines.reduce((n:number,l:any)=>n+(k==="VATAmountFC"?l[k]:Number((l.Quantity*l.UnitPrice).toFixed(2))),0).toFixed(2));
+        const vat = total("VATAmountFC"), {SalesInvoiceLines,...head} = r.body;
+        state.headers.push({...head,Division:123,InvoiceID:upper(id(6)),InvoiceNumber:null,Status:20,VATAmountFC:vat,AmountFC:Number((total("net")+vat).toFixed(2)),...opts.created});
+        state.lines.push(...SalesInvoiceLines.map((l:any,i:number)=>({...l,ID:"line"+i,LineNumber:i+1,InvoiceID:upper(id(6)),AmountFC:Number((l.Quantity*l.UnitPrice).toFixed(2)),...(i?{}:opts.createdLine)})));
+        return {data:{d:opts.noId ? {} : {InvoiceID:upper(id(6))}}};
+      }
+      assert.equal(r.path,PRINTED);
+      Object.assign(state.headers.find((h:any)=>h.InvoiceID===upper(r.body.InvoiceID)),{Status:50,InvoiceNumber:790,InvoiceDate:exactDay("2026-01-05"),...opts.after});
+      return {data:{d:{InvoiceID:upper(id(6)),Document:upper(id(3)),DocumentCreationSuccess:"true",...opts.printed}}};
+    }
+    assert.equal(r.method,"GET");
+    if (state.down) throw Object.assign(Error("down"),{code:"source_error"});
+    const f = r.query.$filter;
+    if (r.path === "/123/salesinvoice/SalesInvoices") {
+      if (f === "YourRef eq '456'") return results(state.headers.filter((h:any)=>h.YourRef==="456"));
+      if (f === "InvoiceTo eq guid'"+id(1)+"' and (Type eq 8021 or Type eq 8024)") return results(state.headers.filter((h:any)=>h.Type!==8020 && h.InvoiceTo.toLowerCase()===id(1)));
+      return results(state.headers.filter((h:any)=>f==="InvoiceID eq guid'"+h.InvoiceID.toLowerCase()+"'"));
+    }
+    if (r.path === "/123/salesinvoice/SalesInvoiceLines") return results(state.lines.filter((l:any)=>f==="InvoiceID eq guid'"+l.InvoiceID.toLowerCase()+"'"));
+    if (r.path === "/123/documents/Documents") return results([{ID:upper(id(3)),FinancialTransactionEntryID:upper(opts.entry ?? id(6)),Account:upper(id(1))}]);
+    if (r.path === "/123/documents/DocumentAttachments") return results([file]);
+    assert.equal(r.path,"/docs/SysAttachment.aspx");
+    return {size:11,data:Buffer.from("%PDF-\n%%EOF").toString("base64")};
+  }};
+  return {ctx,state};
+}
+const label = (text:string) => new RegExp("check: "+text.replace(/[[\].]/g,"\\$&")+"\\)$");
+{
+  const {ctx,state} = crediting();
+  assert.deepEqual(await creditDraft(credit,ctx),{credit_id:id(6),verified:true,mismatches:[]});
+  assert.deepEqual(state.writes,[{method:"POST",path:"/123/salesinvoice/SalesInvoices",body:{Type:8021,Journal:"70",OrderedBy:id(1),InvoiceTo:id(1),
+    Currency:"EUR",YourRef:"456",Description:"Credit factuur 789, bestelling #456",Remarks:"Credit bij factuur 789",InvoiceDate:"2026-01-05T00:00:00",
+    PaymentCondition:"30",SalesInvoiceLines:[
+      {GLAccount:id(5),Description:"Product",Quantity:-3,UnitPrice:3.3333,VATCode:"2",VATAmountFC:-2.1,Item:id(4)},
+      {GLAccount:id(5),Description:"Rounding",Quantity:-1,UnitPrice:-0.04,VATCode:"2",VATAmountFC:0.01}]}}]);
+  await fails(creditDraft(credit,ctx),"conflict",label("draft.earlier.count"));                 // never a second one
+  await fails(creditPdf(pdfInput,ctx),"conflict",label("pdf.credit.Status"));
+  assert.deepEqual(await creditProcess(made,ctx),{credit_id:id(6),credit_number:790,document_id:id(3),processed:true,verified:true,mismatches:[]});
+  assert.deepEqual(state.writes[1],{method:"POST",path:PRINTED,body:{InvoiceID:id(6),InvoiceDate:"2026-01-05T00:00:00",SendEmailToCustomer:false,
+    SendInvoiceToCustomerPostbox:false,SendInvoiceViaPeppol:false,SendOutputBasedOnAccount:false}});
+  await fails(creditProcess(made,ctx),"conflict",label("process.before.credit.Status"));
+  assert.equal(state.writes.length,2);
+  const r = await creditPdf(pdfInput,ctx);
+  assert.deepEqual([r.credit_id,r.credit_number,r.document_id,r.attachment_id,r.size],[id(6),790,id(3),id(6),11]);
+  await fails(creditPdf({...pdfInput,credit_number:791},ctx),"conflict",label("pdf.credit.InvoiceNumber"));
+}
+// Every refusal before the first write, with the field that was rejected.
+const other = (change:any) => ({InvoiceID:upper(id(9)),Division:123,YourRef:"457",InvoiceNumber:780,Type:8021,Journal:"70",InvoiceTo:upper(id(1)),Status:50,...change});
+for (const [opts,args,text] of [
+  [{},{division:"999"},"input.division"], [{},{reference:"'x"},"input.reference"], [{},{credit_date:"2026-02-30"},"input.credit_date"],
+  [{},{total_cents:-1205},"input.total_cents"], [{},{credit_id:id(6)},"input.credit_id"],
+  [{},{total_cents:1206},"draft.invoice.AmountFC"], [{},{vat_cents:210},"draft.invoice.VATAmountFC"], [{},{invoice_number:788},"draft.invoice.InvoiceNumber"],
+  [{},{account_id:id(8)},"draft.invoice.InvoiceTo"], [{},{invoice_id:id(8)},"draft.invoice.count"], [{},{credit_date:"2026-01-01"},"draft.invoice.InvoiceDate"],
+  [{invoice:{Status:20}},{},"draft.invoice.Status"], [{invoice:{Type:8021}},{},"draft.invoice.Type"], [{invoice:{Journal:"71"}},{},"draft.invoice.Journal"],
+  [{invoice:{AmountFC:null}},{},"draft.invoice.AmountFC"],
+  [{others:[other({YourRef:"456",InvoiceTo:upper(id(8))})]},{},"draft.earlier.count"],                  // same order, whatever the customer
+  [{others:[other({Remarks:"Credit bij factuur 789",Status:20})]},{},"draft.earlier.count"],            // by the invoice number, also a draft
+  [{others:[other({Description:"Retour factuur 789",Type:8024})]},{},"draft.earlier.count"],
+  [{others:[other({YourRef:"456",Type:8020})]},{},"draft.earlier.count"],
+  [{lines:[]},{},"draft.lines.count"], [{line2:{AmountFC:-0.05}},{},"draft.lines[2].AmountFC"], [{line1:{VATAmountFC:null}},{},"draft.lines[1].VATAmountFC"],
+  [{line1:{VATAmountFC:2.11}},{},"draft.lines.vat"], [{line1:{Quantity:4,AmountFC:13.33}},{},"draft.lines.net"], [{line1:{GLAccount:null}},{},"draft.lines[1].GLAccount"],
+] as any[]) {
+  const {ctx,state} = crediting(opts);
+  await fails(creditDraft({...credit,...args},ctx),"conflict",label(text));
+  assert.equal(state.writes.length,0);
+}
+{ // A credit note for another invoice of the same customer does not count
+  const {ctx} = crediting({others:[other({Remarks:"Credit bij factuur 7890"})]});
+  assert.equal((await creditDraft(credit,ctx)).verified,true);
+}
+// After the draft is written: never a failure, always an answer.
+for (const [opts,verified,mismatches] of [
+  [{created:{AmountFC:12.05}},false,["credit.AmountFC"]], [{created:{Type:8020}},false,["credit.Type"]],
+  [{createdLine:{VATAmountFC:-2.11}},false,["credit.lines[1].VATAmountFC"]], [{createdLine:{GLAccount:id(8)}},false,["credit.lines[1].GLAccount"]],
+  [{createdLine:{Quantity:3}},false,["credit.lines[1].Quantity"]], [{readError:true},null,["credit.read"]],
+] as any[]) {
+  assert.deepEqual(await creditDraft(credit,crediting(opts).ctx),{credit_id:id(6),verified,mismatches});
+}
+assert.deepEqual(await creditDraft(credit,crediting({noId:true}).ctx),{credit_id:null,verified:null,mismatches:["response.InvoiceID"]});
+await fails(creditDraft(credit,crediting({postError:true}).ctx),"timeout");
+// Processing: the same checks again, and the draft must still be the opposite of the invoice.
+for (const [opts,change,text] of [
+  [{created:{AmountFC:-12.06}},{},"process.before.credit.AmountFC"], [{createdLine:{UnitPrice:3.3334}},{},"process.before.credit.lines[1].UnitPrice"],
+  [{},{credit_id:id(8)},"process.before.earlier.count"], [{},{credit_id:id(2)},"input.credit_id"], [{},{credit_id:undefined},"input.credit_id"],
+] as any[]) {
+  const {ctx,state} = crediting(opts);
+  await creditDraft(credit,ctx);
+  await fails(creditProcess({...made,...change},ctx),"conflict",label(text));
+  assert.equal(state.writes.length,1);
+}
+{ // Someone credited the same invoice in the meantime
+  const {ctx,state} = crediting();
+  await creditDraft(credit,ctx);
+  state.headers.push(other({Remarks:"Credit bij factuur 789"}));
+  await fails(creditProcess(made,ctx),"conflict",label("process.before.earlier.count"));
+  assert.equal(state.writes.length,1);
+}
+for (const [opts,expected] of [
+  [{after:{Status:20}},{processed:null,verified:false,mismatches:["credit.Status"]}],
+  [{after:{InvoiceNumber:null}},{credit_number:null,processed:true,verified:false,mismatches:["credit.InvoiceNumber"]}],
+  [{after:{InvoiceDate:exactDay("2026-01-06")}},{processed:true,verified:false,mismatches:["credit.InvoiceDate"]}],
+  [{after:{AmountFC:-12.06}},{processed:true,verified:false,mismatches:["credit.AmountFC"]}],
+  [{printed:{Document:null}},{document_id:null,processed:true,verified:true,mismatches:[]}],
+] as any[]) {
+  const {ctx} = crediting(opts);
+  await creditDraft(credit,ctx);
+  assert.deepEqual(await creditProcess(made,ctx),{credit_id:id(6),credit_number:790,document_id:id(3),...expected});
+}
+{
+  const {ctx,state} = crediting({});
+  await creditDraft(credit,ctx);
+  const request = ctx.request;
+  ctx.request = async (r:any) => { const x = await request(r); if (r.path === PRINTED) state.down = true; return x; };
+  assert.deepEqual(await creditProcess(made,ctx),{credit_id:id(6),credit_number:null,document_id:id(3),processed:null,verified:null,mismatches:["credit.read"]});
+}
+await fails(creditPdf({...pdfInput,credit_number:0},crediting().ctx),"conflict",label("input.credit_number"));
+{ // The PDF of the invoice itself still works after it is credited; a second invoice is still refused.
+  Object.assign(doc,{ID:id(3),FinancialTransactionEntryID:id(2),Account:id(1)});
+  files=[file];
+  rows.push({...rows[0],InvoiceID:id(8),Type:8021,AmountFC:-12.1,VATAmountFC:-2.1});
+  assert.equal((await pdf(a,ctx)).size,11);
+  await assert.rejects(processInvoice(a,ctx),conflict("process.before.invoice.count"));
+  rows[1].Type = 8020;
+  await assert.rejects(pdf(a,ctx),conflict("pdf.invoice.count"));
+}

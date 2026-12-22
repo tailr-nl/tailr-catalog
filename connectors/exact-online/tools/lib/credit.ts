@@ -45,7 +45,7 @@ export function remarkFor(invoiceNumber: number): string {
  * omschrijving, of dezelfde referentie als de factuur (zoals een bestelnummer bij webshopfacturen;
  * zo maakte de gebruiker creditnota's met de hand). Liever te veel meetellen dan te veel crediteren.
  */
-function refersTo(h: Row, invoiceNumber: number, invoiceRef: string | null): boolean {
+export function refersTo(h: Row, invoiceNumber: number, invoiceRef: string | null): boolean {
   const n = String(invoiceNumber);
   const re = new RegExp(`(^|\\D)${n}(\\D|$)`);
   if ([h.Remarks, h.Description].some((v) => typeof v === "string" && re.test(v))) return true;
