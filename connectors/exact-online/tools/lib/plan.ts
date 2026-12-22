@@ -1,5 +1,5 @@
 import { Decimal } from "@tailr/connector";
-import { collect, dayNumber, exactDate, money, salesInvoiceUrl, sum, type Row } from "./exact";
+import { CODE, collect, dayNumber, exactDate, GUID, money, salesInvoiceUrl, sum, type Row } from "./exact";
 import { findAccount, INVOICE_FIELDS, readInvoice, STATUS } from "./sales";
 
 /**
@@ -15,6 +15,7 @@ export interface LineIn {
   unit_price?: number;
   amount_incl_vat?: number;
   vat_code?: string;
+  gl_account_code?: string;
 }
 
 export interface InvoiceArgs {
@@ -34,7 +35,7 @@ export interface InvoiceArgs {
 const MAX_LINES = 50;
 
 const ARG_KEYS = new Set(["account_code", "account_id", "invoice_date", "lines", "payment_condition", "journal", "description", "your_ref", "allow_possible_duplicate", "allow_same_date"]);
-const LINE_KEYS = new Set(["item_code", "description", "quantity", "unit_price", "amount_incl_vat", "vat_code"]);
+const LINE_KEYS = new Set(["item_code", "description", "quantity", "unit_price", "amount_incl_vat", "vat_code", "gl_account_code"]);
 
 /**
  * Onbekende velden weigeren. Een AI met een oude toollijst stuurde dry_run: true mee (uit 0.10.0);
@@ -70,6 +71,15 @@ export function fraction(p: unknown): Decimal {
   return d.gt(1) ? d.div(100) : d;
 }
 
+/**
+ * De omzetrekening die op het artikel zelf staat. Heeft het artikel er geen, dan neemt Exact die van
+ * de artikelgroep; die staat niet op het artikel, dus dan null in plaats van een gok.
+ */
+function itemRevenueAccount(item: Row): { code: string; description: string | null; source: string } | null {
+  const code = typeof item.GLRevenueCode === "string" ? item.GLRevenueCode.trim() : "";
+  return item.GLRevenue && code ? { code, description: item.GLRevenueDescription ?? null, source: "item" } : null;
+}
+
 /** Controleert de invoer en rekent het voorstel uit, zonder iets te schrijven. */
 export async function planInvoice(args: InvoiceArgs, ctx: any) {
   // --- invoer controleren
@@ -98,6 +108,7 @@ export async function planInvoice(args: InvoiceArgs, ctx: any) {
     const price = hasUnit ? l.unit_price : l.amount_incl_vat;
     if (typeof price !== "number" || !Number.isFinite(price) || Math.abs(price) > 10_000_000 || !dec(price).eq(round2(dec(price)))) ctx.fail("invalid_input", `${at}: amounts are numbers with at most 2 decimals`);
     if (l.vat_code !== undefined && l.vat_code !== null && !/^[0-9A-Za-z]{1,3}$/.test(String(l.vat_code).trim())) ctx.fail("invalid_input", `${at}.vat_code: the VAT code in Exact (1–3 letters or digits)`);
+    if (l.gl_account_code !== undefined && l.gl_account_code !== null && (typeof l.gl_account_code !== "string" || !CODE.test(l.gl_account_code.trim()))) ctx.fail("invalid_input", `${at}.gl_account_code: the general ledger account code in Exact as text (letters and digits)`);
   }
 
   // --- klant en standaarden uit de laatste factuur
@@ -124,11 +135,21 @@ export async function planInvoice(args: InvoiceArgs, ctx: any) {
   const codes = [...new Set(args.lines.map((l) => l.item_code.trim()))];
   const items = new Map<string, Row>();
   for (const code of codes) {
-    const r = await collect(ctx, "logistics/Items", ["ID", "Code", "Description", "IsSalesItem", "SalesVatCode"], `Code eq '${code}'`, { maxRows: 5, maxPages: 1 });
+    const r = await collect(ctx, "logistics/Items", ["ID", "Code", "Description", "IsSalesItem", "SalesVatCode", "GLRevenue", "GLRevenueCode", "GLRevenueDescription"], `Code eq '${code}'`, { maxRows: 5, maxPages: 1 });
     const found = r.items.filter((it) => String(it.Code ?? "").trim() === code);
     if (found.length !== 1) ctx.fail("not_found", `Item ${code}: ${found.length === 0 ? "not found" : "more than one item"} in Exact`);
     if (found[0]!.IsSalesItem === false) ctx.fail("invalid_input", `Item ${code} is not a sales item in Exact`);
     items.set(code, found[0]!);
+  }
+  // Omzetrekening per regel, alleen als die is opgegeven: precies één rekening met die code
+  const glByCode = new Map<string, Row>();
+  for (const code of new Set(args.lines.flatMap((l) => (l.gl_account_code ? [l.gl_account_code.trim()] : [])))) {
+    const r = await collect(ctx, "financial/GLAccounts", ["ID", "Code", "Description", "IsBlocked"], `Code eq '${code}'`, { maxRows: 5, maxPages: 1 });
+    const found = r.items.filter((g) => String(g.Code ?? "").trim() === code);
+    if (found.length !== 1) ctx.fail(found.length === 0 ? "not_found" : "conflict", `gl_account_code ${code}: ${found.length === 0 ? "no general ledger account" : "more than one general ledger account"} with that code in Exact; nothing was created`);
+    if (found[0]!.IsBlocked === true) ctx.fail("invalid_input", `gl_account_code ${code}: this general ledger account is blocked in Exact; nothing was created`);
+    if (!GUID.test(String(found[0]!.ID ?? "").toLowerCase())) ctx.fail("source_error", `gl_account_code ${code}: Exact returned no valid id for this account; nothing was created`);
+    glByCode.set(code, found[0]!);
   }
   const vatAll = await collect(ctx, "vat/VATCodes", ["ID", "Code", "Description", "Percentage", "Type", "VATTransactionType", "IsBlocked"], undefined, { maxRows: 500, maxPages: 5 });
   const vatByCode = new Map(vatAll.items.map((v) => [String(v.Code ?? "").trim(), v]));
@@ -164,7 +185,10 @@ export async function planInvoice(args: InvoiceArgs, ctx: any) {
       unitPriceSent = unit;
     }
     const lineDescription = text(ctx, l.description, `lines[${i}].description`, 60) ?? String(item.Description ?? code);
+    const gl = l.gl_account_code ? glByCode.get(l.gl_account_code.trim())! : null;
     return {
+      glAccountId: gl ? String(gl.ID).toLowerCase() : null,
+      revenueAccount: gl ? { code: String(gl.Code).trim(), description: gl.Description ?? null, source: "given" } : itemRevenueAccount(item),
       code, item, quantity, vatCode: String(vat!.Code), vatCodeTrim: vatCode!, vatType: type, pct, net, vatAmount, unitPriceSent,
       description: lineDescription,
       gl_from_last_invoice: fromLast?.GLAccountDescription ?? null,
@@ -221,6 +245,7 @@ export async function planInvoice(args: InvoiceArgs, ctx: any) {
       unit_price_sent_excl_vat: money(p.unitPriceSent),
       vat_amount: money(p.vatAmount),
       amount_incl_vat: money(p.net.plus(p.vatAmount)),
+      revenue_account: p.revenueAccount,
       revenue_account_last_time: p.gl_from_last_invoice,
     })),
     total_excl_vat: money(totalNet),
