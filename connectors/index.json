@@ -14,7 +14,7 @@
     {
       "id": "exact-online",
       "file": "exact-online/connector.json",
-      "version": "0.18.0"
+      "version": "0.18.1"
     },
     {
       "id": "github",

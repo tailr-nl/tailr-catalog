@@ -9,11 +9,11 @@ export default async function processInvoice(a: Row, ctx: any) {
       SendInvoiceToCustomerPostbox:false, SendInvoiceViaPeppol:false, SendOutputBasedOnAccount:false}});
   const d = res.data?.d;
   const document_id = lower(d?.Document);
+  // DocumentCreationSuccess is free text in Exact (Edm.String), not a yes or no, so it proves nothing and is not checked.
   checks(ctx, "process.response", {
     InvoiceID: sameGuid(d?.InvoiceID, a.invoice_id),
     Document: guid(document_id),
-    DocumentCreationError: !d?.DocumentCreationError,
-    DocumentCreationSuccess: d?.DocumentCreationSuccess === true || d?.DocumentCreationSuccess === "true"
+    DocumentCreationError: !d?.DocumentCreationError
   });
   const h = await verified(ctx, a, 50, "process.after");
   checks(ctx, "process.after.invoice", {
