@@ -77,7 +77,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "exact-online",
   "name": "Exact Online",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": {
     "en": "Invoices, contacts, items, general ledger entries, matching status and bank transactions from Exact Online, and sales invoices and credit notes prepared as drafts. A sales invoice can be processed after confirmation; nothing is ever sent.",
     "nl": "Facturen, relaties, artikelen, grootboekregels, afletterstatus en banktransacties uit Exact Online, en verkoopfacturen en creditnota's klaarzetten als concept. Een verkoopfactuur verwerken kan na bevestiging; versturen doet de koppeling nooit."
@@ -1887,6 +1887,247 @@
       "summary": {
         "nl": "Leest de gekoppelde PDF van een verwerkte factuur.",
         "en": "Reads the PDF linked to a processed invoice."
+      }
+    },
+    {
+      "name": "shop_credit_draft",
+      "title": {
+        "nl": "Creditfactuur bij winkelfactuur aanmaken",
+        "en": "Prepare a shop credit note"
+      },
+      "description": "Maakt een concept-creditfactuur (soort 8021) voor een hele verwerkte winkelfactuur: dezelfde regels met tegengesteld aantal, relatie, dagboek 70, omzetrekeningen en btw. Weigert vóór het schrijven bij elke afwijking en als er al iets bij deze factuur is gecrediteerd. Na het schrijven geen fout maar verified (true, false of null) en mismatches. Bij een fout of verified anders dan true nooit automatisch herhalen.",
+      "version": "0.1.0",
+      "audience": "api",
+      "level": "write",
+      "file": "tools/shop_credit_draft.ts",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/*/salesinvoice/SalesInvoices"
+        },
+        {
+          "method": "GET",
+          "path": "/*/salesinvoice/SalesInvoiceLines"
+        },
+        {
+          "method": "POST",
+          "path": "/*/salesinvoice/SalesInvoices"
+        }
+      ],
+      "params": {
+        "division": {
+          "type": "string",
+          "required": true,
+          "description": "Verwachte administratie"
+        },
+        "reference": {
+          "type": "string",
+          "required": true,
+          "description": "Numeriek bestelnummer"
+        },
+        "account_id": {
+          "type": "string",
+          "required": true,
+          "description": "Relatie-ID van de factuur"
+        },
+        "invoice_id": {
+          "type": "string",
+          "required": true,
+          "description": "Factuur-ID van de verwerkte factuur"
+        },
+        "invoice_number": {
+          "type": "integer",
+          "required": true,
+          "description": "Factuurnummer van de verwerkte factuur"
+        },
+        "total_cents": {
+          "type": "integer",
+          "required": true,
+          "description": "Totaal van de factuur inclusief btw in eurocenten, positief"
+        },
+        "vat_cents": {
+          "type": "integer",
+          "required": true,
+          "description": "Btw van de factuur in eurocenten, positief"
+        },
+        "credit_date": {
+          "type": "string",
+          "required": true,
+          "description": "Datum van de creditfactuur YYYY-MM-DD"
+        }
+      },
+      "summary": {
+        "nl": "Maakt één gecontroleerde concept-creditfactuur voor een hele winkelfactuur.",
+        "en": "Creates one checked draft credit note for a whole shop invoice."
+      }
+    },
+    {
+      "name": "shop_credit_process",
+      "title": {
+        "nl": "Creditfactuur van de winkel definitief verwerken",
+        "en": "Process a shop credit note"
+      },
+      "description": "Verwerkt één gecontroleerde concept-creditfactuur definitief, zonder verzending. Zelfde controles vooraf als bij het aanmaken. Na het verwerken geen fout maar processed (true of null), verified en mismatches. Bij een onzeker resultaat nooit automatisch herhalen.",
+      "version": "0.1.0",
+      "audience": "api",
+      "level": "write",
+      "file": "tools/shop_credit_process.ts",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/*/salesinvoice/SalesInvoices"
+        },
+        {
+          "method": "GET",
+          "path": "/*/salesinvoice/SalesInvoiceLines"
+        },
+        {
+          "method": "POST",
+          "path": "/*/salesinvoice/PrintedSalesInvoices"
+        }
+      ],
+      "params": {
+        "division": {
+          "type": "string",
+          "required": true,
+          "description": "Verwachte administratie"
+        },
+        "reference": {
+          "type": "string",
+          "required": true,
+          "description": "Numeriek bestelnummer"
+        },
+        "account_id": {
+          "type": "string",
+          "required": true,
+          "description": "Relatie-ID van de factuur"
+        },
+        "invoice_id": {
+          "type": "string",
+          "required": true,
+          "description": "Factuur-ID van de verwerkte factuur"
+        },
+        "invoice_number": {
+          "type": "integer",
+          "required": true,
+          "description": "Factuurnummer van de verwerkte factuur"
+        },
+        "total_cents": {
+          "type": "integer",
+          "required": true,
+          "description": "Totaal van de factuur inclusief btw in eurocenten, positief"
+        },
+        "vat_cents": {
+          "type": "integer",
+          "required": true,
+          "description": "Btw van de factuur in eurocenten, positief"
+        },
+        "credit_date": {
+          "type": "string",
+          "required": true,
+          "description": "Datum van de creditfactuur YYYY-MM-DD"
+        },
+        "credit_id": {
+          "type": "string",
+          "required": true,
+          "description": "ID van de creditfactuur"
+        }
+      },
+      "summary": {
+        "nl": "Verwerkt één gecontroleerde concept-creditfactuur zonder verzending.",
+        "en": "Processes one checked draft credit note without sending it."
+      }
+    },
+    {
+      "name": "shop_credit_pdf",
+      "title": {
+        "nl": "Creditfactuur van de winkel als PDF ophalen",
+        "en": "Read a shop credit note PDF"
+      },
+      "description": "Leest de gekoppelde PDF van een verwerkte creditfactuur met overeenkomende relatie, referentie, datum en bedragen.",
+      "version": "0.1.0",
+      "audience": "api",
+      "level": "read",
+      "file": "tools/shop_credit_pdf.ts",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/*/salesinvoice/SalesInvoices"
+        },
+        {
+          "method": "GET",
+          "path": "/*/documents/Documents"
+        },
+        {
+          "method": "GET",
+          "path": "/*/documents/DocumentAttachments"
+        },
+        {
+          "method": "GET",
+          "path": "/docs/SysAttachment.aspx",
+          "from": "origin"
+        }
+      ],
+      "params": {
+        "division": {
+          "type": "string",
+          "required": true,
+          "description": "Verwachte administratie"
+        },
+        "reference": {
+          "type": "string",
+          "required": true,
+          "description": "Numeriek bestelnummer"
+        },
+        "account_id": {
+          "type": "string",
+          "required": true,
+          "description": "Relatie-ID van de factuur"
+        },
+        "invoice_id": {
+          "type": "string",
+          "required": true,
+          "description": "Factuur-ID van de verwerkte factuur"
+        },
+        "invoice_number": {
+          "type": "integer",
+          "required": true,
+          "description": "Factuurnummer van de verwerkte factuur"
+        },
+        "total_cents": {
+          "type": "integer",
+          "required": true,
+          "description": "Totaal van de factuur inclusief btw in eurocenten, positief"
+        },
+        "vat_cents": {
+          "type": "integer",
+          "required": true,
+          "description": "Btw van de factuur in eurocenten, positief"
+        },
+        "credit_date": {
+          "type": "string",
+          "required": true,
+          "description": "Datum van de creditfactuur YYYY-MM-DD"
+        },
+        "credit_id": {
+          "type": "string",
+          "required": true,
+          "description": "ID van de creditfactuur"
+        },
+        "credit_number": {
+          "type": "integer",
+          "required": true,
+          "description": "Definitief nummer van de creditfactuur"
+        },
+        "document_id": {
+          "type": "string",
+          "required": true,
+          "description": "Document-ID"
+        }
+      },
+      "summary": {
+        "nl": "Leest de gekoppelde PDF van een verwerkte creditfactuur.",
+        "en": "Reads the PDF linked to a processed credit note."
       }
     },
     {

@@ -23,10 +23,13 @@ export function sameGuid(x: unknown, y: unknown) {
   return typeof x === "string" && lower(x) === lower(y);
 }
 
+/** 8021 sales credit note, 8024 direct credit note (API documentation of Exact). */
+export const CREDIT_TYPES = [8021, 8024];
+
 // Exact may pad codes with spaces ("2  "). Compare what a field means; an absent value only equals an absent value.
 const text = (x: unknown, y: unknown) => typeof x === "string" && x.trim() === String(y).trim();
 const number = (x: unknown, y: unknown) => (typeof x === "number" || typeof x === "string" && x.trim() !== "") && Number(x) === y;
-const SAME: Record<string, (x: unknown, y: unknown) => boolean> = {
+export const SAME: Record<string, (x: unknown, y: unknown) => boolean> = {
   Item: (x, y) => y === undefined ? (x ?? undefined) === undefined : sameGuid(x, y),
   GLAccount: sameGuid, Description: text, Quantity: number, UnitPrice: number, VATCode: text
 };
@@ -51,8 +54,9 @@ export async function lookup(ctx: any, a: Row, step: string) {
   return result.items;
 }
 
-export async function verified(ctx: any, a: Row, status: number, step: string) {
-  const rows = await lookup(ctx, a, step + ".invoice");
+/** With `credits` a credit note under the same reference does not count: it is no second invoice. */
+export async function verified(ctx: any, a: Row, status: number, step: string, credits = false) {
+  const rows = (await lookup(ctx, a, step + ".invoice")).filter(h => !credits || !CREDIT_TYPES.includes(h.Type));
   check(ctx, rows.length === 1, step + ".invoice.count");
   check(ctx, guid(a.invoice_id), "input.invoice_id");
   const h = rows[0]!;

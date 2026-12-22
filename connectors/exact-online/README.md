@@ -38,7 +38,7 @@ De code-functies zijn gebaseerd op `exact-mcp` (Joep Herrmann, 2026) en draaien 
 ## Wat de code mag (manifest)
 
 - **Host:** alleen het Exact-domein uit de instellingen (standaard `start.exactonline.nl`).
-- **Verzoeken:** `GET` op vaste resources: TransactionLines, BankEntryLines, ReportingBalance, FinancialPeriods, GLAccounts, Journals, Receivables, Payments, PayablesList, Documents, DocumentAttachments, PurchaseEntries, SalesInvoices, SalesInvoiceLines, Accounts, Items, VATCodes en Divisions. Schrijven voor de AI alleen: `PUT` op een document (`add_document_note`), `POST` op SalesInvoices en een `PUT` met alleen de factuurdatum als Exact die niet overnam (`create_sales_invoice_draft`, `create_sales_credit_note_draft`). Verwerken gaat met een `POST` op PrintedSalesInvoices, alleen in `process_sales_invoice` en in `shop_invoice_process` (alleen voor een app), met alle verzendopties uit. De overige `shop_*`-functies zijn ook alleen voor een app en kunnen een winkelfactuur, klant of artikel aanmaken. De koppeling verwijdert nooit iets en verstuurt nooit een factuur.
+- **Verzoeken:** `GET` op vaste resources: TransactionLines, BankEntryLines, ReportingBalance, FinancialPeriods, GLAccounts, Journals, Receivables, Payments, PayablesList, Documents, DocumentAttachments, PurchaseEntries, SalesInvoices, SalesInvoiceLines, Accounts, Items, VATCodes en Divisions. Schrijven voor de AI alleen: `PUT` op een document (`add_document_note`), `POST` op SalesInvoices en een `PUT` met alleen de factuurdatum als Exact die niet overnam (`create_sales_invoice_draft`, `create_sales_credit_note_draft`). Verwerken gaat met een `POST` op PrintedSalesInvoices, alleen in `process_sales_invoice` en in `shop_invoice_process` en `shop_credit_process` (alleen voor een app), met alle verzendopties uit. De overige `shop_*`-functies zijn ook alleen voor een app en kunnen een winkelfactuur, creditfactuur, klant of artikel aanmaken. De koppeling verwijdert nooit iets en verstuurt nooit een factuur.
 - Bladeren alleen met de `$skiptoken` uit `__next`; de volgende URL zelf wordt nooit opgevraagd.
 - De code ziet het OAuth-token niet. Tailr Core voegt het toe en vernieuwt het.
 
@@ -178,3 +178,18 @@ Voorbeeld: een maandfactuur met een regel per week. `get_sales_invoice` met de r
 - **Weigert:** een factuur die nog niet verwerkt is (pas die dan zelf aan), een factuur met een korting of toeslag buiten de regels, en regels zonder artikel. Die maak je in Exact.
 - **Webshop:** bedragen komen uit Exact, niet uit de webshop. WooCommerce rekent met meer decimalen; de creditnota sluit aan op de factuur en kan een cent afwijken van de terugbetaling. `list_order_refunds` van de WooCommerce-koppeling toont wat er is terugbetaald.
 - **Datum, dubbel, controle en links:** als bij facturen. Een niet-verwerkte creditnota bij dezelfde factuur of met hetzelfde totaal geeft `possible_duplicate`. De functie leest terug (`verified`, `mismatches`), verwijdert niets, en geeft `credit_note.exact_url` en `invoices_to_process_url`. Verwerken, versturen en afletteren doe je in Exact.
+
+## Creditfactuur van een webwinkel (alleen voor een app)
+
+Een app crediteert hiermee een **hele** factuur die ze zelf met `shop_invoice_draft` en `shop_invoice_process` heeft geboekt, bijvoorbeeld bij een geannuleerde bestelling. De AI ziet deze functies niet.
+
+| Functie | Wat ze doet |
+|---|---|
+| `shop_credit_draft` (schrijven) | Maakt het concept: soort 8021, dezelfde klant, dagboek en betalingsconditie, en elke factuurregel met tegengesteld aantal en tegengestelde btw. Ook kortings- en afrondingsregels zonder artikel gaan mee. De referentie is het bestelnummer; omschrijving en opmerkingen noemen het factuurnummer |
+| `shop_credit_process` (schrijven) | Verwerkt dat concept definitief, zonder mail, postbus of Peppol |
+| `shop_credit_pdf` (lezen) | Haalt de gekoppelde PDF van de verwerkte creditfactuur op |
+
+- **Weigert vóór het schrijven**, met de naam van het afgekeurde veld: de factuur is niet verwerkt of wijkt af in klant, referentie, nummer, totaal of btw; de regels tellen niet op tot de factuur; de creditdatum ligt vóór de factuurdatum; of er staat al iets anders onder dit bestelnummer, of een creditnota die naar deze factuur verwijst. Een restbedrag crediteren doen deze functies nooit.
+- **Na het schrijven geen fout meer.** `verified` is `true`, `false` (zie `mismatches`) of `null` (niet teruggelezen). `processed` is `true` of `null`. Is er iets anders dan `true`, boek dan niet opnieuw maar kijk in Exact. Een fout op het schrijven zelf meldt Tailr Core als onzekere schrijfstap.
+- **Zonder document** is `document_id` `null`: de creditfactuur kan dan wel verwerkt zijn.
+- `shop_invoice_pdf` blijft werken nadat de factuur is gecrediteerd: een creditnota onder hetzelfde bestelnummer telt niet als tweede factuur.
