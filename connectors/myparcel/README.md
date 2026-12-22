@@ -1,0 +1,58 @@
+# MyParcel Nederland
+
+Bèta, vooral voor een eigen app. Deze koppeling vraagt een zending op, bereidt PostNL-pakketten en CheapCargo-pallets voor en heeft aparte functies voor het boeken en het ophalen van een geregistreerd pakketlabel. De tests gebruiken uitsluitend fictieve gegevens. De webhook is nog niet met een echt MyParcel-account getest.
+
+## Toegang
+
+Vul de originele MyParcel API-sleutel in als geheim `API_KEY`. Tailr Core moet `auth.encoding` voor Bearer ondersteunen en codeert de sleutel één keer bij het verzenden. Alle functies zijn alleen voor apps, behalve `list_subscriptions` en `delete_subscription` voor de beheerder. Geef een app uitsluitend de functies die zij nodig heeft en beperk toegang tot bevestigingen en uitvoerlogboeken met adresgegevens.
+
+| Functie | Recht | Gebruik |
+| --- | --- | --- |
+| `get_shipment` | Lezen | Eén positief geheel `shipment_id`. Geeft nummer, status, vervoerder, pakkettype, barcode indien bruikbaar en indicatie voor meerdere colli. |
+| `find_shipment_by_reference` | Lezen | Eén `reference_identifier`. Geeft alleen zendingsnummers en aantal uit het zoekresultaat. |
+| `create_package` | Schrijven met bevestiging | Eén pakket naar NL of BE. Vereist ook toegang tot de referentiecontrole. |
+| `create_pallet` | Schrijven met bevestiging | Eén pallet naar NL of BE met afhaalcontact in Nederland. Vereist ook toegang tot de referentiecontrole. |
+| `book_package` | Schrijven met bevestiging | Registreert één PostNL-concept tegen kosten en vraagt het A6-label aan. |
+| `book_pallet` | Schrijven met bevestiging | Boekt één CheapCargo-concept tegen kosten op de gekozen afhaaldatum en vraagt het A4-label aan. |
+| `get_label_a6` | Schrijven met bevestiging | Eén geregistreerd PostNL-pakket met barcode en status 2 of 7. Bij status 7 is de oorspronkelijke barcode verplicht in `expected_barcode`. De aanvraag kan gevolgen hebben bij de vervoerder. |
+
+Pakketfuncties, palletfuncties en get_label_a6 vereisen afzonderlijke toestemming per app en functie. De app laat de medewerker de pallet en ophaaldag bevestigen. Voor AI blijft bevestiging in Tailr verplicht.
+
+## Webhook: status van een zending
+
+Met webhooks aan meldt MyParcel elke statuswijziging aan Tailr Core. Die stuurt `shipment.status_changed` door naar de gekozen bestemming, met alleen `shipment_id` en `status`. Zet het aan op de pagina van de koppeling, onder *Webhooks*. Tailr Core meldt zich dan zelf aan.
+
+- MyParcel ondertekent niet. De connector gebruikt alleen het zendingsnummer uit het bericht en vraagt de status zelf op. Een onbekend nummer valt na twee minuten weg.
+- MyParcel kent per winkel één webhook per soort en overschrijft een bestaande. Heeft een ander systeem `shipment_status_change` al in gebruik, dan weigert het aanmelden. Bekijk `list_subscriptions` en verwijder die webhook met `delete_subscription` als hij niet meer nodig is.
+- MyParcel eist een adres in kleine letters. Daarvoor is een Tailr Core nodig die zulke adressen maakt; een oudere geeft een duidelijke weigering.
+- Of MyParcel een gemist bericht opnieuw stuurt, staat niet in de documentatie. Laat de app de status daarnaast af en toe zelf opvragen met `get_shipment`.
+
+## Zending voorbereiden
+
+Gebruik per fysiek stuk een unieke, vaste referentie zonder persoonsgegevens. Geef het gewicht in hele grammen mee als `weight_g`. De ontvanger in `recipient` heeft `person`, `cc`, `postal_code`, `city`, `street` en `number` nodig. Optioneel zijn `number_suffix`, `company`, `phone` en `email`. Geef bij een pallet ook het telefoonnummer van de ontvanger, de drie maten in hele centimeters (`length_cm`, `width_cm`, `height_cm`) en het volledige afhaalcontact (`collection_contact`) mee. Zie de [fictieve voorbeelden](../../tests/myparcel.test.mts).
+
+De connector zoekt eerst op referentie. Alleen een ondubbelzinnig leeg resultaat staat één POST toe. Een geslaagde aanmaak geeft `shipment_id` en de gecontroleerde referentie terug. Bewaar die samen. De aanroep vraagt geen label of ophaaldatum aan.
+
+De zoekactie en aanmaak zijn afzonderlijke verzoeken. Laat de app daarom per referentie één opdracht reserveren en bijhouden. Behoud dezelfde `_tailr_operation` voor dezelfde opdracht. Start bij een time-out of onduidelijke uitkomst geen tweede aanmaak. Controleer de referentie in MyParcel, ook als het zoekresultaat nog leeg is. Automatische herhaling en caching staan uit.
+
+## Boeken en ophalen
+
+De functies `book_package` en `book_pallet` vereisen het oorspronkelijke `shipment_id`, dezelfde `reference_identifier` en de booleaanse waarde `confirm_costs: true`. Tailr moet de concrete opdracht daarnaast laten bevestigen. Alleen een enkel concept met status 1, de juiste vervoerder, het juiste pakkettype en bestemming NL of BE komt in aanmerking. Bij een pallet is `collect_date` verplicht als `YYYY-MM-DD` vanaf vandaag. Alleen de A4-aanvraag voor de pallet stuurt deze datum mee. De vervoerder bepaalt de beschikbaarheid.
+
+Reserveer de boeking blijvend in de app vóór het verzoek. De vervoerder kan kosten in rekening brengen en de afhaling activeren bij het **GET**-verzoek voor het label. De huidige Core behandelt die onderliggende HTTP-methode als lezen en ontdubbelt die stap niet als schrijfactie. Ook bij een fout of ontbrekend bestand kan de boeking al zijn uitgevoerd. Controleer dan eerst de zending in MyParcel, zonder het verzoek te herhalen.
+
+## Labels
+
+Een labelaanvraag kan een concept registreren of meerdere labels genereren. De aparte functie `get_label_a6` weigert concepten, meerdere colli, pallets en andere vervoerders. Deze functie vraagt alleen een A6-pdf op, volgt geen betaalinstructies en verstuurt geen afhaaldatum. Zowel de boekingsfuncties als `get_label_a6` geven `file_base64`, `size`, `content_type`, `file_name` en `shipment_id` terug. Een recente Core met binaire antwoorden en voldoende antwoordruimte is nodig. De bovengrens is 700 KiB vóór base64.
+
+Controleer de pdf en het papierformaat in de ontvangende app vóór afdrukken. De connector controleert het antwoordtype, de bestandssignatuur en de omvang. Bewaar de pdf afgeschermd voor herdruk. Herdruk gebruikt uitsluitend die kopie. De connector drukt niets af en bewaart geen bestand.
+
+## Bronnen en open controles
+
+De [API voor zendingen en labels](https://developer.myparcel.nl/api-reference/06.shipments.html), [vervoerders, pakkettypen en statussen](https://developer.myparcel.nl/api-reference/04.data-types.html), [objecten](https://developer.myparcel.nl/api-reference/07.shipment-related-object-definitions.html) en de [officiële SDK](https://github.com/myparcelnl/sdk) beschrijven de standaardroutes. De codes zijn 1 en 1 voor PostNL en 3 en 5 voor CheapCargo. Vervoerder 6 is vervallen.
+
+De palletvelden voor `collection_contact` en de eenheden volgen de bestaande integratie. Controleer contractvoorwaarden, verplichte velden, toegestane maten en teruggegeven vorm per account vóór ingebruikname. De openbare referentie documenteert het afhaalcontact en de queryparameter `collect_date` niet volledig. Deze onderdelen en de keuze voor A4 bij pallets volgen de bestaande integratie. De lokale tests bewijzen uitsluitend het uitgaande verzoek en de verwerking van nagebootste antwoorden.
+
+## Lokale controle
+
+Voer `node tests/run.mjs myparcel` uit in de catalogus. Gebruik voor de manifestcontrole de lokale CLI van Tailr Core met `tailr check connectors/myparcel --strict`. De tests sturen geen verzoek naar de vervoerder.

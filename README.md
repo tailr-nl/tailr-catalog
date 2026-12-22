@@ -28,6 +28,7 @@ schemas/        JSON schemas for connector.json, plugin.json, translation files 
 | [Google Search Console](connectors/google-search-console/) | Search performance (also Discover and Google News), sitemaps and URL inspection, read only (service account; [signing in with your own Google account](connectors/google-search-console-signin/) as a variant) |
 | [Matomo](connectors/matomo.json) | Website statistics, read only |
 | [Mollie](connectors/mollie) | Payments, refunds, customers, mandates, subscriptions, settlements and more: the full API v2 (126 functions, code functions for settlements), and incoming webhooks |
+| [MyParcel](connectors/myparcel/) (beta) | Dutch shipments: look up the status, prepare and book PostNL packages and CheapCargo pallets, fetch A6 labels, and incoming webhooks for status changes; mostly for an app of your own (code functions) |
 | [Pinterest](connectors/pinterest/) | Boards, your own pins, placing a pin after confirmation, and analytics per pin or account (API v5, OAuth2, code functions) |
 | [WooCommerce](connectors/woocommerce/) | Orders, products and customers (REST API v3) |
 

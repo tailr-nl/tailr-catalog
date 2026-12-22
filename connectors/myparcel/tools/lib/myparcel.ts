@@ -1,0 +1,106 @@
+type Row = Record<string, any>;
+
+const UNCERTAIN = "Creation could not be verified. Do not retry. Check the original reference in MyParcel first.";
+
+export async function request(ctx: any, req: Row) {
+  try {
+    const res = await ctx.request(req);
+    if (res.status !== 200 || res.data?.errors?.length || res.data?.error) throw new Error("Unverified response");
+    return res;
+  } catch (e: any) {
+    // Never echo upstream messages, addresses, binary data or payment instructions.
+    const status = e?.status;
+    if (status === 401 || status === 403) ctx.fail("source_auth_failed", "MyParcel refused access.");
+    if (status === 402) ctx.fail("conflict", "Payment is required in MyParcel. No payment was attempted.");
+    if (req.method === "POST" && ![400, 409, 422].includes(status)) ctx.fail("conflict", UNCERTAIN);
+    if (status === 404) ctx.fail("not_found", "MyParcel could not find this resource.");
+    if (status === 429) ctx.fail("rate_limited", "MyParcel rate limit reached. Do not repeat automatically.");
+    if (status === 400 || status === 422) ctx.fail("invalid_input", "MyParcel rejected the shipment details.");
+    if (status === 409) ctx.fail("conflict", "Check the shipment in MyParcel before continuing.");
+    ctx.fail("upstream_error", "Unable to retrieve the requested MyParcel data.");
+  }
+}
+
+function positive(ctx: any, value: unknown): number {
+  if (!Number.isSafeInteger(value) || Number(value) < 1) ctx.fail("invalid_input", "Expected a positive whole number.");
+  return Number(value);
+}
+
+export async function shipment(ctx: any, value: unknown, expectedReference?: string) {
+  const id = positive(ctx, value);
+  const response = await request(ctx, { method: "GET", path: `/shipments/${id}` });
+  const data = response?.data?.data;
+  const rows = data?.shipments ?? data?.search_results?.shipments;
+  if (!Array.isArray(rows) || rows.length !== 1 || rows[0]?.id !== id) {
+    ctx.fail("upstream_error", "Expected exactly the requested shipment.");
+  }
+  const row = rows[0];
+  if (expectedReference !== undefined && (row.reference_identifier !== expectedReference ||
+      !["NL", "BE"].includes(row.recipient?.cc))) {
+    ctx.fail("conflict", "Check the shipment reference and destination in MyParcel.");
+  }
+  if (row.carrier_id != null && row.carrier != null && row.carrier_id !== row.carrier) {
+    ctx.fail("conflict", "Ambiguous carrier. Check the shipment in MyParcel.");
+  }
+  const carrier = row.carrier_id ?? row.carrier;
+  if (![carrier, row.status, row.options?.package_type].every(Number.isSafeInteger)) {
+    ctx.fail("upstream_error", "Incomplete shipment status or type.");
+  }
+  return {
+    shipment_id: id, status: row.status, carrier_id: carrier, package_type: row.options.package_type,
+    barcode: typeof row.barcode === "string" && /^[A-Za-z0-9-]{1,80}$/.test(row.barcode) ? row.barcode : null,
+    multi_collo: row.multi_collo_main_shipment_id != null || (row.secondary_shipments != null &&
+      (!Array.isArray(row.secondary_shipments) || row.secondary_shipments.length > 0)),
+  };
+}
+
+function address(ctx: any, raw: Row, pickup: boolean, pallet: boolean) {
+  const fields = ["cc", "postal_code", "city", "street", "number", "company", "phone", "email"];
+  const required = pickup ? [...fields, "first_name", "last_name"] : [...fields.slice(0, 5), "person", ...(pallet ? ["phone"] : [])];
+  const allowed = pickup ? required : [...fields, "person", "number_suffix"];
+  if (!raw || typeof raw !== "object" || Object.keys(raw).some(k => !allowed.includes(k))) {
+    ctx.fail("invalid_input", "Check address fields.");
+  }
+  const clean: Row = {};
+  for (const k of allowed) {
+    const v = raw[k];
+    if (v == null && !required.includes(k)) continue;
+    if (typeof v !== "string" || !v.trim() || v.length > 100 || /[\r\n]/.test(v)) ctx.fail("invalid_input", "Missing or invalid address field.");
+    clean[k] = v.trim();
+  }
+  if (clean.cc !== "NL" && (pickup || clean.cc !== "BE")) ctx.fail("invalid_input", "Use an NL pickup address and an NL or BE recipient.");
+  if (!pickup && clean.person.length > 40) ctx.fail("invalid_input", "Recipient name exceeds 40 characters.");
+  if (clean.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean.email)) ctx.fail("invalid_input", "Check the email address.");
+  return clean;
+}
+
+export function reference(ctx: any, args: Row): string {
+  const ref = args.reference_identifier;
+  if (typeof ref !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(ref)) ctx.fail("invalid_input", "Use a unique opaque shipment reference.");
+  return ref;
+}
+
+export async function create(ctx: any, args: Row, pallet: boolean) {
+  const ref = reference(ctx, args);
+  const physical: Row = { weight: positive(ctx, args.weight_g) };
+  const draft: Row = {
+    reference_identifier: ref, carrier: pallet ? 3 : 1, options: { package_type: pallet ? 5 : 1 },
+    recipient: address(ctx, args.recipient, false, pallet), physical_properties: physical,
+  };
+  if (pallet) {
+    draft.collection_contact = address(ctx, args.collection_contact, true, true);
+    for (const name of ["length", "width", "height"]) physical[name] = positive(ctx, args[name + "_cm"]);
+  }
+  const lookup = await request(ctx, { method: "GET", path: "/shipments", query: { reference_identifier: ref } });
+  const result = lookup?.data?.data;
+  if (result?.search_results !== undefined || !Array.isArray(result?.shipments) || result.results !== 0 || result.shipments.length !== 0) {
+    ctx.fail("conflict", "A shipment exists or its absence could not be verified. Check the reference in MyParcel.");
+  }
+  const response = await request(ctx, { method: "POST", path: "/shipments",
+    headers: { "content-type": "application/vnd.shipment+json;charset=utf-8;version=1.1" },
+    body: { data: { shipments: [draft] } } });
+  const ids = response?.data?.data?.ids;
+  if (!Array.isArray(ids) || ids.length !== 1 || ids[0]?.reference_identifier !== ref ||
+      !Number.isSafeInteger(ids[0]?.id) || ids[0].id < 1) ctx.fail("conflict", UNCERTAIN);
+  return { shipment_id: ids[0].id, reference_identifier: ref };
+}
