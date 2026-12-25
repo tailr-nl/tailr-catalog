@@ -2930,6 +2930,7 @@
     "This function exists and the user may use it, but the AI tool or plugin identity used for this call may not.": "Deze functie bestaat en de gebruiker mag haar gebruiken, maar de AI-tool of plugin-identiteit van deze aanroep niet.",
     "This function exists, but its connection is closed to this type of caller (apps or AI tools).": "Deze functie bestaat, maar haar koppeling staat dicht voor dit soort aanroeper (apps of AI-tools).",
     "This function exists, but it is API-only and the caller is an AI tool.": "Deze functie bestaat, maar is alleen voor de API en de aanroeper is een AI-tool.",
-    "This caller was refused too often in one minute. Tailr Core leaves its next refusals out of the log for a moment; they are still refused.": "Deze aanroeper is te vaak geweigerd binnen één minuut. Tailr Core zet de volgende weigeringen even niet in het Log; ze worden nog steeds geweigerd."
+    "This caller was refused too often in one minute. Tailr Core leaves its next refusals out of the log for a moment; they are still refused.": "Deze aanroeper is te vaak geweigerd binnen één minuut. Tailr Core zet de volgende weigeringen even niet in het Log; ze worden nog steeds geweigerd.",
+    "This name is not on the fixed list of functions of the plugin identity used for this call. Tailr Core did not check whether the function exists.": "Deze naam staat niet op de vaste functielijst van de plugin-identiteit van deze aanroep. Tailr Core heeft niet nagegaan of de functie bestaat."
   }
 }
