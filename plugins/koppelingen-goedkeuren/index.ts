@@ -280,10 +280,10 @@ export function register(api: PluginApi) {
   /**
    * De link voor de aanvrager; is hij verlopen, dan hetzelfde verzoek nog een keer voor een nieuwe. Bij
    * het bijwerken van een connector altijd een nieuwe: een ander verzoek voor dezelfde koppeling kan de
-   * vorige al hebben vervangen.
+   * vorige al hebben vervangen. Mag vernieuwen niet, dan blijft de eerste link gelden tot hij verloopt.
    */
   function openPage(id: string, u: Unfinished): Promise<string | { error: string }> {
-    if (u.kind !== "connector-update" && Date.now() < u.linkUntil) return Promise.resolve(u.href);
+    if ((u.kind !== "connector-update" || !sameVersion(u)) && Date.now() < u.linkUntil) return Promise.resolve(u.href);
     if (!sameVersion(u)) {
       unfinished.delete(id);
       return Promise.resolve({ error: "The setup page has expired. Make the request again if you still need it." });

@@ -187,6 +187,23 @@ const BODY = { adapterId: "winkel", slug: "winkel", name: "Winkel", expectedRevi
   assert.equal((await t.open(JOEP, "pp_1")).body.href, "/complete-connection?token=upd-3");
 }
 
+// Bijwerken zonder vastgelegde versie: vernieuwen mag niet, dus de eerste link werkt tot hij verloopt.
+{
+  const t = setup((_, n) => link(`upd-${n}`));
+  await t.ask("/api/admin/connections/con_1/update-adapter", {});
+  await t.confirm("pp_1");
+  for (let i = 0; i < 2; i++) assert.equal((await t.open(JOEP, "pp_1")).body.href, "/complete-connection?token=upd-1");
+  const now = Date.now;
+  Date.now = () => now() + HOUR;
+  try {
+    const res = await t.open(JOEP, "pp_1");
+    assert.equal(res.status, 409);
+    assert.match(res.body.error, /expired\. Make the request again/);
+  } finally { Date.now = now; }
+  assert.deepEqual(t.blocks(JOEP), []);
+  assert.equal(t.calls.length, 1);
+}
+
 // Zonder invulpagina blijft alles zoals het was: uitvoeren en de uitkomst teruggeven, of mislukken.
 {
   const t = setup((_, n) => (n === 1 ? { status: 201, data: { id: "src_1" } } : { status: 400, data: { error: "Unknown source" } }));
