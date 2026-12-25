@@ -6,7 +6,7 @@ De code-functies zijn gebaseerd op `exact-mcp` (Joep Herrmann, 2026) en draaien 
 
 ## Instellen
 
-1. Registreer een app in het [Exact App Center](https://apps.exactonline.com). Terugkeeradres: `<PUBLIC_URL>/api/oauth/callback`. Exact accepteert daar meestal alleen https: gebruik een publiek adres of een tunnel.
+1. Registreer een app in het [Exact App Center](https://apps.exactonline.com). Vul als terugkeeradres het adres in dat Tailr Core bij deze koppeling toont. Exact accepteert daar meestal alleen https: gebruik een publiek adres of een tunnel.
 2. Voeg in Tailr Core de koppeling **Exact Online** toe met client-id en clientgeheim. Kijk bij het toevoegen wat de connector mag en bevestig dat.
 3. Open de koppeling en kies **Verbinden met Exact Online**. Log in bij Exact en geef toestemming.
 4. Test de functie *Wie ben ik* (`me`) en vul `CurrentDivision` in bij *Administratie (division)*.
