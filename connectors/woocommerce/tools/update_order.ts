@@ -1,4 +1,4 @@
-import { ADDRESS_KEYS, EDITABLE, addressFrom, couponCode, orderFromLines, parseAddress, parseLines, parseShipping, percent, planLine, posInt, settings, summarize, type LineChange, type Row } from "./lib/orders";
+import { ADDRESS_KEYS, EDITABLE, LINE_IDS, addressFrom, couponCode, missingOrderData, orderFromLines, parseAddress, parseLines, parseShipping, percent, planLine, posInt, requireLineData, settings, summarize, type LineChange, type Row } from "./lib/orders";
 
 /**
  * Heeft de bestelling een verzendadres? Uit het antwoord van WooCommerce op onze eigen wijziging, dus met alle velden.
@@ -52,6 +52,19 @@ export default async function updateOrder(args: Row, ctx: any) {
   }
   if (!editable.includes(order.status)) ctx.fail("invalid_input", `Order ${orderId} has status "${String(order.status).slice(0, 40)}" and can no longer be changed. Only orders with status ${editable.join(", ")} can.`);
 
+  // Ontbreekt een gegeven waarmee de regels worden berekend, dan stopt de functie hier en schrijft zij niets
+  const lineItemsTouched = lines.length > 0 || orderDiscount !== undefined || couponArg !== undefined;
+  const needed = [...LINE_IDS, "line_quantity", "line_subtotal", "line_total"];
+  if (lines.some((l) => l.price)) {
+    if (typeof order.prices_include_tax !== "boolean") missingOrderData(ctx, "prices_include_tax");
+    if (order.prices_include_tax) needed.push("line_subtotal_tax", "line_tax_ids", "line_tax_subtotals", "line_tax_totals");
+  }
+  if (lineItemsTouched) {
+    requireLineData(ctx, order, needed);
+    if (!Array.isArray(order.coupon_codes)) missingOrderData(ctx, "coupon_codes");
+  }
+  if (shippingMethod && !(Array.isArray(order.shipping_line_id) && order.shipping_line_id.every((id: unknown) => typeof id === "number"))) missingOrderData(ctx, "shipping_line_id");
+
   const existing: Row[] = Array.isArray(order.line_items) ? order.line_items : [];
   const currentCoupons: string[] = (Array.isArray(order.coupon_lines) ? order.coupon_lines : []).map((c: Row) => c?.code).filter((c: unknown): c is string => typeof c === "string" && c !== "");
   // coupon_code "" haalt de kortingscodes weg; niet meegegeven = laten staan
@@ -70,11 +83,11 @@ export default async function updateOrder(args: Row, ctx: any) {
     wanted.set(id, want);
   });
 
-  const lineItemsTouched = lines.length > 0 || orderDiscount !== undefined || couponArg !== undefined;
   const changes: LineChange[] = [];
   if (lineItemsTouched) {
-    for (const line of existing) {
+    for (const [at, line] of existing.entries()) {
       const want = wanted.get(Number(line.id));
+      if (want || orderDiscount !== undefined || coupons.length || couponArg === "") requireLineData(ctx, order, needed, at);
       const change = planLine(
         order,
         line,

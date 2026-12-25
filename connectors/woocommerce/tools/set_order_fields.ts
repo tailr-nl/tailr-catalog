@@ -1,4 +1,4 @@
-import { hasFields, orderFromLines, parseFieldValues, posInt, settings, summarize, type Row } from "./lib/orders";
+import { hasFields, LINE_IDS, orderFromLines, parseFieldValues, posInt, requireLineData, settings, summarize, type Row } from "./lib/orders";
 
 const MAX_LINES = 50;
 
@@ -30,11 +30,13 @@ export default async function setOrderFields(args: Row, ctx: any) {
     if (e?.status === 404) ctx.fail("not_found", `No order with id ${orderId}`);
     throw e;
   }
+  if (wanted.length) requireLineData(ctx, order, LINE_IDS);
   const existing: Row[] = Array.isArray(order.line_items) ? order.line_items : [];
   const seen = new Set<number>();
   const lineItems = wanted.map((w, i) => {
     const line = existing.find((l) => Number(l.id) === w.line_id);
     if (!line) ctx.fail("not_found", `lines[${i}]: this order has no line with line_id ${w.line_id} (regel_id in get_order_line_fields)`);
+    requireLineData(ctx, order, LINE_IDS, existing.indexOf(line!));
     if (seen.has(w.line_id)) ctx.fail("invalid_input", `lines[${i}]: the same order line is listed twice`);
     seen.add(w.line_id);
     return { id: w.line_id, ...(Number(line!.product_id) > 0 ? { product_id: Number(line!.product_id) } : {}), ...(Number(line!.variation_id) > 0 ? { variation_id: Number(line!.variation_id) } : {}), meta_data: w.meta };

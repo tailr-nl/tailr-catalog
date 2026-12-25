@@ -154,6 +154,46 @@ assert.equal(s.last().method, "POST");
 assert.deepEqual(s.last().body, { meta_data: [{ key: "_maker", value: "Ann" }] });
 noPii(s.seen);
 
+// --- Geeft get_order_lines een nodig gegeven niet (de beheerder verbergt het), dan wordt er niets geschreven
+const without = (field: string, value?: unknown) => {
+  const m = shop();
+  const lines = m.calls.get_order_lines!;
+  m.calls.get_order_lines = async (args: any) => {
+    const { [field]: _gone, ...rest } = await lines(args);
+    return value === undefined ? rest : { ...rest, [field]: value };
+  };
+  return m;
+};
+const refusesUpdate = async (field: string, change: Record<string, unknown>, value?: unknown) => {
+  s = without(field, value);
+  await fails(updateOrder({ order_id: 5, ...change }, s.ctx), "connection_misconfigured", new RegExp(`no usable ${field} `));
+  assert.ok(s.requests.every((q) => q.method === "GET"), `${field}: schrijft toch`);
+};
+const newPrice = { lines: [{ line_id: 11, price: "60.50" }] }, newQuantity = { lines: [{ line_id: 11, quantity: 3 }] };
+for (const field of ["line_id", "line_product_id", "line_variation_id", "line_quantity", "line_subtotal", "line_total", "coupon_codes"]) {
+  for (const change of [newPrice, newQuantity, { discount_percent: 10 }, { coupon_code: "" }]) await refusesUpdate(field, change);
+}
+for (const field of ["prices_include_tax", "line_subtotal_tax", "line_tax_ids", "line_tax_subtotals", "line_tax_totals"]) await refusesUpdate(field, newPrice);
+await refusesUpdate("shipping_line_id", { shipping_method: { method_id: "flat_rate" } });
+// Niet even lang als de regels, leeg, of een schuilnaam in plaats van een getal
+for (const value of [[], [2, 3], [null], [""], ["Klant #K7Q2MX"]]) await refusesUpdate("line_quantity", newPrice, value);
+// Alleen als de regels echt veranderen: een opmerking of adres kan nog wel
+s = without("line_quantity");
+r = await updateOrder({ order_id: 5, customer_note: "Bel aan" }, s.ctx);
+assert.equal(r.gewijzigd, true);
+// Een leeg btw-bedrag van WooCommerce is gewoon 0
+s = without("line_tax_totals", [[""]]);
+assert.equal((await updateOrder({ order_id: 5, ...newPrice }, s.ctx)).gewijzigd, true);
+// Velden en maker op een regel: zonder variatie zou de regel het hoofdproduct krijgen
+for (const field of ["line_id", "line_product_id", "line_variation_id"]) {
+  s = without(field);
+  await fails(setFields({ order_id: 5, lines: [{ line_id: 11, fields: { maker: "Bob" } }] }, s.ctx), "connection_misconfigured");
+  await fails(setMaker({ order_id: 5, maker: "Bob", line_ids: [11] }, s.ctx), "connection_misconfigured");
+  assert.ok(s.requests.every((q) => q.method === "GET"));
+  // Alleen op de bestelling zelf: daar zijn de regels niet voor nodig
+  assert.equal((await setMaker({ order_id: 5, maker: "Bob" }, s.ctx)).gewijzigd, true);
+}
+
 // --- create_order: alleen de velden die zijn meegegeven
 s = shop();
 r = await createOrder({ billing: { city: "Elders" }, lines: [{ product_id: 12, quantity: 1, fields: { maker: "Bob" } }] }, s.ctx);

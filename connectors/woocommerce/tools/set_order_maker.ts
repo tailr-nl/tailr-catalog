@@ -1,4 +1,4 @@
-import { orderFromLines, parseFieldValues, posInt, settings, summarize, type Row } from "./lib/orders";
+import { LINE_IDS, orderFromLines, parseFieldValues, posInt, requireLineData, settings, summarize, type Row } from "./lib/orders";
 
 const MAX_LINES = 50;
 const FIELD = "maker";
@@ -42,10 +42,12 @@ export default async function setOrderMaker(args: Row, ctx: any) {
     if (e?.status === 404) ctx.fail("not_found", `No order with id ${orderId}`);
     throw e;
   }
+  if (lineIds.length) requireLineData(ctx, order, LINE_IDS);
   const existing: Row[] = Array.isArray(order.line_items) ? order.line_items : [];
   const lineItems = lineIds.map((id, i) => {
     const line = existing.find((l) => Number(l.id) === id);
     if (!line) ctx.fail("not_found", `line_ids[${i}]: this order has no line with line_id ${id} (regel_id in get_order_line_fields)`);
+    requireLineData(ctx, order, LINE_IDS, existing.indexOf(line!));
     return { id, ...(Number(line!.product_id) > 0 ? { product_id: Number(line!.product_id) } : {}), ...(Number(line!.variation_id) > 0 ? { variation_id: Number(line!.variation_id) } : {}), meta_data: lineMeta };
   });
 

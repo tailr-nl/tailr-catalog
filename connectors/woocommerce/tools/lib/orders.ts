@@ -383,6 +383,29 @@ export function orderFromLines(data: Row): Row {
   };
 }
 
+/** Nodig om een regel terug te schrijven: zonder variatie zou de regel het hoofdproduct krijgen. */
+export const LINE_IDS = ["line_id", "line_product_id", "line_variation_id"];
+
+/**
+ * Stopt vóór het schrijven als get_order_lines een gegeven niet geeft dat voor de wijziging nodig is, bijvoorbeeld
+ * omdat de beheerder dat veld verbergt. Zonder deze controle zou een ontbrekend aantal of bedrag als 0 tellen.
+ * Een lijst moet er zijn en even lang zijn als de lijst met regels; `at` controleert ook de waarde van die regel.
+ * Bij de btw per tarief geeft WooCommerce soms een leeg bedrag: dat is 0.
+ */
+export function requireLineData(ctx: any, order: Row, columns: string[], at?: number): void {
+  const count = Array.isArray(order.line_id) ? order.line_id.length : -1;
+  const number = (v: unknown): boolean => (typeof v === "number" || (typeof v === "string" && v.trim() !== "")) && Number.isFinite(Number(v));
+  for (const column of columns) {
+    const list: unknown = order[column];
+    const usable = Array.isArray(list) && list.length === count && (at === undefined || (column.startsWith("line_tax_") ? Array.isArray(list[at]) && list[at].every((v: unknown) => v === null || v === undefined || v === "" || number(v)) : number(list[at])));
+    if (!usable) missingOrderData(ctx, column);
+  }
+}
+
+export function missingOrderData(ctx: any, field: string): never {
+  return ctx.fail("connection_misconfigured", `Nothing was changed: get_order_lines gives no usable ${field} for this order, and the change needs it. An administrator may have hidden this field for the AI.`);
+}
+
 /**
  * De bestelling voor de AI: bedragen, regels en verzending, zonder gegevens van de klant. Van de eigen velden van
  * de shop alleen wat deze aanroep heeft gezet (written), met de waarde die de shop daarna heeft.
