@@ -2856,7 +2856,7 @@
     "Turns off two-factor authentication for this user, unlinks their Microsoft and Google accounts and signs them out everywhere. They must set it up again. Without a password they also need a password link.": "Zet tweestapsverificatie uit voor deze gebruiker, ontkoppelt de Microsoft- en Google-accounts en logt de gebruiker overal uit. Die moet tweestapsverificatie daarna opnieuw instellen. Zonder wachtwoord is ook een wachtwoordlink nodig.",
     "Not usable yet: these permissions do not cover everything this function uses.": "Nog niet bruikbaar: deze rechten dekken niet alles wat deze functie gebruikt.",
     "{name} is off for everyone. Make it available under Access for {connection}.": "{name} staat uit voor iedereen. Maak de functie beschikbaar onder Toegang van {connection}.",
-    "{name} is not available right now. Check the linked connection.": "{name} is nu niet beschikbaar. Controleer de gekoppelde koppeling.",
+    "{name} is not available right now. Check the linked connection.": "{name} is nu niet beschikbaar. Controleer de koppeling waar die functie bij hoort.",
     "The request {name} needs the level {level} on {connection}. Raise the default level of this role there.": "Het verzoek {name} heeft het niveau {level} nodig op {connection}. Zet het standaardniveau van deze rol daar hoger.",
     "The request {name} needs the level {level} on {connection}. Raise the level there, or set this function to Allow.": "Het verzoek {name} heeft het niveau {level} nodig op {connection}. Zet het niveau daar hoger, of zet deze functie op Toestaan.",
     "The request {name} needs the level {level}. Set this function to Allow.": "Het verzoek {name} heeft het niveau {level} nodig. Zet deze functie op Toestaan.",
