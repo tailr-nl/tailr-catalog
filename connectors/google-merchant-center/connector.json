@@ -35,7 +35,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "google-merchant-center",
   "name": "Google Merchant Center",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "maturity": "beta",
   "description": {
     "en": "Google Merchant Center (Merchant API v1), read only: products with their status per destination, disapprovals with the reason and fix, a summary per status and country, and clicks and impressions from the free listings per product or per day.",
@@ -68,7 +68,12 @@
       "required": false,
       "pattern": "^[0-9]+$",
       "patternHint": "Alleen het nummer van het account, bijv. 123456789",
-      "chooseWith": "list_accounts"
+      "chooseWith": "list_accounts",
+      "chooseFrom": {
+        "items": "accounts[]",
+        "value": "accountId",
+        "label": "accountName"
+      }
     }
   ],
   "setup": {

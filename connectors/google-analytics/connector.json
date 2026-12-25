@@ -72,7 +72,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "google-analytics",
   "name": "Google Analytics 4",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": {
     "en": "Reports from Google Analytics 4: visitors, sessions, sources, pages, key events and revenue over any period, realtime visitors, pivot tables, a search through all dimensions and metrics, the setup of the property: key events, custom dimensions, data streams and data retention, and Google's alpha APIs: funnels, annotations, audiences, channel groups and quota.",
     "nl": "Rapporten uit Google Analytics 4: bezoekers, sessies, bronnen, pagina’s, key events en omzet over elke periode, realtime bezoekers, draaitabellen, zoeken in alle dimensies en metrics, de inrichting van de property: key events, eigen dimensies, gegevensstromen en bewaartermijn, en de alpha-API’s van Google: trechters, annotaties, doelgroepen, kanaalgroepen en quota."
@@ -110,7 +110,13 @@
       "required": false,
       "pattern": "^[0-9]+$",
       "patternHint": "Alleen het nummer van de property, zonder properties/",
-      "chooseWith": "list_properties"
+      "chooseWith": "list_properties",
+      "chooseFrom": {
+        "items": "accountSummaries[].propertySummaries[]",
+        "value": "property",
+        "label": "displayName",
+        "stripPrefix": "properties/"
+      }
     }
   ],
   "setup": {

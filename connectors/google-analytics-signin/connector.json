@@ -72,7 +72,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "google-analytics-signin",
   "name": "Google Analytics 4 (sign in)",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "variantOf": "google-analytics",
   "variantTitle": {
     "en": "Sign in with your own Google account",
@@ -124,7 +124,13 @@
       "required": false,
       "pattern": "^[0-9]+$",
       "patternHint": "Alleen het nummer van de property, zonder properties/",
-      "chooseWith": "list_properties"
+      "chooseWith": "list_properties",
+      "chooseFrom": {
+        "items": "accountSummaries[].propertySummaries[]",
+        "value": "property",
+        "label": "displayName",
+        "stripPrefix": "properties/"
+      }
     }
   ],
   "setup": {

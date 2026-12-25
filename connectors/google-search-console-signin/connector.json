@@ -52,7 +52,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "google-search-console-signin",
   "name": "Google Search Console (sign in)",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "variantOf": "google-search-console",
   "variantTitle": {
     "en": "Sign in with your own Google account",
@@ -102,7 +102,11 @@
       },
       "secret": false,
       "required": false,
-      "chooseWith": "list_sites"
+      "chooseWith": "list_sites",
+      "chooseFrom": {
+        "items": "siteEntry[]",
+        "value": "siteUrl"
+      }
     }
   ],
   "setup": {
