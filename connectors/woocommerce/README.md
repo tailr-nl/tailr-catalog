@@ -36,7 +36,7 @@ Zijn er eigen prijzen of een korting, dan doet `create_order` twee verzoeken: ee
 
 ## Een concept aanpassen
 
-`update_order` wijzigt prijs, aantal en korting per regel, de kortingscode, de verzendmethode, de klantgegevens (`billing`, `shipping`: alleen de meegegeven velden) en de opmerking van de klant (`customer_note`). Klantgegevens komen niet terug in het antwoord; `klantgegevens_gezet` noemt alleen welke velden zijn gezet. Dat kan alleen zolang de bestelling op `pending` of `on-hold` staat, net als in WooCommerce zelf, of op een ingestelde conceptstatus: daarna is er betaald. Producten toevoegen of weghalen kan niet; maak dan een nieuw concept en annuleer het oude.
+`update_order` wijzigt prijs, aantal en korting per regel, de kortingscode, de verzendmethode, de klantgegevens (`billing`, `shipping`: alleen de meegegeven velden) en de opmerking van de klant (`customer_note`). Klantgegevens komen niet terug in het antwoord; `klantgegevens_gezet` noemt alleen welke velden zijn gezet. Geef je `billing` zonder `shipping`, dan wordt het factuuradres ook het verzendadres als de bestelling zeker nog geen verzendadres heeft: in het antwoord van WooCommerce op de wijziging zijn alle velden ervan er, en leeg. Dan volgt een tweede `PUT`. Is het niet zeker (er staat alleen een naam of land, of er ontbreekt een veld), dan blijft het verzendadres staan en meldt `waarschuwingen` dat. Aanpassen kan alleen zolang de bestelling op `pending` of `on-hold` staat, net als in WooCommerce zelf, of op een ingestelde conceptstatus: daarna is er betaald. Producten toevoegen of weghalen kan niet; maak dan een nieuw concept en annuleer het oude.
 
 ## Terugbetalingen
 
@@ -78,7 +78,8 @@ Plugins zetten eigen gegevens op een bestelling of op een regel: wie het product
 
 `order` zijn velden op de bestelling, `line` velden op een regel. Hooguit 30 per soort.
 
-- `get_order_line_fields` toont de velden op de regels van één bestelling, en welke velden er zijn (ook op de bestelling zelf). De AI ziet de waarden van velden op de bestelling zelf niet.
+- `get_order_line_fields` toont de velden op de regels van één bestelling, en welke velden er zijn (ook op de bestelling zelf). De AI ziet de waarden van velden op de bestelling zelf niet. De functie leest via `get_order` en telt dus mee voor de daglimiet en het inzagelog daarvan.
+- `create_order`, `set_order_fields` en `set_order_maker` geven in `velden` alleen terug wat die aanroep heeft gezet, met de waarde die de shop daarna heeft. `update_order` geeft geen eigen velden terug. Dat geldt ook voor apps; alle velden lezen kan met `get_order_fields`.
 - `get_order_fields` toont ook de velden op de bestelling zelf. Alleen voor dashboards, tools en apps (API).
 - `list_orders_with_fields` (ook alleen API) geeft dat voor een hele lijst bestellingen in één aanroep per pagina: de eigen velden, de regels met bedragen, btw en productfoto (`afbeelding`), de verzendmethode (`verzending`, bijv. `local_pickup` voor afhalen), en de datums van betalen en afronden (`betaald`, `afgerond`), zonder klantgegevens. Dezelfde filters als `list_orders` (`status` mag meerdere statussen met komma's bevatten); `meer` zegt of er een volgende pagina is. Bedoeld voor een planning of rapport, in plaats van `get_order_fields` of `get_order` per bestelling.
 - `set_order_fields` zet schrijfbare velden, bij elke status. Bedragen en aantallen veranderen niet. WooCommerce rekent de bestelling wel opnieuw door als er velden op regels worden gezet, en een plugin kan op de nieuwe waarde reageren; verandert daardoor het totaal of de status, dan staat dat in het antwoord.
@@ -270,7 +271,7 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 | Functie | Mag |
 | --- | --- |
 | `create_order` | `POST /orders`, `PUT /orders/*`, `GET /customers/*` |
-| `update_order` | `PUT /orders/*`; leest via `get_order_lines`, en via `get_order` of er al een verzendadres is |
+| `update_order` | `PUT /orders/*`; leest via `get_order_lines` |
 | `list_shipping_options` | `GET /shipping/zones`, `GET /shipping/zones/*/methods` |
 | `get_product` | `GET /products/*`, `GET /products`, `GET /kph/productfotos` |
 | `list_product_reviews` | `GET /products/reviews` |

@@ -1,4 +1,4 @@
-import { hasFields, parseFieldValues, posInt, settings, summarize, type Row } from "./lib/orders";
+import { hasFields, orderFromLines, parseFieldValues, posInt, settings, summarize, type Row } from "./lib/orders";
 
 const MAX_LINES = 50;
 
@@ -25,7 +25,7 @@ export default async function setOrderFields(args: Row, ctx: any) {
 
   let order: Row;
   try {
-    order = (await ctx.call("get_order_lines", { id: orderId })) ?? {};
+    order = orderFromLines((await ctx.call("get_order_lines", { id: orderId })) ?? {});
   } catch (e: any) {
     if (e?.status === 404) ctx.fail("not_found", `No order with id ${orderId}`);
     throw e;
@@ -50,5 +50,5 @@ export default async function setOrderFields(args: Row, ctx: any) {
   const after = typeof updated.total === "string" ? updated.total : null;
   if (before !== null && after !== null && before !== after) warnings.push(`The order total changed from ${before.slice(0, 30)} to ${after.slice(0, 30)}: WooCommerce recalculated the order when the lines were saved. Tell the user.`);
   if (typeof order.status === "string" && typeof updated.status === "string" && order.status !== updated.status) warnings.push(`The status changed from ${order.status.slice(0, 40)} to ${updated.status.slice(0, 40)}: a plugin of the shop reacted to the new value. Tell the user.`);
-  return { ...summarize(updated, warnings, cfg), gewijzigd: true };
+  return { ...summarize(updated, warnings, cfg, { order: orderFields, lines: new Map(wanted.map((w) => [w.line_id, w.meta])) }), gewijzigd: true };
 }

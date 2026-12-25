@@ -102,6 +102,7 @@ export default async function createOrder(args: Row, ctx: any) {
   if (orderFields.length) update.meta_data = orderFields;
   if (withCoupon) update.coupon_lines = [{ code: coupon }];
   // Mislukt dit verzoek, dan meldt Tailr Core zelf dat de bestelling al is aangemaakt (completed_writes)
+  const written = { order: orderFields, lines: new Map(made.flatMap((l, i) => (lineFields[i]?.length ? [[Number(l.id), lineFields[i]!] as const] : []))) };
   const final: Row = (await ctx.request({ method: "PUT", path: `/orders/${created.id}`, body: update })).data ?? {};
-  return { ...summarize(final, warnings, cfg), ...(needsPrices ? { prijzen_toegepast: true } : {}) };
+  return { ...summarize(final, warnings, cfg, written), ...(needsPrices ? { prijzen_toegepast: true } : {}) };
 }

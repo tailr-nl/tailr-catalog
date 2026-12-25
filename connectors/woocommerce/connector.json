@@ -37,8 +37,8 @@
       }
     ],
     "whatsNew": {
-      "en": "AI can read order lines and amounts for one order or a whole list, and the shop's own fields per order line. The full lists with the shop's own fields are now for dashboards, tools and apps.",
-      "nl": "De AI kan regels en bedragen van één bestelling of een hele lijst lezen, en de eigen velden van de shop per regel. De volledige overzichten met eigen velden zijn nu voor dashboards, tools en apps."
+      "nl": "De AI leest regels en bedragen van één bestelling of een hele lijst met get_order_lines en list_orders_with_lines, en de eigen velden van de shop per regel met get_order_line_fields. De AI kan waarden van eigen velden op de bestelling zelf niet meer lezen, en eigen velden van veel bestellingen niet meer in één keer; get_order_fields en list_orders_with_fields zijn nu voor dashboards, tools en apps. Het antwoord van functies die schrijven toont alleen de eigen velden die zijn gezet. get_order_line_fields leest via get_order en telt dus mee voor de daglimiet en het inzagelog daarvan. Mag een rol of app alleen losse functies, geef dan ook get_order_lines voor update_order, set_order_fields en set_order_maker, en get_order voor get_order_line_fields.",
+      "en": "AI reads lines and amounts of one order or a whole list with get_order_lines and list_orders_with_lines, and the shop's own fields per line with get_order_line_fields. AI can no longer read values of own fields on the order itself, or own fields of many orders in one go; get_order_fields and list_orders_with_fields are now for dashboards, tools and apps. The answer of functions that write shows only the own fields that were set. get_order_line_fields reads through get_order, so it counts towards the daily limit and the disclosure log of that function. If a role or app may only use separate functions, also allow get_order_lines for update_order, set_order_fields and set_order_maker, and get_order for get_order_line_fields."
     }
   },
   "$schema": "../../schemas/connector.json",
@@ -244,7 +244,7 @@
         "nl": "Bestellingen met de regels, bedragen, btw en verzendmethode, zonder klantgegevens.",
         "en": "Orders with their lines, amounts, tax and shipping method, without customer details."
       },
-      "description": "Bestellingen, nieuwste eerst, met per bestelling de regels (product, aantal, total en total_tax per regel), de verzending (method_id, bijv. local_pickup voor afhalen), datum, betaald, afgerond, totaal, btw, valuta, betaalmethode, herkomst en land. Voor een rapport over meerdere bestellingen: één aanroep per pagina in plaats van get_order per bestelling. Dezelfde filters als list_orders. Geen gegevens van de klant en geen eigen velden van de shop; die laatste geeft get_order_line_fields per bestelling.",
+      "description": "Bestellingen, nieuwste eerst, met datum, betaald, afgerond, totaal, btw, valuta, betaalmethode, herkomst en land, en per bestelling de regels en de verzending. Per veld een lijst: plaats n in elke lijst die met regel_ begint hoort bij regel n (naam, aantal, subtotaal en totaal exclusief btw, btw); zo ook verzending_ (verzending_methode is bijv. local_pickup voor afhalen). Voor een rapport over meerdere bestellingen: één aanroep per pagina in plaats van get_order per bestelling. Dezelfde filters als list_orders. Geen gegevens van de klant en geen eigen velden van de shop; die laatste geeft get_order_line_fields per bestelling.",
       "level": "read",
       "method": "GET",
       "path": "/orders",
@@ -281,13 +281,6 @@
         }
       },
       "transform": {
-        "exclude": [
-          "line_items.meta_data",
-          "line_items.image",
-          "line_items.taxes",
-          "shipping_lines.meta_data",
-          "shipping_lines.taxes"
-        ],
         "select": {
           "id": "id",
           "nummer": "number",
@@ -301,8 +294,19 @@
           "betaalmethode": "payment_method_title",
           "herkomst": "created_via",
           "land": "billing.country",
-          "verzending": "shipping_lines",
-          "regels": "line_items"
+          "verzending_methode": "shipping_lines.method_id",
+          "verzending_titel": "shipping_lines.method_title",
+          "verzending_kosten": "shipping_lines.total",
+          "verzending_btw": "shipping_lines.total_tax",
+          "regel_id": "line_items.id",
+          "regel_product_id": "line_items.product_id",
+          "regel_variatie_id": "line_items.variation_id",
+          "regel_sku": "line_items.sku",
+          "regel_naam": "line_items.name",
+          "regel_aantal": "line_items.quantity",
+          "regel_subtotaal": "line_items.subtotal",
+          "regel_totaal": "line_items.total",
+          "regel_btw": "line_items.total_tax"
         },
         "onError": "fail"
       }
@@ -480,7 +484,7 @@
         "nl": "De regels, verzending, kortingscodes en bedragen van één bestelling, zonder klantgegevens.",
         "en": "The lines, shipping, coupons and amounts of one order, without customer details."
       },
-      "description": "Eén bestelling met regels (id = regel_id, product, aantal, bedragen), verzendregels, kortingscodes, btw en totalen. Zonder naam, adres, e-mail, telefoon, opmerking en eigen velden: zie get_order voor de klant (schuilnaam) en get_order_line_fields voor de eigen velden per regel.",
+      "description": "Eén bestelling met regels, verzendregels, kortingscodes, btw en totalen. Per veld een lijst: plaats n in elke lijst die met line_ begint hoort bij regel n (line_id = regel_id); zo ook shipping_ en tax_. Bedragen per regel zijn exclusief btw, line_total_tax is de btw. Alleen deze vaste velden, geen gegevens van de klant: zie get_order voor de klant (schuilnaam) en get_order_line_fields voor de eigen velden per regel.",
       "level": "read",
       "method": "GET",
       "path": "/orders/{id}",
@@ -494,19 +498,11 @@
       },
       "cacheTtlSeconds": 0,
       "transform": {
-        "exclude": [
-          "line_items.meta_data",
-          "line_items.image",
-          "shipping_lines.meta_data",
-          "coupon_lines.meta_data",
-          "tax_lines.meta_data"
-        ],
         "select": {
           "id": "id",
           "number": "number",
           "status": "status",
           "created_via": "created_via",
-          "customer_id": "customer_id",
           "currency": "currency",
           "prices_include_tax": "prices_include_tax",
           "total": "total",
@@ -515,10 +511,27 @@
           "shipping_total": "shipping_total",
           "billing_country": "billing.country",
           "shipping_country": "shipping.country",
-          "line_items": "line_items",
-          "shipping_lines": "shipping_lines",
-          "coupon_lines": "coupon_lines",
-          "tax_lines": "tax_lines"
+          "line_id": "line_items.id",
+          "line_product_id": "line_items.product_id",
+          "line_variation_id": "line_items.variation_id",
+          "line_name": "line_items.name",
+          "line_quantity": "line_items.quantity",
+          "line_subtotal": "line_items.subtotal",
+          "line_subtotal_tax": "line_items.subtotal_tax",
+          "line_total": "line_items.total",
+          "line_total_tax": "line_items.total_tax",
+          "line_tax_ids": "line_items.taxes.id",
+          "line_tax_subtotals": "line_items.taxes.subtotal",
+          "line_tax_totals": "line_items.taxes.total",
+          "shipping_line_id": "shipping_lines.id",
+          "shipping_method_id": "shipping_lines.method_id",
+          "shipping_method_title": "shipping_lines.method_title",
+          "shipping_line_total": "shipping_lines.total",
+          "shipping_line_total_tax": "shipping_lines.total_tax",
+          "coupon_codes": "coupon_lines.code",
+          "tax_rate_id": "tax_lines.rate_id",
+          "tax_rate_percent": "tax_lines.rate_percent",
+          "tax_compound": "tax_lines.compound"
         },
         "onError": "fail"
       }
@@ -1364,7 +1377,7 @@
         "nl": "Maakt een bestelling als concept, met eigen prijzen, korting en verzendmethode; de klant krijgt nog niets.",
         "en": "Creates an order as a draft, with your own prices, a discount and a shipping method; the customer receives nothing yet."
       },
-      "description": "Maakt een nieuwe bestelling als concept: status pending (wacht op betaling), niet betaald. Met status kies je een andere conceptstatus van de shop, als de beheerder die heeft ingesteld (zie list_order_statuses, concept_statussen). WooCommerce stuurt de klant dan niets; dat gebeurt pas na update_order_status. Klant: customer_id uit list_customers (adres en e-mail neemt Tailr Core zelf over uit WooCommerce, jij ziet ze niet), of billing voor een nieuwe klant. lines: per product product_id en quantity, optioneel price (eigen prijs per stuk, in de vorm van list_products: met of zonder btw zoals de shop is ingesteld) en discount_percent. discount_percent op de bestelling geldt voor alle regels. coupon_code is een bestaande kortingscode uit WooCommerce; niet samen met discount_percent. shipping_method: zie list_shipping_options; cost is exclusief btw. Het antwoord geeft de regels, btw en het totaal inclusief btw, zonder klantgegevens: laat het totaal aan de gebruiker zien. fields en lines[].fields zetten eigen velden van de shop (zie get_order_line_fields, beschikbare_velden). Aanpassen daarna: update_order. Geeft de functie een fout met completed_writes (POST /orders), dan bestaat het concept al, mogelijk nog zonder de eigen prijzen of korting: zoek hem met list_orders (status pending), zet de prijzen erop met update_order en maak hem niet opnieuw.",
+      "description": "Maakt een nieuwe bestelling als concept: status pending (wacht op betaling), niet betaald. Met status kies je een andere conceptstatus van de shop, als de beheerder die heeft ingesteld (zie list_order_statuses, concept_statussen). WooCommerce stuurt de klant dan niets; dat gebeurt pas na update_order_status. Klant: customer_id uit list_customers (adres en e-mail neemt Tailr Core zelf over uit WooCommerce, jij ziet ze niet), of billing voor een nieuwe klant. lines: per product product_id en quantity, optioneel price (eigen prijs per stuk, in de vorm van list_products: met of zonder btw zoals de shop is ingesteld) en discount_percent. discount_percent op de bestelling geldt voor alle regels. coupon_code is een bestaande kortingscode uit WooCommerce; niet samen met discount_percent. shipping_method: zie list_shipping_options; cost is exclusief btw. Het antwoord geeft de regels, btw en het totaal inclusief btw, zonder klantgegevens: laat het totaal aan de gebruiker zien. fields en lines[].fields zetten eigen velden van de shop (zie get_order_line_fields, beschikbare_velden). velden in het antwoord zijn alleen de velden die je hebt gezet. Aanpassen daarna: update_order. Geeft de functie een fout met completed_writes (POST /orders), dan bestaat het concept al, mogelijk nog zonder de eigen prijzen of korting: zoek hem met list_orders (status pending), zet de prijzen erop met update_order en maak hem niet opnieuw.",
       "version": "0.2.0",
       "level": "write",
       "file": "tools/create_order.ts",
@@ -1582,13 +1595,12 @@
         "nl": "Past prijs, aantal, korting, verzendmethode, klantgegevens of de opmerking aan van een bestelling die nog niet betaald is.",
         "en": "Changes the price, quantity, discount, shipping method, customer details or note of an order that is not paid yet."
       },
-      "description": "Past een bestelling aan die nog op pending of on-hold staat, of op een conceptstatus van de shop (andere statussen worden geweigerd; zie list_order_statuses). lines: per bestaande regel (line_id of product_id) een nieuwe price per stuk (in de vorm van de shop), quantity of discount_percent. discount_percent op de bestelling geldt voor alle regels. coupon_code zet een kortingscode (vervangt de bestaande); coupon_code \"\" haalt kortingscodes weg. shipping_method vervangt de verzendmethode of voegt hem toe; cost is exclusief btw. billing en shipping zetten de klantgegevens (naam, adres, e-mail, telefoon): alleen de velden die je meegeeft veranderen, en alleen met gegevens die de gebruiker zelf noemt. Heeft de bestelling nog geen verzendadres, dan wordt het factuuradres ook het verzendadres. customer_note zet de opmerking van de klant (zichtbaar voor de klant); \"\" haalt hem weg. Producten toevoegen of weghalen kan hier niet. Het antwoord geeft de nieuwe regels en het nieuwe totaal inclusief btw (totaal_was = het oude), zonder klantgegevens: klantgegevens_gezet noemt alleen welke velden zijn gezet.",
+      "description": "Past een bestelling aan die nog op pending of on-hold staat, of op een conceptstatus van de shop (andere statussen worden geweigerd; zie list_order_statuses). lines: per bestaande regel (line_id of product_id) een nieuwe price per stuk (in de vorm van de shop), quantity of discount_percent. discount_percent op de bestelling geldt voor alle regels. coupon_code zet een kortingscode (vervangt de bestaande); coupon_code \"\" haalt kortingscodes weg. shipping_method vervangt de verzendmethode of voegt hem toe; cost is exclusief btw. billing en shipping zetten de klantgegevens (naam, adres, e-mail, telefoon): alleen de velden die je meegeeft veranderen, en alleen met gegevens die de gebruiker zelf noemt. Heeft de bestelling nog geen verzendadres, dan wordt het factuuradres ook het verzendadres. Is dat niet zeker, dan blijft het verzendadres staan en zegt waarschuwingen dat. customer_note zet de opmerking van de klant (zichtbaar voor de klant); \"\" haalt hem weg. Producten toevoegen of weghalen kan hier niet. Het antwoord geeft de nieuwe regels en het nieuwe totaal inclusief btw (totaal_was = het oude), zonder klantgegevens: klantgegevens_gezet noemt alleen welke velden zijn gezet.",
       "version": "0.4.0",
       "level": "write",
       "file": "tools/update_order.ts",
       "uses": [
-        "get_order_lines",
-        "get_order"
+        "get_order_lines"
       ],
       "requests": [
         {
@@ -2016,7 +2028,7 @@
         "nl": "Zet eigen velden van de shop op een bestelling of op regels, bijvoorbeeld wie het product maakt.",
         "en": "Sets the shop's own fields on an order or its lines, for example who makes the product."
       },
-      "description": "Zet eigen velden van de shop op een bestelling (fields) of op regels (lines: [{ line_id, fields }]; line_id is regel_id uit get_order_line_fields). Alleen velden die de beheerder schrijfbaar heeft gemaakt, met de waarden uit beschikbare_velden; \"\" maakt een veld leeg. Kan bij elke status. Bedragen en aantallen veranderen niet; een plugin van de shop kan wel op de nieuwe waarde reageren (bijv. de status terugzetten): het antwoord meldt het in waarschuwingen als het totaal of de status is veranderd.",
+      "description": "Zet eigen velden van de shop op een bestelling (fields) of op regels (lines: [{ line_id, fields }]; line_id is regel_id uit get_order_line_fields). Alleen velden die de beheerder schrijfbaar heeft gemaakt, met de waarden uit beschikbare_velden; \"\" maakt een veld leeg. Kan bij elke status. Bedragen en aantallen veranderen niet; een plugin van de shop kan wel op de nieuwe waarde reageren (bijv. de status terugzetten): het antwoord meldt het in waarschuwingen als het totaal of de status is veranderd. velden in het antwoord zijn alleen wat deze aanroep heeft gezet.",
       "version": "0.2.0",
       "level": "write",
       "file": "tools/set_order_fields.ts",
@@ -2089,7 +2101,7 @@
         "nl": "Zet alleen het veld maker op een bestelling of op regels.",
         "en": "Sets only the maker field on an order or its lines."
       },
-      "description": "Zet alleen het eigen veld maker van de shop: op de bestelling, of op regels (line_ids; regel_id uit get_order_line_fields). Zonder line_ids op de bestelling; met line_ids alleen op die regels, tenzij order: true. Alleen als de beheerder maker schrijfbaar heeft gemaakt (EXTRA_FIELDS), met een waarde uit beschikbare_velden; \"\" maakt het veld leeg. Kan bij elke status. Verder verandert er niets; een plugin van de shop kan wel op de nieuwe waarde reageren: het antwoord meldt het in waarschuwingen als het totaal of de status is veranderd. Voor andere velden: set_order_fields.",
+      "description": "Zet alleen het eigen veld maker van de shop: op de bestelling, of op regels (line_ids; regel_id uit get_order_line_fields). Zonder line_ids op de bestelling; met line_ids alleen op die regels, tenzij order: true. Alleen als de beheerder maker schrijfbaar heeft gemaakt (EXTRA_FIELDS), met een waarde uit beschikbare_velden; \"\" maakt het veld leeg. Kan bij elke status. Verder verandert er niets; een plugin van de shop kan wel op de nieuwe waarde reageren: het antwoord meldt het in waarschuwingen als het totaal of de status is veranderd. Voor andere velden: set_order_fields. velden in het antwoord zijn alleen wat deze aanroep heeft gezet.",
       "version": "0.2.0",
       "level": "write",
       "file": "tools/set_order_maker.ts",
