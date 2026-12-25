@@ -2853,6 +2853,26 @@
     "Link {name}": "{name} koppelen",
     "Link": "Koppelen",
     "Colleagues sign in with their work account. Only people you have invited can get in. The first time, they use the link in their invitation to choose a password, and then link their work account under My account. The email address must match.": "Collega's loggen in met hun werkaccount. Alleen mensen die je hebt uitgenodigd komen erin. De eerste keer kiezen ze via de link in hun uitnodiging een wachtwoord en koppelen ze daarna hun werkaccount onder Mijn account. Het e-mailadres moet overeenkomen.",
-    "Turns off two-factor authentication for this user, unlinks their Microsoft and Google accounts and signs them out everywhere. They must set it up again. Without a password they also need a password link.": "Zet tweestapsverificatie uit voor deze gebruiker, ontkoppelt de Microsoft- en Google-accounts en logt de gebruiker overal uit. Die moet tweestapsverificatie daarna opnieuw instellen. Zonder wachtwoord is ook een wachtwoordlink nodig."
+    "Turns off two-factor authentication for this user, unlinks their Microsoft and Google accounts and signs them out everywhere. They must set it up again. Without a password they also need a password link.": "Zet tweestapsverificatie uit voor deze gebruiker, ontkoppelt de Microsoft- en Google-accounts en logt de gebruiker overal uit. Die moet tweestapsverificatie daarna opnieuw instellen. Zonder wachtwoord is ook een wachtwoordlink nodig.",
+    "Not usable yet: these permissions do not cover everything this function uses.": "Nog niet bruikbaar: deze rechten dekken niet alles wat deze functie gebruikt.",
+    "{name} is off for everyone. Make it available under Access for {connection}.": "{name} staat uit voor iedereen. Maak de functie beschikbaar onder Toegang van {connection}.",
+    "{name} is not available right now. Check the linked connection.": "{name} is nu niet beschikbaar. Controleer de gekoppelde koppeling.",
+    "The request {name} needs the level {level} on {connection}. Raise the default level of this role there.": "Het verzoek {name} heeft het niveau {level} nodig op {connection}. Zet het standaardniveau van deze rol daar hoger.",
+    "The request {name} needs the level {level} on {connection}. Raise the level there, or set this function to Allow.": "Het verzoek {name} heeft het niveau {level} nodig op {connection}. Zet het niveau daar hoger, of zet deze functie op Toestaan.",
+    "The request {name} needs the level {level}. Set this function to Allow.": "Het verzoek {name} heeft het niveau {level} nodig. Zet deze functie op Toestaan.",
+    "{name} is set to None for this role. Choose {level} for that function on {connection}.": "{name} staat voor deze rol op Geen. Kies {level} voor die functie op {connection}.",
+    "This role gives no access to {name}. Choose {level} for that function on {connection}, or raise the default level there.": "Deze rol geeft geen toegang tot {name}. Kies {level} voor die functie op {connection}, of zet het standaardniveau daar hoger.",
+    "{name} is set to Always deny. Change it to Default or Allow.": "{name} staat op Altijd niet. Zet de functie op Standaard of Toestaan.",
+    "{name} needs the level {level}. Set that function to Allow on {connection}.": "{name} heeft het niveau {level} nodig. Zet die functie op Toestaan bij {connection}.",
+    "{name} needs the level {level} on {connection}. Raise the level there, or set that function to Allow.": "{name} heeft het niveau {level} nodig op {connection}. Zet het niveau daar hoger, of zet die functie op Toestaan.",
+    "{role}: not usable with this role alone. Another role can give the rest.": "{role}: niet bruikbaar met alleen deze rol. Een andere rol kan de rest geven.",
+    "The preview of what functions still need could not be calculated. The notes per function show the saved situation.": "Het voorbeeld van wat functies nog nodig hebben, kon niet worden berekend. De uitleg per functie toont de opgeslagen situatie.",
+    "{value} (not in the list)": "{value} (niet in de lijst)",
+    "Loading the list…": "Lijst laden…",
+    "The list could not be loaded: {error} The saved value stays in use.": "De lijst kon niet worden geladen: {error} De opgeslagen waarde blijft in gebruik.",
+    "The source returned no options. Check there that this connection has access, then try again. The saved value stays in use.": "De bron gaf geen keuzes terug. Controleer daar of deze koppeling toegang heeft en probeer het opnieuw. De opgeslagen waarde blijft in gebruik.",
+    "Enter another value…": "Andere waarde invullen…",
+    "Choose from the list": "Kiezen uit de lijst",
+    "An overview without a lookup field: only dashboards, tools and apps can call it, never the AI.": "Een overzicht zonder zoekveld: alleen dashboards, tools en apps kunnen het aanroepen, de AI nooit."
   }
 }
