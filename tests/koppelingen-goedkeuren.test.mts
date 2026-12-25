@@ -13,7 +13,7 @@ function setup(answer: (body: any, n: number) => { status: number; data: unknown
   const log = (...args: unknown[]) => void logs.push(args.map(String).join(" "));
   register({
     publicUrl: "https://core.example.nl",
-    migrate() {}, nav() {},
+    migrate() {}, nav() {}, texts() {},
     db: { all: () => [], get: () => undefined, run() {} },
     settings: { get: (k: string) => settings[k], set() {}, remove() {}, define() {} },
     log: { info: log, warn: log, error: log },
@@ -83,7 +83,7 @@ const BODY = { adapterId: "winkel", slug: "winkel", name: "Winkel", expectedRevi
   // Nergens anders de link of het geheim
   assert.equal(t.mails.length, 1);
   assert.match(t.mails[0], /^joep@example\.nl/);
-  assert.match(t.mails[0], /Maak het zelf af/);
+  assert.match(t.mails[0], /Finish it yourself[\s\S]*Maak het zelf af/);
   const elsewhere = JSON.stringify([result, t.mails, t.logs, block, (await t.status(JOEP)).body]);
   assert.doesNotMatch(elsewhere, /tok-1|complete-connection|zeer-geheim/);
 
@@ -209,7 +209,7 @@ const BODY = { adapterId: "winkel", slug: "winkel", name: "Winkel", expectedRevi
   const t = setup((_, n) => (n === 1 ? { status: 201, data: { id: "src_1" } } : { status: 400, data: { error: "Unknown source" } }));
   await t.ask("/api/admin/sources", { name: "Bron", repo: "a/b" });
   assert.deepEqual(await t.confirm("pp_1"), { status: 201, data: { id: "src_1" } });
-  assert.match(t.mails[0], /en uitgevoerd/);
+  assert.match(t.mails[0], /and carried out[\s\S]*en uitgevoerd/);
   assert.deepEqual(t.blocks(JOEP), []);
   await t.ask("/api/admin/sources", { name: "Bron", repo: "a/c" });
   await assert.rejects(t.confirm("pp_2"), /failed \(400\): Unknown source/);

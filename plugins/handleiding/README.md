@@ -1,47 +1,49 @@
-# Handleiding
+# Guide
 
-Een handleiding voor iedereen in je organisatie, onder *Handleiding* in het menu: wat je met Tailr Core kunt, de koppelingen waar de lezer bij kan met voorbeeldvragen, en bij wie hij terecht kan. Vroeger zat dit in de kern; nu is het een plugin, want het is inhoud en geen toegang.
+[Nederlands](https://github.com/tailr-nl/tailr-catalog/blob/main/plugins/handleiding/README.nl.md)
 
-## Wat het doet
+A guide for everyone in your organisation, under *Guide* in the menu: what you can do with Tailr Core, the connections the reader can access with example questions, and who to ask. This used to be part of Tailr Core itself; it is now a plugin, because it is content and not access.
 
-- **Standaardtekst per taal.** De plugin brengt een tekst mee in het Nederlands en het Engels (`content/handleiding.<taal>.md`). Een nieuwe versie van de plugin kan die tekst bijwerken.
-- **Aanpassen in markdown.** Op de pluginpagina, tabblad *Handleiding aanpassen* (via *Plugins → Geïnstalleerd* → *Beheren*), pas je de tekst per taal aan, met een voorbeeld ernaast. *Terug naar standaard* haalt je aanpassing weg.
-- **Na een update.** Is de standaardtekst veranderd sinds je hem aanpaste, dan zie je een melding met de verschillen per regel. Neem over wat je wilt en kies *Bekeken, mijn tekst houden*.
-- **Placeholders,** per lezer ingevuld:
+## What it does
 
-  | Placeholder | Wordt |
+- **Default text per language.** The plugin comes with a text in Dutch and English (`content/handleiding.<language>.md`). A new version of the plugin can update that text.
+- **Editing in markdown.** On the plugin page, *Edit guide* tab (through *Plugins → Installed* → *Manage*), you edit the text per language, with a preview next to it. *Back to default* removes your changes.
+- **After an update.** If the default text has changed since you edited it, you see a notice with the changes per line. Copy what you want and choose *Reviewed, keep my text*.
+- **Placeholders,** filled in for each reader:
+
+  | Placeholder | Becomes |
   | --- | --- |
-  | `{{organisatie}}` (`{{organisation}}`) | de naam van de organisatie uit het beheerscherm, anders "je organisatie" |
-  | `{{beheerder}}` (`{{admin}}`) | het contact uit het beheerscherm, anders de beheerders met hun e-mailadres |
-  | `{{koppelingen}}` (`{{connections}}`) | de koppelingen waar de lezer bij kan, met zijn niveau en tot twee voorbeeldvragen per koppeling |
+  | `{{organisation}}` (`{{organisatie}}`) | the name of the organisation from the settings, otherwise "your organisation" |
+  | `{{admin}}` (`{{beheerder}}`) | the contact from the settings, otherwise the administrators with their email address |
+  | `{{connections}}` (`{{koppelingen}}`) | the connections the reader can access, with their level and up to two example questions per connection |
 
-  `{{koppelingen}}` komt uit `api.users.tools`: precies wat de AI-tool van de lezer krijgt, met zijn rollen en uitzonderingen. Mijn functies en functies van plugins staan er niet in.
-- **Veilige opmaak.** De markdown gaat naar HTML met de omzetter van de kern (`api.markdown.render`): alle tekst ge-escaped, geen ruwe HTML, alleen veilige links.
-- **Op *Verbonden tools*** (in het menu onder je naam) staat een blok met een link naar de handleiding (plek `connect`).
+  `{{connections}}` comes from `api.users.tools`: exactly what the AI tool of the reader gets, with their roles and exceptions. My functions and functions of plugins are not included.
+- **Safe formatting.** The markdown is converted to HTML by Tailr Core (`api.markdown.render`): all text escaped, no raw HTML, only safe links.
+- ***Connected tools*** (in the menu under your name) has a block with a link to the guide (slot `connect`).
 
-## Voor de AI
+## For the AI
 
-De functie `handleiding__read` (niveau *lezen*) geeft de handleiding van de gebruiker in markdown, ingevuld met zijn eigen rechten. De AI krijgt in de MCP-instructies een regel wanneer hij hem leest (`api.help.instructions`).
+The function `handleiding__read` (level *read*) returns the user's guide in markdown, filled in with their own permissions. The MCP instructions have a line telling the AI when to read it (`api.help.instructions`).
 
-Geef rollen toegang onder **Toegang → Rechten**, rij *Handleiding*, niveau *Lezen*. Zonder dat recht ziet de AI de functie en de regel niet; de pagina in het menu werkt dan gewoon.
+Give roles access under **Access → Permissions**, row *Guide*, level *Read*. Without that permission the AI does not see the function or the line; the page in the menu still works.
 
-## Instellen
+## Setting up
 
-1. Installeer de plugin onder *Plugins → Beschikbaar* (of via *Aanbevolen plugins* in de welkomstwizard).
-2. Vul op het tabblad *Instellingen* van de pluginpagina de naam van de organisatie en het contact in, en pas op het tabblad *Handleiding aanpassen* de tekst aan als je wilt.
-3. Geef rollen eventueel toegang tot `handleiding__read` (zie hierboven).
+1. Install the plugin under *Plugins → Available* (or through *Recommended plugins* in the welcome wizard).
+2. Fill in the name of the organisation and the contact on the *Settings* tab of the plugin page, and edit the text on the *Edit guide* tab if you want.
+3. Give roles access to `handleiding__read` if you want (see above).
 
-Uitzetten (*Uitzetten* in het menu van de pluginpagina of van zijn rij op *Plugins → Geïnstalleerd*) haalt na de herstart het menu-item, het blok op *Verbonden tools* en de functie weg. De aangepaste tekst blijft bewaard (`tp_handleiding_texts`).
+Turning the plugin off (*Turn off* in the menu of the plugin page or of its row on *Plugins → Installed*) removes the menu item, the block on *Connected tools* and the function after the restart. The edited text is kept (`tp_handleiding_texts`).
 
 ## API
 
-| Route | Wie | Wat |
+| Route | Who | What |
 | --- | --- | --- |
-| `GET /api/p/handleiding/guide?locale=nl` | iedereen | `{ locale, markdown, html, customized, canEdit }` |
-| `GET /api/admin/p/handleiding/texts` | beheerder | per taal de tekst, de standaard en de verschillen |
-| `PUT /api/admin/p/handleiding/text/<taal>` | beheerder | `{ text }`: aanpassing opslaan |
-| `DELETE /api/admin/p/handleiding/text/<taal>` | beheerder | terug naar de standaard |
-| `POST /api/admin/p/handleiding/text/<taal>/accept-default` | beheerder | nieuwe standaard bekeken |
-| `POST /api/p/handleiding/preview` | beheerder | `{ text, locale }` → `{ html }`; een gewone route, zodat het voorbeeld niet in het auditlog komt |
+| `GET /api/p/handleiding/guide?locale=nl` | everyone | `{ locale, markdown, html, customized, canEdit }` |
+| `GET /api/admin/p/handleiding/texts` | administrator | per language the text, the default and the changes |
+| `PUT /api/admin/p/handleiding/text/<language>` | administrator | `{ text }`: save the edited text |
+| `DELETE /api/admin/p/handleiding/text/<language>` | administrator | back to the default |
+| `POST /api/admin/p/handleiding/text/<language>/accept-default` | administrator | new default reviewed |
+| `POST /api/p/handleiding/preview` | administrator | `{ text, locale }` → `{ html }`; a regular route, so the preview does not end up in the audit log |
 
-Test: `node scripts/e2e-handleiding.mjs` (start zelf een gateway).
+Test: `node scripts/e2e-handleiding.mjs` in Tailr Core (starts a gateway itself).

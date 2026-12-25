@@ -38,19 +38,21 @@ interface Meta {
   by: string;
 }
 
-const TEXTS_EN: Record<string, string> = {
-  "Mededeling": "Announcement",
-  "Een korte mededeling bovenaan elke pagina, voor iedereen of voor bepaalde rollen.": "A short announcement at the top of every page, for everyone or for certain roles.",
-  "Laden…": "Loading…",
-  "Voorbeeld": "Preview",
-  "Er staat nu geen mededeling.": "There is no announcement right now.",
-  "Te zien voor iedereen.": "Visible to everyone.",
-  "Te zien voor {n} rol(len).": "Visible to {n} role(s).",
-  "Tot en met {date}.": "Up to and including {date}.",
-  "Verlopen op {date}: niemand ziet hem nog.": "Expired on {date}: nobody sees it anymore.",
-  "De einddatum {date} klopt niet: niemand ziet de mededeling. Gebruik JJJJ-MM-DD, bijv. 2026-12-31.": "The end date {date} is not valid: nobody sees the announcement. Use YYYY-MM-DD, e.g. 2026-12-31.",
-  "{n} keer weggeklikt.": "Dismissed {n} times.",
-  "Bericht van {name}, {date}": "Message from {name}, {date}",
+const TEXTS_NL: Record<string, string> = {
+  "Only users can dismiss the announcement.": "Alleen gebruikers kunnen de mededeling sluiten.",
+  "This announcement cannot be dismissed.": "Deze mededeling kun je niet sluiten.",
+  "Announcement": "Mededeling",
+  "A short announcement at the top of every page, for everyone or for certain roles.": "Een korte mededeling bovenaan elke pagina, voor iedereen of voor bepaalde rollen.",
+  "Loading…": "Laden…",
+  "Preview": "Voorbeeld",
+  "There is no announcement right now.": "Er staat nu geen mededeling.",
+  "Visible to everyone.": "Te zien voor iedereen.",
+  "Visible to {n} role(s).": "Te zien voor {n} rol(len).",
+  "Up to and including {date}.": "Tot en met {date}.",
+  "Expired on {date}: nobody sees it anymore.": "Verlopen op {date}: niemand ziet hem nog.",
+  "The end date {date} is not valid: nobody sees the announcement. Use YYYY-MM-DD, e.g. 2026-12-31.": "De einddatum {date} klopt niet: niemand ziet de mededeling. Gebruik JJJJ-MM-DD, bijv. 2026-12-31.",
+  "Dismissed {n} times.": "{n} keer weggeklikt.",
+  "Message from {name}, {date}": "Bericht van {name}, {date}",
 };
 
 const today = () => {
@@ -100,7 +102,7 @@ export function register(api: PluginApi) {
     for (const key of moved) api.settings.set(key, values[key]);
     if (!api.settings.get("meta") && legacy.version) api.settings.set("meta", { version: legacy.version, at: legacy.at, by: legacy.by } satisfies Meta);
     api.settings.remove("announcement");
-    api.log.info(`mededeling overgezet naar de instellingenpagina van de kern: ${moved.join(", ") || "niets"}`);
+    api.log.info(`announcement moved to the settings page of Tailr Core: ${moved.join(", ") || "nothing"}`);
   }
 
   api.settings.define({
@@ -158,9 +160,9 @@ export function register(api: PluginApi) {
       api.settings.set("meta", meta);
       api.db.run("DELETE FROM tp_mededeling_dismissed WHERE version <> ?", meta.version);
       const m = current();
-      if (!m) api.log.info(`${ctx.principal.name} haalde de mededeling weg`);
-      else api.log.info(`${ctx.principal.name} wijzigde de mededeling (${changed.join(", ")})${m.roles.length ? ` voor ${m.roles.length} rol(len)` : " voor iedereen"}${m.until ? ` tot en met ${m.until}` : ""}`);
-      if (typeof values.until === "string" && values.until.trim() && normaliseDate(values.until) === undefined) api.log.warn(`De einddatum "${values.until}" klopt niet; niemand ziet de mededeling tot je hem aanpast (JJJJ-MM-DD).`);
+      if (!m) api.log.info(`${ctx.principal.name} removed the announcement`);
+      else api.log.info(`${ctx.principal.name} changed the announcement (${changed.join(", ")})${m.roles.length ? ` for ${m.roles.length} role(s)` : " for everyone"}${m.until ? ` up to and including ${m.until}` : ""}`);
+      if (typeof values.until === "string" && values.until.trim() && normaliseDate(values.until) === undefined) api.log.warn(`The end date "${values.until}" is not valid; nobody sees the announcement until you change it (YYYY-MM-DD).`);
     },
   });
 
@@ -196,8 +198,8 @@ export function register(api: PluginApi) {
       tone: m.tone,
       text: { nl: `${m.text.nl}${footer("nl")}`, ...(m.text.en ? { en: `${m.text.en}${footer("en")}` } : {}) },
       actions: [
-        ...(opts.dismiss ? [{ id: "dismiss", label: { nl: "Sluiten", en: "Dismiss" }, post: "dismiss" }] : []),
-        ...(opts.isAdmin ? [{ id: "edit", label: { nl: "Aanpassen", en: "Edit" }, href: "/plugins/mededeling" }] : []),
+        ...(opts.dismiss ? [{ id: "dismiss", label: { en: "Dismiss", nl: "Sluiten" }, post: "dismiss" }] : []),
+        ...(opts.isAdmin ? [{ id: "edit", label: { en: "Edit", nl: "Aanpassen" }, href: "/plugins/mededeling" }] : []),
       ],
     };
   }
@@ -234,6 +236,6 @@ export function register(api: PluginApi) {
     });
   });
 
-  api.texts("en", TEXTS_EN);
-  api.nav({ label: { nl: "Mededeling", en: "Announcement" }, path: "", adminOnly: true });
+  api.texts("nl", TEXTS_NL);
+  api.nav({ label: { en: "Announcement", nl: "Mededeling" }, path: "", adminOnly: true });
 }

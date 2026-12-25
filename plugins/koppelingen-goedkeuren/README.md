@@ -1,20 +1,22 @@
-# Koppelingen goedkeuren
+# Approve connections
 
-Nieuwe koppelingen, connectors (opslaan en bijwerken) en Git-bronnen die via de AI komen, wachten op goedkeuring van een beheerder. Standaard is dat een andere beheerder dan de aanvrager.
+[Nederlands](https://github.com/tailr-nl/tailr-catalog/blob/main/plugins/koppelingen-goedkeuren/README.nl.md)
 
-- **Waar:** de verzoeken staan in **Te bevestigen** van Tailr Core, met *Van: Koppelingen goedkeuren* (sinds 2.0.0, via `api.pending`). Daar bevestig je ze of wijs je ze af, eventueel met een toelichting. Ze tellen mee in de teller in het menu.
-- **Koppeling via de AI:** keur je vooraf goed. De AI krijgt toch een invullink, en de aanvrager mag die connector daarna 24 uur opzetten.
-- **Koppeling uit de beheeromgeving** (instelling *altijd*, sinds 2.3.0): na goedkeuren maakt de aanvrager de koppeling zelf af op de invulpagina van Tailr Core. Die pagina werkt alleen voor de aanvrager, met een knop op het *Beheeroverzicht* en op het tabblad *Koppelingen goedkeuren*; de goedkeurder leest vooraf in het verzoek dat de aanvrager het zelf afmaakt, en daarna onder *Resultaat bekijken* bij het afgehandelde verzoek. Hetzelfde geldt voor een nieuwe versie van een connector die eerst nieuwe instellingen vraagt.
-  - Geheimen uit het verzoek gaan niet mee: de aanvrager vult ze op de invulpagina opnieuw in. De andere waarden staan er al, behalve bij een variant van een connector: dan vult de aanvrager alles opnieuw in.
-  - De knop werkt 24 uur. Is de link intussen verlopen (na 30 minuten), dan vraagt de knop een nieuwe, voor dezelfde versie van de connector. Is die versie niet vastgelegd of is de connector gewijzigd, dan doet de aanvrager het verzoek opnieuw.
-  - De link staat alleen in het geheugen, niet in de mail, de log of het bewaarde resultaat. Na een herstart van Tailr Core of het herladen van de plugin is de knop weg en doet de aanvrager het verzoek opnieuw. Na alleen herladen houdt de oude link de korte naam nog hooguit 30 minuten bezet: wacht zo lang, of kies een andere korte naam.
-- **Connector of Git-bron:** na goedkeuren voert de plugin het verzoek uit namens de aanvrager. Lukt dat niet, dan staat het item op *Mislukt* met de reden.
-- **Mail:** goedkeurders krijgen een mail van Tailr Core bij een nieuw verzoek; de aanvrager krijgt een mail over de beslissing (als er een mailserver is).
-- **Geheimen:** tokens uit een verzoek worden alleen versleuteld bij het item bewaard en na de beslissing gewist.
-- **Instellingen** op de pluginpagina, tabblad *Instellingen* (`/plugins/koppelingen-goedkeuren`, via *Plugins → Geïnstalleerd* → *Beheren*). De kern controleert de waarden, vraagt de sudo-bevestiging en zet elke wijziging in het auditlog (sinds 2.2.0, `api.settings.define`, plugin-API 1.8):
-  - **wat wacht op goedkeuring:** alleen wat via de AI komt (standaard), of altijd;
-  - **of de aanvrager zelf mag goedkeuren** (standaard niet; handig met één beheerder).
-- **Het tabblad *Koppelingen goedkeuren*** op de pluginpagina toont hoe het nu staat en verwijst naar *Te bevestigen*. Is er maar één beheerder en mag de aanvrager niet zelf goedkeuren, dan staat er een waarschuwing op het *Beheeroverzicht* (zijn eigen verzoeken blijven dan wachten).
-- **Wie mag goedkeuren:** alle beheerders. Dat is geen instelling meer (sinds 2.2.0): een plugin regelt geen toegang in zijn instellingen.
-- **Bijwerken van 2.1.x:** de oude instellingen gaan bij het laden eenmalig naar de losse velden. Waren alleen bepaalde beheerders goedkeurder, dan staat er een waarschuwing in de log van de plugin (tabblad *Log*): nieuwe verzoeken kunnen nu alle beheerders goedkeuren.
-- **Bijwerken van 1.x:** open verzoeken uit de eigen lijst gaan bij het opstarten vanzelf naar *Te bevestigen*.
+New connections, connectors (saving and updating) and Git sources that come through the AI wait for approval by an administrator. By default that is another administrator than the requester.
+
+- **Where:** the requests are listed under **To confirm** in Tailr Core, with *From: Approve connections* (since 2.0.0, through `api.pending`). You confirm or reject them there, with a note if you like. They count in the number shown in the menu.
+- **Connection through the AI:** you approve it in advance. The AI gets a setup link anyway, and the requester may then set up that connector for 24 hours.
+- **Connection from the admin environment** (setting *always*, since 2.3.0): after approval, the requester finishes the connection on the setup page of Tailr Core. That page only works for the requester, with a button on the *Admin overview* and on the *Approve connections* tab; the approver reads in the request beforehand that the requester finishes it, and afterwards under *View result* of the handled request. The same applies to a new version of a connector that first needs new settings.
+  - Secrets in the request are not passed on: the requester enters them again on the setup page. The other values are already filled in, except for a variant of a connector: the requester then enters everything again.
+  - The button works for 24 hours. If the link has expired in the meantime (after 30 minutes), the button asks for a new one, for the same version of the connector. If that version was not recorded or the connector has changed, the requester makes the request again.
+  - The link is only kept in memory, not in the email, the log or the stored result. After a restart of Tailr Core or a reload of the plugin the button is gone and the requester makes the request again. After only a reload, the old link keeps the short name in use for at most 30 minutes: wait that long, or choose another short name.
+- **Connector or Git source:** after approval, the plugin carries out the request on behalf of the requester. If that fails, the item is set to *Failed* with the reason.
+- **Email:** approvers get an email from Tailr Core for each new request; the requester gets an email about the decision, in English and Dutch (if there is a mail server).
+- **Secrets:** tokens in a request are only stored encrypted with the item and are erased after the decision.
+- **Settings** on the plugin page, *Settings* tab (`/plugins/koppelingen-goedkeuren`, through *Plugins → Installed* → *Manage*). Tailr Core checks the values, asks for the sudo confirmation and records every change in the audit log (since 2.2.0, `api.settings.define`, plugin API 1.8):
+  - **what waits for approval:** only what comes through the AI (default), or always;
+  - **whether requesters may approve their own requests** (not by default; useful with a single administrator).
+- **The *Approve connections* tab** on the plugin page shows the current situation and points to *To confirm*. If there is only one administrator and requesters may not approve their own requests, a warning is shown on the *Admin overview* (their own requests then stay waiting).
+- **Who can approve:** all administrators. That is no longer a setting (since 2.2.0): a plugin does not manage access in its settings.
+- **Updating from 2.1.x:** the old settings are moved to the separate fields once, when the plugin loads. If only certain administrators were approvers, a warning is written to the log of the plugin (*Log* tab): all administrators can now approve new requests.
+- **Updating from 1.x:** open requests from the plugin's own list move to *To confirm* automatically at startup.

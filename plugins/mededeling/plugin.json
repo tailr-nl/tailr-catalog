@@ -12,13 +12,13 @@
   },
   "$schema": "../../schemas/plugin.json",
   "id": "mededeling",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "api": "1.8",
-  "title": { "nl": "Mededeling", "en": "Announcement" },
+  "title": { "en": "Announcement", "nl": "Mededeling" },
   "summary": {
-    "nl": "Een mededeling bovenaan elke pagina, voor iedereen of bepaalde rollen, met een einddatum",
-    "en": "An announcement at the top of every page, for everyone or certain roles, with an end date"
+    "en": "An announcement at the top of every page, for everyone or certain roles, with an end date",
+    "nl": "Een mededeling bovenaan elke pagina, voor iedereen of bepaalde rollen, met een einddatum"
   },
   "entry": "index.ts",
-  "hooks": ["plek banner", "instellingen", "scherm", "beheer-API", "teksten en"]
+  "hooks": ["slot banner", "settings", "user interface", "admin API", "texts nl"]
 }

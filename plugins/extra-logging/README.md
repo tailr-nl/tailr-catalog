@@ -1,14 +1,16 @@
 # Extra logging
 
-Stuurt elke functie-aanroep en elke beheerwijziging door naar een bestand (JSON per regel), een webhook (POST met JSON) en/of syslog (UDP, RFC 5424). De log van Tailr Core zelf blijft bestaan.
+[Nederlands](https://github.com/tailr-nl/tailr-catalog/blob/main/plugins/extra-logging/README.nl.md)
 
-- **Instellen** op de pluginpagina, tabblad *Instellingen* (`/plugins/extra-logging`, via *Plugins → Geïnstalleerd* → *Beheren*), in twee kaarten:
-  - *Wat:* functie-aanroepen (standaard aan), alleen schrijfacties (standaard uit), beheerwijzigingen (standaard aan);
-  - *Waarheen:* bestand, webhook, geheim voor de webhook en syslog (standaard leeg: nergens heen).
+Forwards every function call and every admin change to a file (one JSON object per line), a webhook (POST with JSON) and/or syslog (UDP, RFC 5424). The log of Tailr Core itself stays as it is.
 
-  De kern controleert de waarden, vraagt de sudo-bevestiging en zet elke wijziging in het auditlog; het geheim gaat nooit terug naar de browser (sinds 1.3.0, `api.settings.define`, plugin-API 1.8). Bij het bijwerken van 1.2.x gaan de oude instellingen eenmalig mee.
-- **Het tabblad *Extra logging*** op de pluginpagina toont wat er waarheen gaat, hoeveel er sinds de herstart is verstuurd of mislukt, een knop voor een testbericht, en de meldingen *Klopt niet*. Klopt een bestemming niet (een relatief pad, een adres zonder http(s), syslog niet als host of host:poort), dan staat dat bovenaan dat tabblad en in de log van de plugin (tabblad *Log*), en wordt die bestemming overgeslagen tot je hem aanpast.
-- Een geheim voor de webhook voegt `X-Tailr-Signature: sha256=<HMAC van de body>` toe.
-- Bij leesaanroepen gaan alleen de namen van de parameters mee, zoals in de log van Tailr Core.
-- Het bestandspad moet absoluut zijn en schrijfbaar voor de gateway, bijvoorbeeld `/data/logs/tailr-core.jsonl`.
-- **Klopt niet:** met de functie `extra-logging__feedback` meldt een gebruiker via zijn AI dat een antwoord niet klopt. De meldingen staan op het tabblad *Extra logging* en gaan als `type: "feedback"` naar dezelfde bestemmingen. Geef rollen toegang onder *Toegang → Rechten*, in de rij *Extra logging* (niveau Schrijven).
+- **Settings** on the plugin page, *Settings* tab (`/plugins/extra-logging`, through *Plugins → Installed* → *Manage*), in two cards:
+  - *What:* function calls (on by default), only write actions (off by default), admin changes (on by default);
+  - *Where:* file, webhook, webhook secret and syslog (empty by default: nowhere).
+
+  Tailr Core checks the values, asks for the sudo confirmation and records every change in the audit log; the secret never goes back to the browser (since 1.3.0, `api.settings.define`, plugin API 1.8). When updating from 1.2.x, the old settings are moved once.
+- **The *Extra logging* tab** on the plugin page shows what goes where, how much was sent or failed since the restart, a button for a test message, and the *Reported answers*. If a destination is not valid (a relative path, an address without http(s), syslog not as host or host:port), this is shown at the top of that tab and in the log of the plugin (*Log* tab), and that destination is skipped until you change it.
+- A webhook secret adds `X-Tailr-Signature: sha256=<HMAC of the body>`.
+- For read calls, only the names of the parameters are sent, as in the log of Tailr Core.
+- The file path must be absolute and writable for the gateway, for example `/data/logs/tailr-core.jsonl`.
+- **Reported answers:** with the function `extra-logging__feedback`, users report through their AI that an answer is wrong. The reports are on the *Extra logging* tab and go to the same destinations as `type: "feedback"`. Give roles access under *Access → Permissions*, in the *Extra logging* row (level Write).

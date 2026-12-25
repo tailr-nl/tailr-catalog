@@ -38,6 +38,65 @@ const isDefaultAi = (v: unknown): v is DefaultAi => v === "allow" || v === "bloc
 const cleanClients = (v: unknown): Record<string, State> =>
   Object.fromEntries(Object.entries(v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {}).filter((e): e is [string, State] => e[1] === "allow" || e[1] === "block"));
 
+/** Teksten voor het scherm (api.texts): sleutel = de Engelse tekst in web/index.html */
+const TEXTS_NL: Record<string, string> = {
+  "Allow AI tools and apps": "AI-tools en apps toestaan",
+  "Every AI tool or app that connects with OAuth is listed here as a client. Choose per client whether it may connect. Browser sessions and API keys are not checked here.": "Elke AI-tool of app die met OAuth verbindt, staat hier als client. Kies per client of hij mag verbinden. Sessies in de browser en API-sleutels gaan hier niet langs.",
+  "Default": "Standaard",
+  "Loading…": "Laden…",
+  "Set the default for new AI tools and the roles the check does not apply to on the Settings tab. Make the choice per client below; it applies immediately.": "De standaard voor nieuwe AI-tools en de rollen waarvoor de controle niet geldt, stel je in op het tabblad Instellingen. De keuze per client maak je hieronder; die geldt meteen.",
+  "Business account only": "Alleen het zakelijke account",
+  "A free or personal account of an AI tool (for example ChatGPT Free) may use your data for training. This is how you allow only the account of your organisation:": "Een gratis of privé-account van een AI-tool (bijvoorbeeld ChatGPT Free) kan je data gebruiken om van te leren. Zo laat je alleen het account van je organisatie toe:",
+  "Add the connector in your Claude or ChatGPT organisation and connect once with your work account. The client appears above; set it to {allow}.": "Voeg de connector toe in je Claude- of ChatGPT-organisatie en verbind één keer met je werkaccount. De client verschijnt hierboven; zet hem op {allow}.",
+  "On the Settings tab, set the default to {approval} (or to only the AI tools you allow).": "Zet de standaard op het tabblad Instellingen op {approval} (of op alleen toegestane AI-tools).",
+  "Need approval first": "Hebben eerst goedkeuring nodig",
+  "If someone connects with a personal account, the consent screen tells them that the AI tool is waiting for approval. The client is listed under {pending}: confirming allows it, rejecting blocks it. You can also choose above.": "Verbindt iemand met een privé-account, dan ziet hij op het toestemmingsscherm dat de AI-tool op goedkeuring wacht. De client staat in {pending}: bevestigen staat hem toe, afwijzen blokkeert hem. Je kunt ook hierboven kiezen.",
+  "To confirm": "Te bevestigen",
+  "To test whether a personal account gets its own client, see {file}. Look at the registration (CIMD URL or DCR), the redirect and the number of users per client.": "Testen of een privé-account een eigen client krijgt: zie {file}. Let op de aanmelding (CIMD-URL of DCR), de redirect en het aantal gebruikers per client.",
+  "Tailr Core sees the client (name, redirect) and the user, not the account at the AI tool. If an AI tool uses one client for everyone, no new client appears here; you can then only decide per user or role, or with the settings of the AI tool itself.": "Tailr Core ziet de client (naam, redirect) en de gebruiker, niet het account aan de kant van de AI-tool. Gebruikt een AI-tool één client voor iedereen, dan zie je hier geen nieuwe client en kan het alleen per gebruiker of rol, of met de instellingen van de AI-tool zelf.",
+  "CIMD (the client ID is a URL)": "CIMD (client-id is een URL)",
+  "registered dynamically (DCR)": "dynamisch geregistreerd (DCR)",
+  "own app": "eigen app",
+  "not in the database": "niet in de database",
+  "public, without a secret": "publiek, zonder geheim",
+  "with a client secret ({method})": "met client-secret ({method})",
+  "Registration": "Aanmelding",
+  "New AI tools may connect.": "Nieuwe AI-tools mogen verbinden.",
+  "New AI tools need approval first.": "Nieuwe AI-tools hebben eerst goedkeuring nodig.",
+  "Only AI tools you allow below may connect.": "Alleen AI-tools die je hieronder toestaat, mogen verbinden.",
+  "No roles with an exception.": "Geen rollen met een uitzondering.",
+  "The check does not apply to 1 role.": "Voor 1 rol geldt de controle niet.",
+  "The check does not apply to {n} roles.": "Voor {n} rollen geldt de controle niet.",
+  "No AI tool or app yet": "Nog geen AI-tool of app",
+  "No AI tool or app has connected with OAuth yet.": "Er heeft nog geen AI-tool of app met OAuth verbonden.",
+  "Client": "Client",
+  "Users": "Gebruikers",
+  "Choice": "Keuze",
+  "AI tool": "AI-tool",
+  "Waiting for approval": "Wacht op goedkeuring",
+  "Allowed": "Toegestaan",
+  "Blocked": "Geblokkeerd",
+  "View under To confirm": "In Te bevestigen",
+  "Allow": "Toestaan",
+  "Block": "Blokkeren",
+  "last {date}": "laatst {date}",
+  "refused {n}×": "{n}× geweigerd",
+  "not used yet": "nog niet gebruikt",
+  "Default (allow)": "Standaard (toestaan)",
+  "Default (block)": "Standaard (blokkeren)",
+  "Default (approval needed)": "Standaard (goedkeuring nodig)",
+  "No name": "Zonder naam",
+  "registered {date}": "aangemeld {date}",
+  "turned off": "uitgeschakeld",
+  "1 user": "1 gebruiker",
+  "{n} users": "{n} gebruikers",
+  "none": "geen",
+  "Client ID": "Client-id",
+  "Choice for {name}": "Keuze voor {name}",
+  "client without a name": "client zonder naam",
+  "Follows the default": "Volgt de standaard",
+};
+
 interface ClientRow {
   clientId: string;
   name: string | null;
@@ -60,7 +119,8 @@ function registrationOf(row: ClientRow | undefined, isApp: boolean): Registratio
   return "dcr";
 }
 
-const REGISTRATION_LABEL: Record<Registration | "unknown", string> = { cimd: "CIMD (URL)", dcr: "dynamisch (DCR)", app: "eigen app", unknown: "onbekend" };
+// Te bevestigen toont details zonder vertaling, daarom in beide talen
+const REGISTRATION_LABEL: Record<Registration | "unknown", string> = { cimd: "CIMD (URL)", dcr: "dynamic / dynamisch (DCR)", app: "own app / eigen app", unknown: "unknown / onbekend" };
 
 function urisOf(redirectUris: string | null): string[] {
   if (!redirectUris) return [];
@@ -94,6 +154,12 @@ export function register(api: PluginApi) {
       first_user_name TEXT NOT NULL,
       at TEXT NOT NULL
     );`,
+    // Een aanroep zonder client-ID heette tot en met 1.5.2 "(onbekend)": die regels bij "(unknown)" optellen
+    `INSERT INTO tp_ai_clients_seen (client_id, user_id, user_name, first_at, last_at, allowed, blocked)
+       SELECT '(unknown)', user_id, user_name, first_at, last_at, allowed, blocked FROM tp_ai_clients_seen WHERE client_id = '(onbekend)'
+       ON CONFLICT(client_id, user_id) DO UPDATE SET first_at = min(first_at, excluded.first_at), last_at = max(last_at, excluded.last_at),
+         allowed = allowed + excluded.allowed, blocked = blocked + excluded.blocked;
+     DELETE FROM tp_ai_clients_seen WHERE client_id = '(onbekend)';`,
   ]);
 
   // Van 1.4.x: het object "config" eenmalig naar de losse sleutels, voor zover die nog leeg zijn.
@@ -105,7 +171,7 @@ export function register(api: PluginApi) {
     if (Array.isArray(legacy.exemptRoles) && api.settings.get("exemptRoles") === undefined) api.settings.set("exemptRoles", [...new Set(legacy.exemptRoles.map(String))]), moved.push("exemptRoles");
     if (legacy.clients && api.settings.get("clients") === undefined) api.settings.set("clients", cleanClients(legacy.clients)), moved.push("clients");
     api.settings.remove("config");
-    api.log.info(`instellingen overgezet naar de losse sleutels: ${moved.join(", ") || "niets"}`);
+    api.log.info(`settings moved to separate keys: ${moved.join(", ") || "nothing"}`);
   }
 
   api.settings.define({
@@ -176,26 +242,26 @@ export function register(api: PluginApi) {
     const id = api.pending.add({
       kind: "client",
       key: clientId,
-      title: name ? { nl: `AI-tool "${name}" wil verbinden`, en: `AI tool "${name}" wants to connect` } : { nl: "Een AI-tool zonder naam wil verbinden", en: "An AI tool without a name wants to connect" },
+      title: name ? { en: `AI tool "${name}" wants to connect`, nl: `AI-tool "${name}" wil verbinden` } : { en: "An AI tool without a name wants to connect", nl: "Een AI-tool zonder naam wil verbinden" },
       summary: {
-        nl: `${user.name} wil deze AI-tool met Tailr Core verbinden. Bevestigen staat hem toe voor iedereen; afwijzen blokkeert hem.`,
         en: `${user.name} wants to connect this AI tool to Tailr Core. Confirming allows it for everyone; rejecting blocks it.`,
+        nl: `${user.name} wil deze AI-tool met Tailr Core verbinden. Bevestigen staat hem toe voor iedereen; afwijzen blokkeert hem.`,
       },
-      details: { Client: clientId, Naam: name ?? "—", Redirect: hosts.length ? hosts : ["onbekend"], Aanmelding: REGISTRATION_LABEL[registrationOf(row, appClients().has(clientId)) ?? "unknown"] },
+      details: { Client: clientId, "Name / Naam": name ?? "—", Redirect: hosts.length ? hosts : [REGISTRATION_LABEL.unknown], "Registration / Aanmelding": REGISTRATION_LABEL[registrationOf(row, appClients().has(clientId)) ?? "unknown"] },
       requester: user,
       // Beheerders kunnen een client ook zelf toestaan op het scherm van de plugin
       allowSelf: true,
       expiresInHours: 0,
       data: { clientId },
     });
-    api.log.info(`nieuwe client ${clientId} (${name ?? "zonder naam"}) wacht op goedkeuring (${id}), eerst geprobeerd door ${user.name}`);
+    api.log.info(`new client ${clientId} (${name ?? "no name"}) is waiting for approval (${id}), first tried by ${user.name}`);
     return id;
   }
 
   /** Een eigen keuze voor een client: het open item in Te bevestigen is dan niet meer nodig. */
   function closeRequest(clientId: string, by: string) {
     const open = api.pending.open("client", clientId);
-    if (open) api.pending.cancel(open, `Al geregeld op het scherm AI-tools toestaan door ${by}`);
+    if (open) api.pending.cancel(open, `Already decided on the Allow AI tools screen by ${by}`);
   }
 
   function setChoice(clientId: string, choice: State | null) {
@@ -207,22 +273,27 @@ export function register(api: PluginApi) {
 
   api.pending.onDecide("client", async (item, decision, approver) => {
     const { clientId } = (item.data ?? {}) as { clientId?: string };
-    if (!clientId) throw new Error("Client-id ontbreekt in het verzoek");
+    if (!clientId) throw new Error("The request has no client ID");
     const choice: State = decision === "confirm" ? "allow" : "block";
     setChoice(clientId, choice);
-    api.log.info(`${approver.name}: client ${clientId} → ${choice} (via Te bevestigen)`);
+    api.log.info(`${approver.name}: client ${clientId} → ${choice} (through To confirm)`);
     const requester = item.requester && api.users.list().find((u) => u.id === item.requester!.id);
     if (requester && api.users.mailEnabled()) {
-      const name = clientRows().find((c) => c.clientId === clientId)?.name ?? "je AI-tool";
+      const name = clientRows().find((c) => c.clientId === clientId)?.name ?? "AI tool";
+      // In beide talen: een plugin weet de taal van de ontvanger niet
       await api
         .sendMail(
           requester.email,
-          choice === "allow" ? `Goedgekeurd: ${name}` : `Niet toegestaan: ${name}`,
-          choice === "allow" ? `${approver.name} heeft "${name}" toegestaan. Verbind je AI-tool opnieuw met Tailr Core.
-` : `${approver.name} staat "${name}" niet toe. Vraag je beheerder welke AI-tool je kunt gebruiken.
+          choice === "allow" ? `Approved / Goedgekeurd: ${name}` : `Not allowed / Niet toegestaan: ${name}`,
+          choice === "allow" ? `${approver.name} allowed "${name}". Connect your AI tool to Tailr Core again.
+
+${approver.name} heeft "${name}" toegestaan. Verbind je AI-tool opnieuw met Tailr Core.
+` : `${approver.name} does not allow "${name}". Ask your administrator which AI tool you can use.
+
+${approver.name} staat "${name}" niet toe. Vraag je beheerder welke AI-tool je kunt gebruiken.
 `,
         )
-        .catch((e) => api.log.warn("mail aan aanvrager mislukt:", e));
+        .catch((e) => api.log.warn("email to the requester failed:", e));
     }
     return { choice };
   });
@@ -246,7 +317,7 @@ export function register(api: PluginApi) {
   api.guard("auth.before", (ctx) => {
     const p = ctx.principal;
     if (p.via !== "oauth") return;
-    const clientId = p.clientId ?? "(onbekend)";
+    const clientId = p.clientId ?? "(unknown)";
     const { allowed, reason } = decide(config(), p.clientId, p.roleIds);
     note(clientId, p.id, p.name, allowed);
     if (allowed) return;
@@ -328,10 +399,11 @@ export function register(api: PluginApi) {
       const valid = choice === "allow" || choice === "block" ? choice : null;
       setChoice(id, valid);
       if (valid) closeRequest(id, c.get("principal").name);
-      api.log.info(`${c.get("principal").name}: client ${id} → ${choice ?? "standaard"}`);
+      api.log.info(`${c.get("principal").name}: client ${id} → ${choice ?? "default"}`);
       return c.json({ ok: true });
     });
   });
 
-  api.nav({ label: { nl: "AI-tools toestaan", en: "Allow AI tools" }, path: "", adminOnly: true });
+  api.texts("nl", TEXTS_NL);
+  api.nav({ label: { en: "Allow AI tools", nl: "AI-tools toestaan" }, path: "", adminOnly: true });
 }

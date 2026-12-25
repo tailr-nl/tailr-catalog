@@ -12,25 +12,26 @@
   },
   "$schema": "../../schemas/plugin.json",
   "id": "koppelingen-goedkeuren",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "api": "1.8",
   "title": {
-    "nl": "Koppelingen goedkeuren",
-    "en": "Approve connections"
+    "en": "Approve connections",
+    "nl": "Koppelingen goedkeuren"
   },
   "summary": {
-    "nl": "Nieuwe koppelingen, connectors en bronnen via de AI wachten op goedkeuring van een beheerder",
-    "en": "New connections, connectors and sources made through the AI wait for an administrator's approval"
+    "en": "New connections, connectors and sources made through the AI wait for an administrator's approval",
+    "nl": "Nieuwe koppelingen, connectors en bronnen via de AI wachten op goedkeuring van een beheerder"
   },
   "entry": "index.ts",
   "hooks": [
     "guard admin.before",
-    "admin.completed",
-    "Te bevestigen",
-    "instellingen",
-    "plek admin.overview",
-    "beheer-API",
-    "scherm",
+    "on admin.completed",
+    "To confirm",
+    "settings",
+    "slot admin.overview",
+    "admin API",
+    "user interface",
+    "texts nl",
     "mail"
   ],
   "onFailure": "block"
