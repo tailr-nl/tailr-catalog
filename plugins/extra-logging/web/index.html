@@ -61,7 +61,7 @@
         const r = await call(`${base}/test`, { method: "POST", body: {} });
         toast(r.sent.length ? "success" : "error", r.sent.length ? t("Sent to: {destinations}", { destinations: r.sent.map((d) => (d === "file" ? t("a file") : d)).join(", ") }) : t("Nothing was sent: set a destination first, or see the error below"));
         showStats(r.stats);
-      } catch (err) { toast("error", err.message); }
+      } catch (err) { toast("error", t(err.message)); }
     });
     async function loadFeedback() {
       const rows = await call(`${base}/feedback`);
@@ -77,8 +77,8 @@
         return tr;
       }));
     }
-    load().catch((err) => toast("error", err.message));
-    loadFeedback().catch((err) => toast("error", err.message));
+    load().catch((err) => toast("error", t(err.message)));
+    loadFeedback().catch((err) => toast("error", t(err.message)));
   </script>
 </body>
 </html>

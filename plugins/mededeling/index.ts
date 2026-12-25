@@ -39,6 +39,8 @@ interface Meta {
 }
 
 const TEXTS_NL: Record<string, string> = {
+  "Only users can dismiss the announcement.": "Alleen gebruikers kunnen de mededeling sluiten.",
+  "This announcement cannot be dismissed.": "Deze mededeling kun je niet sluiten.",
   "Announcement": "Mededeling",
   "A short announcement at the top of every page, for everyone or for certain roles.": "Een korte mededeling bovenaan elke pagina, voor iedereen of voor bepaalde rollen.",
   "Loading…": "Laden…",

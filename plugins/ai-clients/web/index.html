@@ -96,7 +96,7 @@
         await call(`${base}/clients/${encodeURIComponent(btn.dataset.id)}`, { method: "PUT", body: { choice: btn.dataset.quick } });
         toast("success", t(btn.dataset.quick === "allow" ? "Allowed" : "Blocked"));
         load();
-      } catch (err) { toast("error", err.message); btn.disabled = false; }
+      } catch (err) { toast("error", t(err.message)); btn.disabled = false; }
     });
 
     // Een eigen keuze per client geldt meteen (net als de knoppen bij een wachtende client)
@@ -108,10 +108,10 @@
         await call(`${base}/clients/${encodeURIComponent(sel.dataset.client)}`, { method: "PUT", body: { choice: sel.value || null } });
         toast("success", t(sel.value === "allow" ? "Allowed" : sel.value === "block" ? "Blocked" : "Follows the default"));
         load();
-      } catch (err) { toast("error", err.message); sel.disabled = false; }
+      } catch (err) { toast("error", t(err.message)); sel.disabled = false; }
     });
 
-    load().catch((err) => toast("error", err.message));
+    load().catch((err) => toast("error", t(err.message)));
   </script>
 </body>
 </html>

@@ -76,6 +76,8 @@ const parseList = (json: string): string[] => {
 
 export function register(api: PluginApi) {
   api.texts("nl", {
+  "This dashboard is turned off": "Dit dashboard staat uit",
+  "This dashboard has not been confirmed yet": "Dit dashboard is nog niet bevestigd",
   "Dashboards built by your AI. Review each new version before it can use your data.": "Dashboards die je AI voor je heeft gemaakt. Controleer elke nieuwe versie voordat deze je gegevens mag gebruiken.",
   "Have your AI build a dashboard": "Een dashboard laten maken",
   "Ask your connected AI tool to build and save a dashboard. It appears here for you to review before opening.": "Vraag je verbonden AI-tool een dashboard te bouwen en op te slaan. Het verschijnt hier om te controleren voordat je het opent.",

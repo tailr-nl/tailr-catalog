@@ -33,7 +33,7 @@
         document.getElementById("edit").hidden = !doc.canEdit;
       })
       .catch((err) => {
-        document.getElementById("error-text").textContent = err.message;
+        document.getElementById("error-text").textContent = t(err.message);
         document.getElementById("error").hidden = false;
       })
       .finally(() => (document.getElementById("loading").hidden = true));

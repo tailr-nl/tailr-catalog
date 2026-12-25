@@ -134,7 +134,7 @@
         await fn();
         await load(keepText);
         toast(message);
-      } catch (err) { showError(err.message); }
+      } catch (err) { showError(t(err.message)); }
     }
     async function switchLang(next) {
       if (next === lang) return;
@@ -173,7 +173,7 @@
 
     load()
       .then(() => { $("main").hidden = false; })
-      .catch((err) => { $("main").hidden = false; showError(err.message); })
+      .catch((err) => { $("main").hidden = false; showError(t(err.message)); })
       .finally(() => ($("loading").hidden = true));
   </script>
 </body>

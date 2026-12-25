@@ -95,6 +95,11 @@ export function diffLines(before: string, after: string): DiffLine[] {
 // ---------------------------------------------------------------------------------------------
 
 const TEXTS_NL: Record<string, string> = {
+  "Only administrators can preview the guide.": "Alleen beheerders kunnen een voorbeeld van de handleiding bekijken.",
+  "Unknown language. Use nl or en.": "Onbekende taal. Gebruik nl of en.",
+  "text is required": "Een tekst is verplicht",
+  "The guide cannot be empty. Use reset to go back to the default text.": "De handleiding mag niet leeg zijn. Zet hem terug om weer de standaardtekst te krijgen.",
+  "This guide has not been customised": "Deze handleiding is niet aangepast",
   "Guide": "Handleiding",
   "Edit guide": "Handleiding aanpassen",
   "View the guide": "Bekijk de handleiding",

@@ -62,7 +62,7 @@
             const { href } = await call(`${base}/unfinished/${encodeURIComponent(item.id)}/open`, { method: "POST", body: {} });
             window.parent.location.assign(href);
           } catch (err) {
-            toast("error", err.message);
+            toast("error", t(err.message));
             load().catch(() => {});
           }
         };
@@ -73,7 +73,7 @@
       }));
     }
 
-    load().catch((err) => toast("error", err.message));
+    load().catch((err) => toast("error", t(err.message)));
   </script>
 </body>
 </html>

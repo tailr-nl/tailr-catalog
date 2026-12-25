@@ -57,6 +57,9 @@ const LABEL_EN: Record<Kind, string> = {
 
 /** Teksten voor het scherm (api.texts): sleutel = de Engelse tekst in web/index.html */
 const TEXTS_NL: Record<string, string> = {
+  "The setup page has expired. Make the request again if you still need it.": "De invulpagina is verlopen. Doe het verzoek opnieuw als je het nog nodig hebt.",
+  "This is already done.": "Dit is al klaar.",
+  "This request is finished or expired. Make the request again if you still need it.": "Dit verzoek is afgerond of verlopen. Doe het opnieuw als je het nog nodig hebt.",
   "Approve connections": "Koppelingen goedkeuren",
   "New connections, connectors and Git sources made through the AI wait for approval by an administrator. After approval, Tailr Core carries out the request on behalf of the requester. You approve a connection through the AI in advance: the requester may then set up that connector for 24 hours and asks their AI tool again.": "Nieuwe koppelingen, connectors en Git-bronnen die via de AI worden gemaakt, wachten op goedkeuring van een beheerder. Na goedkeuren voert Tailr Core het verzoek uit namens de aanvrager. Een koppeling via de AI keur je vooraf goed: de aanvrager mag die connector dan 24 uur opzetten en vraagt zijn AI-tool opnieuw.",
   "Finish yourself": "Zelf afmaken",
