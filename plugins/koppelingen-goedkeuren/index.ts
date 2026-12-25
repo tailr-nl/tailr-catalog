@@ -11,6 +11,11 @@
  *
  * Instelling "altijd": ook wat beheerders in de beheeromgeving doen, moet worden goedgekeurd.
  *
+ * Sinds 2.3.0: geeft Tailr Core bij het uitvoeren een invullink (een koppeling uit de beheeromgeving,
+ * of een nieuwe versie die eerst nieuwe instellingen vraagt), dan is die voor de aanvrager: alleen die
+ * kan hem openen. De goedkeurder krijgt uitleg, de aanvrager een knop op het Beheeroverzicht en op het
+ * scherm van de plugin. De link staat alleen in het geheugen en in het antwoord op die knop.
+ *
  * Sinds 2.0.0 staan de verzoeken in Te bevestigen van Tailr Core (api.pending, #125): dezelfde lijst
  * en teller als de beheeracties van de AI. Tailr Core mailt de goedkeurders; Bevestigen en Afwijzen
  * komen terug in onDecide hieronder.
@@ -21,7 +26,7 @@
  * plugins regelen geen toegang in hun instellingen): alle beheerders, zoals Te bevestigen dat doet.
  */
 import { createHash } from "node:crypto";
-import type { PluginApi, PluginPrincipal } from "@tailr/plugin";
+import type { PluginApi, PluginPrincipal, SlotContent } from "@tailr/plugin";
 
 type Kind = "connection" | "connector" | "connector-update" | "source" | "setup";
 
@@ -94,6 +99,9 @@ const adapterIdOf = (body: unknown) => {
   return String(b.adapterId ?? b.adapter?.id ?? "");
 };
 
+/** Een koppeling uit de beheeromgeving: Tailr Core geeft daarvoor na goedkeuren een invullink */
+const endsWithLink = (kind: Kind, via: string) => kind === "connection" && !isAi(via);
+
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value ?? null)).digest("hex");
 
 /** Wat versleuteld bij het item in Te bevestigen staat (de body kan tokens bevatten) */
@@ -104,6 +112,30 @@ interface RequestData {
   via: string;
   body: unknown;
   requesterEmail: string | null;
+}
+
+/** Een goedgekeurd verzoek dat de aanvrager zelf afmaakt op de invulpagina van Tailr Core */
+interface Unfinished {
+  requesterId: string;
+  kind: Kind;
+  subject: string;
+  /** Om een nieuwe link te vragen als de oude verlopen is; zonder geheimen */
+  request: { method: string; path: string; body: unknown };
+  /** De invulpagina, met het token erin: nooit loggen, mailen of bewaren */
+  href: string;
+  /** Tot wanneer de link werkt */
+  linkUntil: number;
+  /** Tot wanneer de aanvrager een nieuwe link kan krijgen */
+  until: number;
+  renewing?: Promise<string | { error: string }>;
+}
+
+/** De invulpagina uit het antwoord van Tailr Core, als pad binnen de beheeromgeving */
+function setupPage(data: unknown): { href: string; linkUntil: number } | undefined {
+  const { setupUrl, expiresAt } = (data ?? {}) as { setupUrl?: unknown; expiresAt?: unknown };
+  if (typeof setupUrl !== "string") return undefined;
+  const url = new URL(setupUrl);
+  return { href: `${url.pathname}${url.search}`, linkUntil: Date.parse(String(expiresAt)) || Date.now() };
 }
 
 /** De eigen tabel van 1.x; open verzoeken daarin gaan bij het laden naar Te bevestigen */
@@ -200,9 +232,73 @@ export function register(api: PluginApi) {
   /** Goedgekeurde verzoeken die de plugin nu zelf uitvoert: één keer doorlaten */
   const replaying = new Set<string>();
   const replayKey = (requesterId: string, method: string, path: string, body: unknown) => `${requesterId}|${method}|${path}|${hash(body)}`;
+  async function carryOut(requesterId: string, method: string, path: string, body: unknown): Promise<{ status: number; data: unknown }> {
+    const replay = replayKey(requesterId, method, path, body);
+    replaying.add(replay);
+    try {
+      return await api.adminFetch(requesterId, method, path, body);
+    } finally {
+      replaying.delete(replay);
+    }
+  }
+  const errorOf = (data: unknown) => (data as { error?: string } | null)?.error ?? JSON.stringify(data).slice(0, 300);
+
+  /**
+   * Geheimen gaan niet mee naar de invulpagina: de aanvrager vult ze daar zelf in. Is niet bekend welke
+   * instellingen geheim zijn, dan gaat er geen enkele waarde mee.
+   */
+  async function withoutSecrets(requesterId: string, body: unknown): Promise<unknown> {
+    const b = (body ?? {}) as { vars?: Record<string, string>; adapterId?: string; adapter?: { vars?: unknown } };
+    if (!b.vars || !Object.keys(b.vars).length) return body;
+    type Var = { name: string; secret?: boolean };
+    let known: unknown = b.adapter?.vars;
+    if (!b.adapter) {
+      const catalog = await api.adminFetch(requesterId, "GET", "/api/admin/catalog");
+      if (Array.isArray(catalog.data)) known = (catalog.data as { id: string; vars?: unknown }[]).find((a) => a.id === b.adapterId)?.vars;
+    }
+    const open = new Set(Array.isArray(known) ? (known as Var[]).filter((v) => !v.secret).map((v) => v.name) : []);
+    return { ...b, vars: Object.fromEntries(Object.entries(b.vars).filter(([name]) => open.has(name))) };
+  }
+
+  /** Alleen in het geheugen, net als de links van Tailr Core zelf: na een herstart vraagt de aanvrager het opnieuw */
+  const unfinished = new Map<string, Unfinished>();
+  const unfinishedOf = (userId: string) => {
+    for (const [id, u] of unfinished) if (u.until <= Date.now()) unfinished.delete(id);
+    return [...unfinished].filter(([, u]) => u.requesterId === userId);
+  };
+
+  /** De link voor de aanvrager; is hij verlopen, dan hetzelfde verzoek nog een keer voor een nieuwe. */
+  function openPage(id: string, u: Unfinished): Promise<string | { error: string }> {
+    if (Date.now() < u.linkUntil) return Promise.resolve(u.href);
+    u.renewing ??= (async () => {
+      try {
+        const result = await carryOut(u.requesterId, u.request.method, u.request.path, u.request.body);
+        const page = result.status < 400 ? setupPage(result.data) : undefined;
+        if (page) {
+          Object.assign(u, page);
+          return u.href;
+        }
+        // Al afgemaakt, of het kan niet meer: dan heeft de knop geen zin meer
+        unfinished.delete(id);
+        return { error: result.status < 400 ? "This is already done." : `${errorOf(result.data)} Make the request again if you still need it.` };
+      } finally {
+        u.renewing = undefined;
+      }
+    })();
+    return u.renewing;
+  }
+
+  // De invulpagina is afgemaakt: de knop van de aanvrager kan weg
+  api.on("admin.completed", (e) => {
+    const token = e.method === "POST" && e.status < 400 ? /^\/api\/admin\/setup-links\/([^/]+)$/.exec(e.path)?.[1] : undefined;
+    if (token) for (const [id, u] of unfinished) if (u.href.endsWith(`token=${token}`)) unfinished.delete(id);
+  });
+
   const link = (id: string) => `${api.publicUrl}/pending?id=${encodeURIComponent(id)}`;
 
   const what = (summary: Record<string, unknown>) => [summary.adapterName ?? summary.adapterId, summary.name ?? summary.slug, summary.repo].filter(Boolean).join(" · ");
+
+  const titleOf = (u: Unfinished) => ({ nl: `Afmaken: ${u.subject || LABEL[u.kind]}`, en: `Finish: ${u.subject || LABEL_EN[u.kind]}` });
 
   /** Een verzoek in Te bevestigen zetten. Hetzelfde verzoek dat al open staat, geeft hetzelfde id. */
   function addRequest(requester: { id: string; name: string; email: string | null }, data: RequestData, key: string, summary: Record<string, unknown>): { id: string; fresh: boolean } {
@@ -219,6 +315,11 @@ export function register(api: PluginApi) {
         ? {
             nl: `${requester.name} wil via de AI deze koppeling opzetten. Na bevestigen mag dat ${SETUP_GRANT_HOURS} uur; de aanvrager vraagt zijn AI-tool dan opnieuw.`,
             en: `${requester.name} wants to set up this connection through the AI. Once confirmed, that is allowed for ${SETUP_GRANT_HOURS} hours; the requester then asks their AI tool again.`,
+          }
+        : endsWithLink(data.kind, data.via)
+        ? {
+            nl: `${requester.name} wil deze koppeling in de beheeromgeving maken. Na bevestigen maakt de aanvrager hem zelf af op een invulpagina; jij hoeft niets in te vullen.`,
+            en: `${requester.name} wants to make this connection in the admin environment. Once confirmed, the requester finishes it on a setup page; you do not have to fill in anything.`,
           }
         : {
             nl: `${requester.name} wil dit ${isAi(data.via) ? "via de AI" : "in de beheeromgeving"} doen. Na bevestigen voert Tailr Core het uit namens de aanvrager.`,
@@ -242,12 +343,14 @@ export function register(api: PluginApi) {
     api.log.info(`verzoek ${row.id} staat nu in Te bevestigen als ${id}`);
   }
 
-  async function notifyRequester(data: RequestData, approved: boolean, approver: string, note?: string, extra = "") {
+  async function notifyRequester(data: RequestData, approved: boolean, approver: string, note?: string, extra = "", finish = false) {
     if (!api.users.mailEnabled() || !data.requesterEmail) return;
     const subject = approved ? `Goedgekeurd: ${LABEL[data.kind]}` : `Afgewezen: ${LABEL[data.kind]}`;
     const text = approved
       ? isGrant(data.kind, data.via)
         ? `Je verzoek is goedgekeurd door ${approver}. Vraag je AI-tool opnieuw om de koppeling op te zetten; dat kan de komende ${SETUP_GRANT_HOURS} uur.\n${extra}`
+        : finish
+        ? `Je verzoek is goedgekeurd door ${approver}. Maak het zelf af: open de invulpagina via de knop op het Beheeroverzicht of op ${api.publicUrl}/plugins/koppelingen-goedkeuren. Dat kan de komende ${SETUP_GRANT_HOURS} uur.\n${extra}`
         : `Je verzoek is goedgekeurd door ${approver} en uitgevoerd.\n${extra}`
       : `Je verzoek is afgewezen door ${approver}.${note ? `\n\nReden: ${note}` : ""}\n`;
     await api.sendMail(data.requesterEmail, subject, text).catch((e) => api.log.warn("mail aan aanvrager mislukt:", e));
@@ -286,6 +389,8 @@ export function register(api: PluginApi) {
     return {
       deny: grantMode
         ? `Setting up this connection needs approval by an administrator first. It is waiting as request ${id} in Tailr Core under "To confirm" (${link(id)}). Tell the user; once it is approved, they can ask you again.`
+        : endsWithLink(kind, p.via)
+        ? `This connection needs approval by an administrator first. It is waiting as request ${id} in Tailr Core under "To confirm" (${link(id)}). Once approved, you finish it yourself with the button on the admin overview.`
         : `This change needs approval by an administrator first. It is waiting as request ${id} in Tailr Core under "To confirm" (${link(id)}). Once approved, Tailr Core carries it out; do not retry.`,
       code: "approval_required",
     };
@@ -309,18 +414,29 @@ export function register(api: PluginApi) {
       return { grantedUntil: expires };
     }
     // Uitvoeren namens de aanvrager, met dezelfde controles als altijd
-    const replay = replayKey(item.requester.id, data.method, data.path, data.body);
-    replaying.add(replay);
-    let result: { status: number; data: unknown };
-    try {
-      result = await api.adminFetch(item.requester.id, data.method, data.path, data.body);
-    } finally {
-      replaying.delete(replay);
-    }
+    const requester = item.requester;
+    const body = endsWithLink(data.kind, data.via) ? await withoutSecrets(requester.id, data.body) : data.body;
+    const result = await carryOut(requester.id, data.method, data.path, body);
     if (result.status >= 400) {
-      const message = (result.data as { error?: string } | null)?.error ?? JSON.stringify(result.data).slice(0, 300);
+      const message = errorOf(result.data);
       void notifyRequester(data, true, approver.name, undefined, `Uitvoeren mislukte: ${message}`);
       throw new Error(`Carrying out the request failed (${result.status}): ${message}`);
+    }
+    const page = setupPage(result.data);
+    if (page) {
+      const subject = what(summarize(data.kind, (data.body ?? {}) as Record<string, unknown>, data.path));
+      const until = Date.now() + SETUP_GRANT_HOURS * 3_600_000;
+      unfinished.set(item.id, { requesterId: requester.id, kind: data.kind, subject, request: { method: data.method, path: data.path, body }, ...page, until });
+      void notifyRequester(data, true, approver.name, undefined, "", true);
+      // Zonder de link: die werkt alleen voor de aanvrager
+      return {
+        finishedBy: requester.name,
+        until: new Date(until).toISOString(),
+        message: {
+          nl: `Goedgekeurd. ${requester.name} maakt dit zelf af op de invulpagina en vindt daarvoor een knop op het Beheeroverzicht. Jij hoeft niets meer te doen.`,
+          en: `Approved. ${requester.name} finishes this on the setup page and finds a button for it on the admin overview. You do not have to do anything else.`,
+        },
+      };
     }
     void notifyRequester(data, true, approver.name);
     return { status: result.status, data: result.data };
@@ -330,14 +446,26 @@ export function register(api: PluginApi) {
     // Voor het scherm: hoe het nu staat. Wijzigen gebeurt op de instellingenpagina van de kern.
     r.get("/status", (c) => {
       const cfg = config();
-      return c.json({ scope: cfg.scope, allowSelf: cfg.allowSelf, admins: activeAdmins().length, mailEnabled: api.users.mailEnabled() });
+      return c.json({ scope: cfg.scope, allowSelf: cfg.allowSelf, admins: activeAdmins().length, mailEnabled: api.users.mailEnabled(),
+        // Alleen wat de aanvrager zelf nog moet afmaken, zonder de link
+        unfinished: unfinishedOf(c.get("principal").id).map(([id, u]) => ({ id, title: titleOf(u), until: new Date(u.until).toISOString() })) });
+    });
+    // De invulpagina, alleen voor de aanvrager in zijn eigen browser
+    r.post("/unfinished/:id/open", async (c) => {
+      const p = c.get("principal");
+      const id = c.req.param("id");
+      const found = p.via === "session" ? unfinishedOf(p.id).find(([key]) => key === id)?.[1] : undefined;
+      if (!found) return c.json({ error: "This request is finished or expired. Make the request again if you still need it." }, 404);
+      const href = await openPage(id, found);
+      c.header("cache-control", "no-store");
+      return typeof href === "string" ? c.json({ href }) : c.json(href, 409);
     });
   });
 
   // Eén beheerder die zijn eigen verzoeken niet mag goedkeuren: die blijven dan wachten
-  api.slots.register("admin.overview", () => {
-    if (config().allowSelf || activeAdmins().length !== 1) return null;
-    return {
+  const singleAdmin = (): SlotContent[] => {
+    if (config().allowSelf || activeAdmins().length !== 1) return [];
+    return [{
       id: "single-admin",
       tone: "warning",
       title: { en: "Approve connections", nl: "Koppelingen goedkeuren" },
@@ -346,8 +474,22 @@ export function register(api: PluginApi) {
         nl: "Er is maar één beheerder, en een aanvrager mag zijn eigen verzoek niet goedkeuren. Zijn eigen verzoeken blijven dan wachten. Sta zelf goedkeuren toe, of voeg een beheerder toe.",
       },
       actions: [{ id: "settings", label: { en: "Settings", nl: "Instellingen" }, href: "/plugins/koppelingen-goedkeuren" }],
-    };
-  });
+    }];
+  };
+  // Goedgekeurd, en nu aan de aanvrager; een plek toont hooguit 3 blokken, het scherm van de plugin toont alles
+  api.slots.register("admin.overview", (user) => [
+    ...singleAdmin(),
+    ...unfinishedOf(user.id).map(([id, u], i): SlotContent => ({
+      id: `unfinished-${i + 1}`,
+      tone: "success",
+      title: titleOf(u),
+      text: {
+        en: "Your request is approved. Open the setup page to fill in what is still needed and finish it.",
+        nl: "Je verzoek is goedgekeurd. Open de invulpagina om in te vullen wat nog nodig is en het af te maken.",
+      },
+      actions: [{ id: "open", label: { en: "Open setup page", nl: "Invulpagina openen" }, post: `unfinished/${id}/open`, admin: true, primary: true }],
+    })),
+  ].slice(0, 3));
 
   api.nav({ label: { nl: "Koppelingen goedkeuren", en: "Approve connections" }, path: "", adminOnly: true });
 }
