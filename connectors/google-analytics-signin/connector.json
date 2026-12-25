@@ -65,14 +65,14 @@
       }
     ],
     "whatsNew": {
-      "en": "More than reports: realtime visitors, pivot tables, several reports in one call and a search through all dimensions and metrics; the setup of the property from the Admin API, such as key events, custom dimensions and data streams; and Google's alpha APIs with funnel reports, annotations that explain peaks and dips, audiences, channel groups and the quota status.",
-      "nl": "Meer dan rapporten: realtime bezoekers, draaitabellen, meerdere rapporten in één aanroep en zoeken in alle dimensies en metrics; de inrichting van de property uit de Admin API, zoals key events, eigen dimensies en gegevensstromen; en de alpha-API’s van Google met trechterrapporten, annotaties die pieken en dalen verklaren, doelgroepen, kanaalgroepen en de quotastand."
+      "en": "AI can now also use get_metadata: the complete list of dimensions and metrics of the property. To find one name, find_dimensions_metrics remains the best choice. If a role or app may only use separate functions, allow get_metadata next to find_dimensions_metrics: both make the same request.",
+      "nl": "De AI kan nu ook get_metadata gebruiken: de volledige lijst van dimensies en metrics van de property. Voor het zoeken van één naam blijft find_dimensions_metrics de beste keuze. Mag een rol of app alleen losse functies, geef dan naast find_dimensions_metrics ook get_metadata: die functies doen hetzelfde verzoek."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "google-analytics-signin",
   "name": "Google Analytics 4 (sign in)",
-  "version": "0.7.3",
+  "version": "0.8.0",
   "variantOf": "google-analytics",
   "variantTitle": {
     "en": "Sign in with your own Google account",
@@ -1282,14 +1282,13 @@
         "en": "All dimensions and metrics (raw)"
       },
       "summary": {
-        "nl": "De volledige lijst van dimensies en metrics van de property, inclusief eigen definities; alleen voor apps en dashboards.",
-        "en": "The complete list of dimensions and metrics of the property, including custom definitions; only for apps and dashboards."
+        "nl": "De volledige lijst van dimensies en metrics van de property, inclusief eigen definities, vooral voor apps en dashboards.",
+        "en": "The complete list of dimensions and metrics of the property, including custom definitions, mainly for apps and dashboards."
       },
-      "description": "Volledige metadata van de property: alle dimensies en metrics (apiName, uiName, category, description, customDefinition, bij metrics ook type en expression) en de opgeslagen vergelijkingen. Het antwoord is honderden items groot en alleen voor Apps (API), bijvoorbeeld een dashboard dat namen laat kiezen. De AI zoekt met find_dimensions_metrics.",
+      "description": "Volledige metadata van de property: alle dimensies en metrics (apiName, uiName, category, description, customDefinition, bij metrics ook type en expression) en de opgeslagen vergelijkingen. Het antwoord is honderden items groot en bedoeld voor een dashboard of app die namen laat kiezen. Zoek je zelf een naam, gebruik dan find_dimensions_metrics.",
       "level": "read",
       "method": "GET",
       "path": "/properties/{property}/metadata",
-      "audience": "api",
       "cacheTtlSeconds": 86400,
       "params": {
         "property": {

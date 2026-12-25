@@ -63,3 +63,37 @@ export async function fails(p: Promise<unknown>, code: string, re?: RegExp) {
   }
   throw new Error(`expected failure ${code}, but it succeeded`);
 }
+
+type Declared = { name: string; method?: string; path: string; params?: Record<string, { in: string; apiName?: string }>; transform?: { select?: Record<string, string>; exclude?: string[] } };
+
+/**
+ * De gewone functies van een connector voor ctx.call, zoals Tailr Core ze uitvoert: het verzoek met de
+ * parameters uit het manifest, en daarna het veldfilter (transform). Zo test een code-functie met precies
+ * de velden die ze echt krijgt.
+ */
+export function declaredCalls(manifest: { tools: Declared[] }, request: (req: { method: string; path: string; query?: any }) => Promise<{ data: any }>): Record<string, (args: any) => Promise<any>> {
+  const at = (value: any, parts: string[]): any =>
+    !parts.length || value === undefined || value === null ? value : Array.isArray(value) ? value.map((v) => at(v, parts)) : typeof value === "object" ? at(value[parts[0]!], parts.slice(1)) : undefined;
+  const drop = (value: any, parts: string[]): void => {
+    if (Array.isArray(value)) return value.forEach((v) => drop(v, parts));
+    if (!value || typeof value !== "object") return;
+    if (parts.length === 1) delete value[parts[0]!];
+    else drop(value[parts[0]!], parts.slice(1));
+  };
+  return Object.fromEntries(manifest.tools.map((tool) => [tool.name, async (args: Record<string, unknown>) => {
+    let path = tool.path;
+    const query: Record<string, unknown> = {};
+    for (const [name, value] of Object.entries(args)) {
+      const param = tool.params?.[name];
+      if (!param) throw new Fail("invalid_input", `${tool.name}: unknown field ${name}`);
+      if (param.in === "path") path = path.replace(`{${param.apiName ?? name}}`, encodeURIComponent(String(value)));
+      else query[param.apiName ?? name] = value;
+    }
+    const data = structuredClone((await request({ method: tool.method ?? "GET", path, query })).data);
+    for (const field of tool.transform?.exclude ?? []) drop(data, field.split("."));
+    const select = tool.transform?.select;
+    if (!select) return data;
+    const pick = (row: any) => Object.fromEntries(Object.entries(select).map(([key, field]) => [key, at(row, field.split("."))]));
+    return Array.isArray(data) ? data.map(pick) : pick(data);
+  }]));
+}

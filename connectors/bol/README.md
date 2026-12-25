@@ -38,6 +38,7 @@ Tailr Core haalt zelf een token bij `https://login.bol.com/token` (OAuth2 client
 | `get_product_ratings` (code) | read | Beoordelingen van een EAN: aantal per aantal sterren, totaal (`count`) en gemiddelde op één decimaal (`average`). Nog geen beoordelingen: `found: false`, geen fout. Zie *Beoordelingen*. |
 | `list_orders` (code) | read | Bestellingen (standaard open en FBR), per bestelling met titel, prijs, commissie en uiterste leverdatum per regel; alleen het land van de klant. Eén extra verzoek per bestelling voor de details. |
 | `get_order` | read | Eén bestelling met regels; naam, postcode en plaats van de klant als schuilnaam (`privacy`). Geen e-mail, telefoon, straat of btw-/KvK-nummer. |
+| `get_order_items` | read | De regels van één bestelling met prijs, commissie en uiterste leverdatum, en het land. Zonder andere klantgegevens; `list_orders` gebruikt deze functie. |
 | `get_order_addresses` (alleen API) | read | Bezorg- en factuuradres, e-mail, telefoon en btw-/KvK-nummer van één bestelling, voor een app die verstuurt. De AI ziet deze functie niet. |
 | `create_shipment` (code) | **write**, bevestiging bij de AI | Zending melden voor regels van een bestelling, met vervoerder en track-and-trace. Zie *Zendingen melden*. |
 | `list_shipments` | read | Zendingen, zonder klantgegevens. |
@@ -228,7 +229,7 @@ bol stelt per endpoint een eigen limiet in, van 9 per minuut (factuurspecificati
 - `get_product_ratings`: `GET /retailer/products/*/ratings`, één verzoek.
 - `list_subscriptions`: `GET /retailer/subscriptions`; `create_subscription`: `GET /retailer/subscriptions` en `POST /retailer/subscriptions` (of `/with-removal-token` als die er niet meer is); `test_subscription`: `POST /retailer/subscriptions/test/*`; `delete_subscription`: `DELETE /retailer/subscriptions/*`.
 - Webhook `notifications`: één `GET` per melding, op `/retailer/orders/*`, `/retailer/shipments/*` of `/shared/process-status/*`.
-- `list_orders`: `GET /retailer/orders` en hooguit 50 keer `GET /retailer/orders/*`.
+- `list_orders`: `GET /retailer/orders`, en hooguit 50 keer de functie `get_order_items`.
 - `list_invoices`, `get_invoice`, `get_invoice_pdf`, `get_invoice_specification`: `GET /retailer/invoices`, `/retailer/invoices/*` en `/retailer/invoices/*/specification`.
 - Ids uit de invoer (offer-id, factuurnummer, EAN, economische operator, leverprofiel, upload-id) worden gecontroleerd op een vast patroon, zodat het pad niet kan veranderen. De code ziet het secret en het token niet.
 

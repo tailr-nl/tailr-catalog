@@ -17,7 +17,7 @@ export const MAX_LINES = 50;
 
 const AMOUNT = /^\d{1,9}([.,]\d{1,4})?$/;
 const CONTROL = /[\u0000-\u001f\u007f]/;
-const ADDRESS_KEYS = ["first_name", "last_name", "company", "address_1", "address_2", "postcode", "city", "state", "country"];
+export const ADDRESS_KEYS = ["first_name", "last_name", "company", "address_1", "address_2", "postcode", "city", "state", "country"];
 const HUNDRED = new Decimal(100);
 
 export interface WantedLine {
@@ -338,7 +338,7 @@ export function parseFieldValues(ctx: any, value: unknown, fields: Field[], at: 
   const out: { key: string; value: string }[] = [];
   for (const [name, raw] of Object.entries(value as Row)) {
     const field = fields.find((f) => f.name === name);
-    if (!field) ctx.fail("invalid_input", `${at}.${name.slice(0, 40)} is not a field of this shop. ${writable.length ? `Fields you can set: ${writable.map((f) => f.name).join(", ")}` : "This connection has no fields that can be set"} (see get_order_fields).`);
+    if (!field) ctx.fail("invalid_input", `${at}.${name.slice(0, 40)} is not a field of this shop. ${writable.length ? `Fields you can set: ${writable.map((f) => f.name).join(", ")}` : "This connection has no fields that can be set"} (see get_order_line_fields).`);
     if (!field!.write) ctx.fail("invalid_input", `${at}.${name} can only be read, not set`);
     const v = typeof raw === "number" && Number.isFinite(raw) ? String(raw) : raw === null ? "" : raw;
     if (typeof v !== "string" || v.length > 200 || CONTROL.test(v)) ctx.fail("invalid_input", `${at}.${name} must be text of at most 200 characters`);
@@ -355,10 +355,65 @@ export function describeFields(cfg: Settings): Row {
   return { bestelling: cfg.order.map(one), regel: cfg.line.map(one) };
 }
 
-/** De bestelling voor de AI: bedragen, regels en verzending, zonder gegevens van de klant. */
-export function summarize(order: Row, warnings: string[], cfg?: Settings): Row {
+/** De eigen velden die een aanroep heeft gezet: op de bestelling, en per regel (regel_id). */
+export interface WrittenFields {
+  order?: { key: string }[];
+  lines?: Map<number, { key: string }[]>;
+}
+
+/**
+ * Het antwoord van get_order_lines als bestelling, zoals WooCommerce hem opbouwt. Die functie kiest elk veld van
+ * een regel apart en geeft daarom per veld een lijst; plaats n hoort in alle lijsten met dezelfde prefix bij regel n.
+ */
+export function orderFromLines(data: Row): Row {
+  const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+  const rows = (first: string, fields: Record<string, string>): Row[] =>
+    list(data[first]).map((_, i) => Object.fromEntries(Object.entries(fields).map(([name, column]) => [name, list(data[column])[i]])));
+  const lines = rows("line_id", { id: "line_id", product_id: "line_product_id", variation_id: "line_variation_id", name: "line_name", quantity: "line_quantity", subtotal: "line_subtotal", subtotal_tax: "line_subtotal_tax", total: "line_total", total_tax: "line_total_tax" });
+  lines.forEach((line, i) => {
+    const [subtotals, totals] = [list(list(data.line_tax_subtotals)[i]), list(list(data.line_tax_totals)[i])];
+    line.taxes = list(list(data.line_tax_ids)[i]).map((id, n) => ({ id, subtotal: subtotals[n], total: totals[n] }));
+  });
+  return {
+    ...data,
+    line_items: lines,
+    shipping_lines: rows("shipping_line_id", { id: "shipping_line_id", method_id: "shipping_method_id", method_title: "shipping_method_title", total: "shipping_line_total", total_tax: "shipping_line_total_tax" }),
+    coupon_lines: list(data.coupon_codes).map((code) => ({ code })),
+    tax_lines: rows("tax_rate_id", { rate_id: "tax_rate_id", rate_percent: "tax_rate_percent", compound: "tax_compound" }),
+  };
+}
+
+/** Nodig om een regel terug te schrijven: zonder variatie zou de regel het hoofdproduct krijgen. */
+export const LINE_IDS = ["line_id", "line_product_id", "line_variation_id"];
+
+/**
+ * Stopt vóór het schrijven als get_order_lines een gegeven niet geeft dat voor de wijziging nodig is, bijvoorbeeld
+ * omdat de beheerder dat veld verbergt. Zonder deze controle zou een ontbrekend aantal of bedrag als 0 tellen.
+ * Een lijst moet er zijn en even lang zijn als de lijst met regels; `at` controleert ook de waarde van die regel.
+ * Bij de btw per tarief geeft WooCommerce soms een leeg bedrag: dat is 0.
+ */
+export function requireLineData(ctx: any, order: Row, columns: string[], at?: number): void {
+  const count = Array.isArray(order.line_id) ? order.line_id.length : -1;
+  const number = (v: unknown): boolean => (typeof v === "number" || (typeof v === "string" && v.trim() !== "")) && Number.isFinite(Number(v));
+  for (const column of columns) {
+    const list: unknown = order[column];
+    const usable = Array.isArray(list) && list.length === count && (at === undefined || (column.startsWith("line_tax_") ? Array.isArray(list[at]) && list[at].every((v: unknown) => v === null || v === undefined || v === "" || number(v)) : number(list[at])));
+    if (!usable) missingOrderData(ctx, column);
+  }
+}
+
+export function missingOrderData(ctx: any, field: string): never {
+  return ctx.fail("connection_misconfigured", `Nothing was changed: get_order_lines gives no usable ${field} for this order, and the change needs it. An administrator may have hidden this field for the AI.`);
+}
+
+/**
+ * De bestelling voor de AI: bedragen, regels en verzending, zonder gegevens van de klant. Van de eigen velden van
+ * de shop alleen wat deze aanroep heeft gezet (written), met de waarde die de shop daarna heeft.
+ */
+export function summarize(order: Row, warnings: string[], cfg?: Settings, written: WrittenFields = {}): Row {
+  const only = (fields: Field[] = [], set: { key: string }[] = []): Field[] => fields.filter((f) => set.some((m) => m.key === f.key));
+  const orderFields = only(cfg?.order, written.order);
   const status = text(order.status, 40);
-  const withFields = cfg !== undefined && hasFields(cfg);
   const out: Row = {
     id: order.id,
     nummer: text(String(order.number ?? order.id), 40),
@@ -377,7 +432,7 @@ export function summarize(order: Row, warnings: string[], cfg?: Settings): Row {
       subtotaal_excl_btw: text(String(l.subtotal ?? ""), 30),
       totaal_excl_btw: text(String(l.total ?? ""), 30),
       btw: text(String(l.total_tax ?? ""), 30),
-      ...(withFields && cfg!.line.length ? { velden: readFields(l.meta_data, cfg!.line) } : {}),
+      ...(written.lines?.has(Number(l.id)) ? { velden: readFields(l.meta_data, only(cfg?.line, written.lines.get(Number(l.id)))) } : {}),
     })),
     verzending: (Array.isArray(order.shipping_lines) ? order.shipping_lines : []).map((s: Row) => ({
       regel_id: s.id,
@@ -393,7 +448,7 @@ export function summarize(order: Row, warnings: string[], cfg?: Settings): Row {
     totaal_incl_btw: text(String(order.total ?? ""), 30),
     betaallink: text(order.payment_url, 500),
   };
-  if (withFields && cfg!.order.length) out.velden = readFields(order.meta_data, cfg!.order);
+  if (orderFields.length) out.velden = readFields(order.meta_data, orderFields);
   if (warnings.length) out.waarschuwingen = warnings;
   return out;
 }

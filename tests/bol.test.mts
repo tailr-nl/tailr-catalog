@@ -3,7 +3,7 @@
 // Alle namen, ids en bedragen zijn verzonnen.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { fails, makeCtx } from "./mock.mts";
+import { declaredCalls, fails, makeCtx } from "./mock.mts";
 
 const base = new URL("../connectors/bol/", import.meta.url);
 const tools = new URL("tools/", base).href;
@@ -71,6 +71,7 @@ function order(id: string, latest: string) {
         unitPrice: 89.95,
         totalPrice: 89.95,
         commission: 13.5,
+        laterField: "Onbekend veld",
       },
     ],
   };
@@ -151,7 +152,10 @@ const routes: Record<string, any> = {
   "GET /retailer/invoices/4500022543921/specification": spec,
 };
 
+const manifest = JSON.parse(readFileSync(new URL("connector.json", base), "utf8"));
 const { ctx, requests } = makeCtx({ routes });
+const calls = declaredCalls(manifest, ctx.request);
+ctx.call = async (name, args) => calls[name]!(args);
 const last = () => requests.at(-1)! as any;
 
 // --- list_offers: v11, filters en vorm
@@ -219,6 +223,11 @@ assert.equal(r.orders[0].items[0].cancellation_request, true);
 assert.equal(r.next_page, null);
 const text = JSON.stringify(r);
 for (const secret of ["Testvoornaam", "Testachternaam", "Teststraat", "Teststad", "1234 AB", "example.invalid"]) assert.ok(!text.includes(secret), `list_orders leaks ${secret}`);
+// De code krijgt per bestelling alleen de regels en het land
+// Per veld een lijst, alleen de gekozen velden: een onbekend veld op een regel komt niet mee
+const itemsOf = await calls.get_order_items!({ order_id: "A100" });
+assert.deepEqual([itemsOf.country, itemsOf.itemId, itemsOf.itemTitle, itemsOf.itemUnitPrice, itemsOf.itemLatestDeliveryDate], ["NL", ["A100-1"], ["Krabpaal Eik"], [89.95], ["2026-12-17"]]);
+assert.ok(!("orderItems" in itemsOf) && !JSON.stringify(itemsOf).includes("Onbekend veld"));
 let n = requests.length;
 r = await listOrders({ details: false, status: "all", fulfilment_method: "ALL", page: 2, changed_since: "2026-12-01" }, ctx);
 assert.equal(requests.length, n + 1);
@@ -768,7 +777,6 @@ assert.equal(ship.requests.length, shipCalls, "ongeldige invoer mag bol niet ber
 
 // --- manifest: alleen create_offer, update_offer, submit_product_content en create_shipment schrijven; al het andere is lezen met GET
 // (behalve get_chunk_recommendations: bol wil die vraag als POST, er verandert niets)
-const manifest = JSON.parse(readFileSync(new URL("connector.json", base), "utf8"));
 assert.equal(manifest.headers.Accept, V10);
 assert.equal(manifest.auth.flow, "client_credentials");
 // bol draait URL-codering niet terug: het ruwe id:geheim in de Basic-header (tailr-core #485)

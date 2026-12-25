@@ -4,7 +4,7 @@
     {
       "id": "bol",
       "file": "bol/connector.json",
-      "version": "0.8.1"
+      "version": "0.9.0"
     },
     {
       "id": "dataforseo",
@@ -29,12 +29,12 @@
     {
       "id": "google-analytics",
       "file": "google-analytics/connector.json",
-      "version": "0.7.3"
+      "version": "0.8.0"
     },
     {
       "id": "google-analytics-signin",
       "file": "google-analytics-signin/connector.json",
-      "version": "0.7.3"
+      "version": "0.8.0"
     },
     {
       "id": "google-merchant-center",
@@ -74,7 +74,7 @@
     {
       "id": "woocommerce",
       "file": "woocommerce/connector.json",
-      "version": "0.30.0"
+      "version": "0.31.0"
     }
   ]
 }

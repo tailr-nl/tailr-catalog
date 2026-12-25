@@ -1,4 +1,4 @@
-import { parseFieldValues, posInt, settings, summarize, type Row } from "./lib/orders";
+import { LINE_IDS, orderFromLines, parseFieldValues, posInt, requireLineData, settings, summarize, type Row } from "./lib/orders";
 
 const MAX_LINES = 50;
 const FIELD = "maker";
@@ -9,7 +9,7 @@ const FIELD = "maker";
  * zonder schrijfrechten op de hele koppeling.
  *
  * Het veld komt uit EXTRA_FIELDS (naam "maker", write: true) en de waarde moet in zijn values staan.
- * Eén GET (bestaan de regels?) en één POST met alleen het veld. WooCommerce werkt een bestelling met
+ * Eén keer get_order_lines (bestaan de regels?) en één POST met alleen het veld. WooCommerce werkt een bestelling met
  * POST net zo bij als met PUT. Bewust POST: PUT /orders/<id> is het verzoek van update_order_status,
  * en daar volgt een verzoek het recht van (#380 in Tailr Core). Deze functie hoeft dat recht niet.
  */
@@ -37,15 +37,17 @@ export default async function setOrderMaker(args: Row, ctx: any) {
 
   let order: Row;
   try {
-    order = (await ctx.request({ method: "GET", path: `/orders/${orderId}` })).data ?? {};
+    order = orderFromLines((await ctx.call("get_order_lines", { id: orderId })) ?? {});
   } catch (e: any) {
     if (e?.status === 404) ctx.fail("not_found", `No order with id ${orderId}`);
     throw e;
   }
+  if (lineIds.length) requireLineData(ctx, order, LINE_IDS);
   const existing: Row[] = Array.isArray(order.line_items) ? order.line_items : [];
   const lineItems = lineIds.map((id, i) => {
     const line = existing.find((l) => Number(l.id) === id);
-    if (!line) ctx.fail("not_found", `line_ids[${i}]: this order has no line with line_id ${id} (regel_id in get_order_fields)`);
+    if (!line) ctx.fail("not_found", `line_ids[${i}]: this order has no line with line_id ${id} (regel_id in get_order_line_fields)`);
+    requireLineData(ctx, order, LINE_IDS, existing.indexOf(line!));
     return { id, ...(Number(line!.product_id) > 0 ? { product_id: Number(line!.product_id) } : {}), ...(Number(line!.variation_id) > 0 ? { variation_id: Number(line!.variation_id) } : {}), meta_data: lineMeta };
   });
 
@@ -59,5 +61,5 @@ export default async function setOrderMaker(args: Row, ctx: any) {
   const after = typeof updated.total === "string" ? updated.total : null;
   if (before !== null && after !== null && before !== after) warnings.push(`The order total changed from ${before.slice(0, 30)} to ${after.slice(0, 30)}: WooCommerce recalculated the order when the lines were saved. Tell the user.`);
   if (typeof order.status === "string" && typeof updated.status === "string" && order.status !== updated.status) warnings.push(`The status changed from ${order.status.slice(0, 40)} to ${updated.status.slice(0, 40)}: a plugin of the shop reacted to the new value. Tell the user.`);
-  return { ...summarize(updated, warnings, cfg), gewijzigd: true };
+  return { ...summarize(updated, warnings, cfg, { order: orderMeta, lines: new Map(lineIds.map((id) => [id, lineMeta])) }), gewijzigd: true };
 }

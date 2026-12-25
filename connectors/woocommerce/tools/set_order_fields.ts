@@ -1,4 +1,4 @@
-import { hasFields, parseFieldValues, posInt, settings, summarize, type Row } from "./lib/orders";
+import { hasFields, LINE_IDS, orderFromLines, parseFieldValues, posInt, requireLineData, settings, summarize, type Row } from "./lib/orders";
 
 const MAX_LINES = 50;
 
@@ -7,7 +7,7 @@ const MAX_LINES = 50;
  * die de beheerder bij de koppeling schrijfbaar heeft gemaakt (EXTRA_FIELDS), met de waarden die
  * daar staan. Bedragen, aantallen en de status blijven zoals ze zijn.
  *
- * Eén GET (bestaan de regels?) en één PUT met alleen de velden.
+ * Eén keer get_order_lines (bestaan de regels?) en één PUT met alleen de velden.
  */
 export default async function setOrderFields(args: Row, ctx: any) {
   const cfg = settings(ctx);
@@ -25,16 +25,18 @@ export default async function setOrderFields(args: Row, ctx: any) {
 
   let order: Row;
   try {
-    order = (await ctx.request({ method: "GET", path: `/orders/${orderId}` })).data ?? {};
+    order = orderFromLines((await ctx.call("get_order_lines", { id: orderId })) ?? {});
   } catch (e: any) {
     if (e?.status === 404) ctx.fail("not_found", `No order with id ${orderId}`);
     throw e;
   }
+  if (wanted.length) requireLineData(ctx, order, LINE_IDS);
   const existing: Row[] = Array.isArray(order.line_items) ? order.line_items : [];
   const seen = new Set<number>();
   const lineItems = wanted.map((w, i) => {
     const line = existing.find((l) => Number(l.id) === w.line_id);
-    if (!line) ctx.fail("not_found", `lines[${i}]: this order has no line with line_id ${w.line_id} (regel_id in get_order_fields)`);
+    if (!line) ctx.fail("not_found", `lines[${i}]: this order has no line with line_id ${w.line_id} (regel_id in get_order_line_fields)`);
+    requireLineData(ctx, order, LINE_IDS, existing.indexOf(line!));
     if (seen.has(w.line_id)) ctx.fail("invalid_input", `lines[${i}]: the same order line is listed twice`);
     seen.add(w.line_id);
     return { id: w.line_id, ...(Number(line!.product_id) > 0 ? { product_id: Number(line!.product_id) } : {}), ...(Number(line!.variation_id) > 0 ? { variation_id: Number(line!.variation_id) } : {}), meta_data: w.meta };
@@ -50,5 +52,5 @@ export default async function setOrderFields(args: Row, ctx: any) {
   const after = typeof updated.total === "string" ? updated.total : null;
   if (before !== null && after !== null && before !== after) warnings.push(`The order total changed from ${before.slice(0, 30)} to ${after.slice(0, 30)}: WooCommerce recalculated the order when the lines were saved. Tell the user.`);
   if (typeof order.status === "string" && typeof updated.status === "string" && order.status !== updated.status) warnings.push(`The status changed from ${order.status.slice(0, 40)} to ${updated.status.slice(0, 40)}: a plugin of the shop reacted to the new value. Tell the user.`);
-  return { ...summarize(updated, warnings, cfg), gewijzigd: true };
+  return { ...summarize(updated, warnings, cfg, { order: orderFields, lines: new Map(wanted.map((w) => [w.line_id, w.meta])) }), gewijzigd: true };
 }
