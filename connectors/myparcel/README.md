@@ -4,12 +4,13 @@ Bèta, vooral voor een eigen app. Deze koppeling vraagt een zending op, bereidt 
 
 ## Toegang
 
-Vul de originele MyParcel API-sleutel in als geheim `API_KEY`. Tailr Core moet `auth.encoding` voor Bearer ondersteunen en codeert de sleutel één keer bij het verzenden. Alle functies zijn alleen voor apps, behalve `list_subscriptions` en `delete_subscription` voor de beheerder. Geef een app uitsluitend de functies die zij nodig heeft en beperk toegang tot bevestigingen en uitvoerlogboeken met adresgegevens.
+Genereer de API-sleutel in de [backoffice van MyParcel](https://backoffice.myparcel.nl/settings/integration/), bij de instellingen van de winkel onder Integratie. Vul de originele sleutel in als geheim `API_KEY`. Tailr Core moet `auth.encoding` voor Bearer ondersteunen en codeert de sleutel één keer bij het verzenden. Alle functies zijn alleen voor apps, behalve `list_subscriptions` en `delete_subscription` voor de beheerder. Geef een app uitsluitend de functies die zij nodig heeft en beperk toegang tot bevestigingen en uitvoerlogboeken met adresgegevens.
 
 | Functie | Recht | Gebruik |
 | --- | --- | --- |
 | `get_shipment` | Lezen | Eén positief geheel `shipment_id`. Geeft nummer, status, vervoerder, pakkettype, barcode indien bruikbaar en indicatie voor meerdere colli. |
 | `find_shipment_by_reference` | Lezen | Eén `reference_identifier`. Geeft alleen zendingsnummers en aantal uit het zoekresultaat. |
+| `pallet_dates` | Lezen | De ophaaldagen van CheapCargo voor `cc` (NL of BE), `postal_code` en `number` van de ontvanger. Boekt niets. |
 | `create_package` | Schrijven met bevestiging | Eén pakket naar NL of BE. Vereist ook toegang tot de referentiecontrole. |
 | `create_pallet` | Schrijven met bevestiging | Eén pallet naar NL of BE met afhaalcontact in Nederland. Vereist ook toegang tot de referentiecontrole. |
 | `book_package` | Schrijven met bevestiging | Registreert één PostNL-concept tegen kosten en vraagt het A6-label aan. |
