@@ -12,6 +12,12 @@
     <p>Nieuwe koppelingen, connectors en Git-bronnen die via de AI worden gemaakt, wachten op goedkeuring van een beheerder. Na goedkeuren voert Tailr Core het verzoek uit namens de aanvrager. Een koppeling via de AI keur je vooraf goed: de aanvrager mag die connector dan 24 uur opzetten en vraagt zijn AI-tool opnieuw.</p>
   </div></div>
 
+  <div class="card" id="unfinished" hidden>
+    <div class="card-head"><h2>Zelf afmaken</h2></div>
+    <p>Deze verzoeken van jou zijn goedgekeurd. Vul op de invulpagina in wat nog nodig is. Alleen jij kunt die pagina openen.</p>
+    <div id="unfinished-list"></div>
+  </div>
+
   <div class="card">
     <div class="card-head"><h2>Verzoeken</h2><a class="btn btn-primary btn-sm" href="/pending" target="_top">Naar Te bevestigen</a></div>
     <p>De verzoeken staan bij de rest in <strong>Te bevestigen</strong>, met <em>Van: Koppelingen goedkeuren</em>. Daar bevestig je ze of wijs je ze af.</p>
@@ -30,12 +36,37 @@
     const base = "/api/admin/p/koppelingen-goedkeuren";
     async function load() {
       const st = await call(`${base}/status`);
+      showUnfinished(st.unfinished ?? []);
       const scope = st.scope === "always" ? "Alles wacht op goedkeuring, ook wat beheerders in de beheeromgeving doen." : "Alleen wat via de AI komt, wacht op goedkeuring.";
       const who = "Alle beheerders kunnen goedkeuren.";
       const self = st.allowSelf ? "De aanvrager mag zijn eigen verzoek goedkeuren." : "De aanvrager mag zijn eigen verzoek niet goedkeuren.";
       document.getElementById("summary").textContent = `${scope} ${who} ${self}`;
       document.getElementById("mail").textContent = st.mailEnabled ? "Goedkeurders krijgen een mail bij een nieuw verzoek; de aanvrager hoort de beslissing per mail." : "Er is geen mailserver ingesteld: goedkeurders zien nieuwe verzoeken alleen in Te bevestigen.";
       if (st.admins === 1 && !st.allowSelf) document.getElementById("mail").textContent += " Let op: er is maar één beheerder. Zet aan dat de aanvrager zelf mag goedkeuren, of voeg een beheerder toe.";
+    }
+
+    function showUnfinished(items) {
+      document.getElementById("unfinished").hidden = !items.length;
+      document.getElementById("unfinished-list").replaceChildren(...items.map((item) => {
+        const row = document.createElement("p");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "btn btn-primary btn-sm";
+        button.textContent = "Invulpagina openen";
+        button.onclick = async () => {
+          button.disabled = true;
+          try {
+            const { href } = await call(`${base}/unfinished/${encodeURIComponent(item.id)}/open`, { method: "POST", body: {} });
+            window.parent.location.assign(href);
+          } catch (err) {
+            toast("error", err.message);
+            load().catch(() => {});
+          }
+        };
+        const until = tailr?.formatDateTime ? tailr.formatDateTime(item.until) : new Date(item.until).toLocaleString("nl-NL");
+        row.append(`${item.title.nl} (kan tot ${until}) `, button);
+        return row;
+      }));
     }
 
     load().catch((err) => toast("error", err.message));

@@ -6,13 +6,13 @@
       "nl": "Controleer koppelingen en bronnen die via AI zijn aangevraagd onder Koppelingen goedkeuren voordat je ze beschikbaar maakt."
     },
     "whatsNew": {
-      "en": "Connections requested through AI can now wait for administrator approval.",
-      "nl": "Koppelingen die via AI zijn aangevraagd kunnen nu op goedkeuring van een beheerder wachten."
+      "en": "After approval, only the requester gets the setup page of a connection. The approver sees that nothing else is needed.",
+      "nl": "Na goedkeuren krijgt alleen de aanvrager de invulpagina van een koppeling. De goedkeurder ziet dat er niets meer nodig is."
     }
   },
   "$schema": "../../schemas/plugin.json",
   "id": "koppelingen-goedkeuren",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "api": "1.8",
   "title": {
     "nl": "Koppelingen goedkeuren",
@@ -25,6 +25,7 @@
   "entry": "index.ts",
   "hooks": [
     "guard admin.before",
+    "admin.completed",
     "Te bevestigen",
     "instellingen",
     "plek admin.overview",
