@@ -71,7 +71,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "bol",
   "name": "bol",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "maturity": "beta",
   "description": {
     "en": "bol (Retailer API v10 and Offer API v11): offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Creates offers and changes price, stock, delivery time and more, and submits product content (title, description, attributes, images), after confirmation. Reads the catalog content and the customer ratings of an EAN, the upload report of a content submission and bol's suggested product group. Without customer names or addresses in lists. Receives bol's messages for new orders, cancellation requests, transport updates and finished processes through Tailr Core, and manages the subscriptions for them.",
@@ -225,6 +225,41 @@
             "shipmentDetails.surname"
           ]
         }
+      }
+    },
+    {
+      "name": "get_order_items",
+      "title": {
+        "nl": "Regels van een bestelling",
+        "en": "Order items"
+      },
+      "summary": {
+        "nl": "De regels van één bol-bestelling met prijs, commissie en uiterste leverdatum, en het land; zonder klantgegevens.",
+        "en": "The items of one bol order with price, commission and latest delivery date, and the country; without customer details."
+      },
+      "description": "De regels (orderItems) van één bestelling op orderId, zoals in get_order, met pickupPoint en het land van de klant (country). Zonder andere gegevens van de klant. Voor een overzicht van bestellingen: list_orders, die haalt deze gegevens zelf per bestelling op.",
+      "level": "read",
+      "method": "GET",
+      "path": "/retailer/orders/{order-id}",
+      "params": {
+        "order_id": {
+          "in": "path",
+          "apiName": "order-id",
+          "type": "string",
+          "required": true,
+          "description": "orderId van de bestelling, uit list_orders"
+        }
+      },
+      "cacheTtlSeconds": 0,
+      "transform": {
+        "select": {
+          "orderId": "orderId",
+          "orderPlacedDateTime": "orderPlacedDateTime",
+          "pickupPoint": "pickupPoint",
+          "country": "shipmentDetails.countryCode",
+          "orderItems": "orderItems"
+        },
+        "onError": "fail"
       }
     },
     {
@@ -1681,18 +1716,16 @@
         "en": "Orders on bol (by default open and shipped by the shop) with product, price and latest delivery date, without customer details."
       },
       "description": "Bestellingen, één pagina van hooguit 50 per aanroep (volgende met next_page). status OPEN (standaard: nog te versturen), SHIPPED of ALL; fulfilment_method FBR (standaard), FBB of ALL; changed_since (JJJJ-MM-DD, hooguit drie maanden terug) of changed_in_last_minutes (1 tot 60). Per bestelling order_id, placed en items (order_item_id, ean, fulfilment_status OPEN/HANDLED, quantity, quantity_shipped, quantity_cancelled, cancellation_request). Met details (standaard true) per bestelling ook country, pickup_point, deliver_by (vroegste uiterste datum van de open regels) en per regel title, offer_id, offer_reference, unit_price en total_price (inclusief btw), commission, latest_delivery_date, exact_delivery_date, expiry_date en time_frame_type; open bestellingen staan dan op deliver_by, vroegste eerst. Geen naam, adres, e-mail of telefoon van de klant: zie get_order voor één bestelling. cancellation_request true: de klant wil annuleren.",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "level": "read",
       "file": "tools/list_orders.ts",
-      "uses": [],
+      "uses": [
+        "get_order_items"
+      ],
       "requests": [
         {
           "method": "GET",
           "path": "/retailer/orders"
-        },
-        {
-          "method": "GET",
-          "path": "/retailer/orders/*"
         }
       ],
       "params": {

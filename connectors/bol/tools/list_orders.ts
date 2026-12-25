@@ -1,4 +1,4 @@
-import { boolOf, dateOf, get, intIn, num, oneOf, type Row } from "./lib/bol";
+import { boolOf, dateOf, get, intIn, num, oneOf, rethrow, type Row } from "./lib/bol";
 
 const ORDER_ID = /^[0-9A-Za-z-]{1,40}$/;
 
@@ -39,9 +39,9 @@ export default async function listOrders(args: Row, ctx: any) {
     }));
     const order: Row = { order_id: o.orderId ?? null, placed: o.orderPlacedDateTime ?? null, items };
     if (details && typeof o.orderId === "string" && ORDER_ID.test(o.orderId)) {
-      const d = await get(ctx, `/retailer/orders/${o.orderId}`, undefined);
-      // Alleen het land van de klant; naam, adres, e-mail en telefoon blijven bij bol.
-      order.country = d.shipmentDetails?.countryCode ?? null;
+      // Alleen het land van de klant; naam, adres, e-mail en telefoon geeft get_order_items niet.
+      const d: Row = (await ctx.call("get_order_items", { order_id: o.orderId }).catch((e: any) => rethrow(ctx, e))) ?? {};
+      order.country = d.country ?? null;
       order.pickup_point = d.pickupPoint ?? false;
       const byId = new Map<string, Row>();
       for (const di of Array.isArray(d.orderItems) ? d.orderItems : []) if (di?.orderItemId) byId.set(String(di.orderItemId), di);

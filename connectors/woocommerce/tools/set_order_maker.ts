@@ -9,7 +9,7 @@ const FIELD = "maker";
  * zonder schrijfrechten op de hele koppeling.
  *
  * Het veld komt uit EXTRA_FIELDS (naam "maker", write: true) en de waarde moet in zijn values staan.
- * Eén GET (bestaan de regels?) en één POST met alleen het veld. WooCommerce werkt een bestelling met
+ * Eén keer get_order_lines (bestaan de regels?) en één POST met alleen het veld. WooCommerce werkt een bestelling met
  * POST net zo bij als met PUT. Bewust POST: PUT /orders/<id> is het verzoek van update_order_status,
  * en daar volgt een verzoek het recht van (#380 in Tailr Core). Deze functie hoeft dat recht niet.
  */
@@ -37,7 +37,7 @@ export default async function setOrderMaker(args: Row, ctx: any) {
 
   let order: Row;
   try {
-    order = (await ctx.request({ method: "GET", path: `/orders/${orderId}` })).data ?? {};
+    order = (await ctx.call("get_order_lines", { id: orderId })) ?? {};
   } catch (e: any) {
     if (e?.status === 404) ctx.fail("not_found", `No order with id ${orderId}`);
     throw e;
@@ -45,7 +45,7 @@ export default async function setOrderMaker(args: Row, ctx: any) {
   const existing: Row[] = Array.isArray(order.line_items) ? order.line_items : [];
   const lineItems = lineIds.map((id, i) => {
     const line = existing.find((l) => Number(l.id) === id);
-    if (!line) ctx.fail("not_found", `line_ids[${i}]: this order has no line with line_id ${id} (regel_id in get_order_fields)`);
+    if (!line) ctx.fail("not_found", `line_ids[${i}]: this order has no line with line_id ${id} (regel_id in get_order_line_fields)`);
     return { id, ...(Number(line!.product_id) > 0 ? { product_id: Number(line!.product_id) } : {}), ...(Number(line!.variation_id) > 0 ? { variation_id: Number(line!.variation_id) } : {}), meta_data: lineMeta };
   });
 

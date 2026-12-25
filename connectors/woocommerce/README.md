@@ -16,7 +16,7 @@ Gebaseerd op de openbare REST API van WooCommerce; beschrijvingen zijn eigen tek
 
 | Niveau | Functies |
 | --- | --- |
-| `read` | `list_orders`, `get_order`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `get_order_fields`, `list_orders_with_fields`, `list_products`, `get_product`, `list_product_reviews`, `list_brands`, `list_product_categories`, `list_product_tags`, `list_shipping_classes`, `get_product_category`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, `get_dispatch_plan`, `list_maker_fees`, `list_order_sources`, `get_quote`, `list_posts`, `get_post`, `list_ai_visits`, en voor Apps (API) `list_orders_with_names` |
+| `read` | `list_orders`, `list_orders_with_lines`, `get_order`, `get_order_lines`, `get_order_line_fields`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `list_products`, `get_product`, `list_product_reviews`, `list_brands`, `list_product_categories`, `list_product_tags`, `list_shipping_classes`, `get_product_category`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, `get_dispatch_plan`, `list_maker_fees`, `list_order_sources`, `get_quote`, `list_posts`, `get_post`, `list_ai_visits`, en voor Apps (API) `list_orders_with_names`, `get_order_fields` en `list_orders_with_fields` |
 | `write` | `create_order`, `create_quote`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `set_dispatch_date`, `update_order_status`, `add_order_note`, `update_product`, `update_product_content`, `set_product_identifiers`, `update_product_details`, `update_product_image_alt`, `set_product_images`, `save_post`, `publish_post` en voor Apps (API) `create_product_category` en `update_product_category` |
 | `admin` | `delete_product` (met bevestiging) |
 
@@ -54,7 +54,7 @@ Zijn er eigen prijzen of een korting, dan doet `create_order` twee verzoeken: ee
 
 ## Eigen velden van de shop
 
-Plugins zetten eigen gegevens op een bestelling of op een regel: wie het product maakt, een verzenddag, het factuurnummer uit de boekhouding. Standaard ziet de AI die niet. Met de instelling **Eigen velden** (`EXTRA_FIELDS`) kiest de beheerder per koppeling welke velden de AI ziet, en welke hij mag zetten:
+Plugins zetten eigen gegevens op een bestelling of op een regel: wie het product maakt, een verzenddag, het factuurnummer uit de boekhouding. Standaard ziet de AI die niet. Met de instelling **Eigen velden** (`EXTRA_FIELDS`) kiest de beheerder per koppeling welke velden de AI en apps zien, en welke ze mogen zetten:
 
 ```json
 {
@@ -78,8 +78,9 @@ Plugins zetten eigen gegevens op een bestelling of op een regel: wie het product
 
 `order` zijn velden op de bestelling, `line` velden op een regel. Hooguit 30 per soort.
 
-- `get_order_fields` toont de velden van één bestelling en haar regels, en welke velden er zijn.
-- `list_orders_with_fields` geeft hetzelfde voor een hele lijst bestellingen in één aanroep per pagina: de eigen velden, de regels met bedragen, btw en productfoto (`afbeelding`), de verzendmethode (`verzending`, bijv. `local_pickup` voor afhalen), en de datums van betalen en afronden (`betaald`, `afgerond`), zonder klantgegevens. Dezelfde filters als `list_orders` (`status` mag meerdere statussen met komma's bevatten); `meer` zegt of er een volgende pagina is. Bedoeld voor een planning of rapport, in plaats van `get_order_fields` of `get_order` per bestelling.
+- `get_order_line_fields` toont de velden op de regels van één bestelling, en welke velden er zijn (ook op de bestelling zelf). De AI ziet de waarden van velden op de bestelling zelf niet.
+- `get_order_fields` toont ook de velden op de bestelling zelf. Alleen voor dashboards, tools en apps (API).
+- `list_orders_with_fields` (ook alleen API) geeft dat voor een hele lijst bestellingen in één aanroep per pagina: de eigen velden, de regels met bedragen, btw en productfoto (`afbeelding`), de verzendmethode (`verzending`, bijv. `local_pickup` voor afhalen), en de datums van betalen en afronden (`betaald`, `afgerond`), zonder klantgegevens. Dezelfde filters als `list_orders` (`status` mag meerdere statussen met komma's bevatten); `meer` zegt of er een volgende pagina is. Bedoeld voor een planning of rapport, in plaats van `get_order_fields` of `get_order` per bestelling.
 - `set_order_fields` zet schrijfbare velden, bij elke status. Bedragen en aantallen veranderen niet. WooCommerce rekent de bestelling wel opnieuw door als er velden op regels worden gezet, en een plugin kan op de nieuwe waarde reageren; verandert daardoor het totaal of de status, dan staat dat in het antwoord.
 - `set_order_maker` zet alleen het veld `maker` (op de bestelling en/of op regels), verder hetzelfde als `set_order_fields`. Bedoeld voor een app of rol die alleen de maker mag zetten: geef die het niveau *read* op de koppeling en een *altijd wel* op `set_order_maker` (vanaf Tailr Core met #476). De functie werkt de bestelling bij met `POST /orders/<id>`, niet met `PUT`: `PUT /orders/<id>` is het verzoek van `update_order_status`, en dan zou ook dat recht nodig zijn.
 - `create_order` kan de velden meteen meegeven (`fields`, en `fields` per regel). Ze worden gezet nadat de bestelling is aangemaakt, zodat een plugin die bij een nieuwe bestelling zelf een standaardwaarde zet, ze niet overschrijft.
@@ -257,7 +258,7 @@ De controle van `src` gebeurt vooraf, zonder DNS. De winkel haalt het bestand op
 
 De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens: de beheerder kan per installatie alleen strenger maken.
 
-- **Lijsten geven geen persoonsgegevens**: `list_orders` en `list_orders_with_fields` laten naam, e-mail, telefoon en adres weg.
+- **Lijsten geven geen persoonsgegevens**: `list_orders`, `list_orders_with_lines` en `list_orders_with_fields` laten naam, e-mail, telefoon en adres weg.
 - **Productreviews** (`list_product_reviews`) komen zonder naam, e-mailadres en avatar van de schrijver. De reviewtekst is vrije tekst en kan toch een naam bevatten.
 - **Maatwerkaanvragen** (`list_custom_requests`) komen zonder contactgegevens; de vrije tekst `wensen` is opgeschoond, maar niet gegarandeerd vrij van persoonsgegevens.
 - **Opzoeken gaat één tegelijk**, met schuilnamen: `list_customers` (zoeken is verplicht, hooguit tien), `get_order` en `list_order_notes` (de tekst van een notitie).
@@ -269,7 +270,7 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 | Functie | Mag |
 | --- | --- |
 | `create_order` | `POST /orders`, `PUT /orders/*`, `GET /customers/*` |
-| `update_order` | `GET /orders/*`, `PUT /orders/*` |
+| `update_order` | `PUT /orders/*`; leest via `get_order_lines`, en via `get_order` of er al een verzendadres is |
 | `list_shipping_options` | `GET /shipping/zones`, `GET /shipping/zones/*/methods` |
 | `get_product` | `GET /products/*`, `GET /products`, `GET /kph/productfotos` |
 | `list_product_reviews` | `GET /products/reviews` |
@@ -289,10 +290,11 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 Productcategoriefuncties geven `menu_order` terug. Met `update_product_category` kan een app die waarde wijzigen.
 | `list_order_statuses` | `GET /reports/orders/totals` |
 | `list_order_notes` | `GET /orders/*/notes` |
+| `get_order_line_fields` | geen; leest via `get_order` |
 | `get_order_fields` | `GET /orders/*` |
 | `list_orders_with_fields` | `GET /orders` |
-| `set_order_fields` | `GET /orders/*`, `PUT /orders/*` |
-| `set_order_maker` | `GET /orders/*`, `POST /orders/*` |
+| `set_order_fields` | `PUT /orders/*`; leest via `get_order_lines` |
+| `set_order_maker` | `POST /orders/*`; leest via `get_order_lines` |
 | `get_seo` | `GET /kph/seo` |
 | `set_seo` | `POST /kph/seo` |
 | `list_custom_requests` | `GET /kph/maatwerk` |

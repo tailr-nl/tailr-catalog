@@ -29,9 +29,13 @@ export class Decimal {
   neg() { return Decimal.of(-this.units); }
   eq(v: Num) { return this.units === new Decimal(v).units; }
   gt(v: Num) { return this.units > new Decimal(v).units; }
+  lte(v: Num) { return this.units <= new Decimal(v).units; }
   lt(v: Num) { return this.units < new Decimal(v).units; }
   toNumber() { return Number(this.toFixed(15)); }
-  toFixed(dp: number) {
+  round(dp = 0) { return new Decimal(this.toFixed(dp)); }
+  toFixed(dp?: number): string {
+    // Zonder aantal: alle cijfers, zonder nullen achteraan
+    if (dp === undefined) return this.toFixed(SCALE).replace(/\.?0+$/, "");
     const n = roundDiv(this.units, 10n ** BigInt(SCALE - dp));
     const s = (n < 0n ? -n : n).toString().padStart(dp + 1, "0");
     return (n < 0n ? "-" : "") + s.slice(0, s.length - dp) + (dp ? "." + s.slice(-dp) : "");

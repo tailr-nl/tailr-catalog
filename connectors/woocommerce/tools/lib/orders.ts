@@ -338,7 +338,7 @@ export function parseFieldValues(ctx: any, value: unknown, fields: Field[], at: 
   const out: { key: string; value: string }[] = [];
   for (const [name, raw] of Object.entries(value as Row)) {
     const field = fields.find((f) => f.name === name);
-    if (!field) ctx.fail("invalid_input", `${at}.${name.slice(0, 40)} is not a field of this shop. ${writable.length ? `Fields you can set: ${writable.map((f) => f.name).join(", ")}` : "This connection has no fields that can be set"} (see get_order_fields).`);
+    if (!field) ctx.fail("invalid_input", `${at}.${name.slice(0, 40)} is not a field of this shop. ${writable.length ? `Fields you can set: ${writable.map((f) => f.name).join(", ")}` : "This connection has no fields that can be set"} (see get_order_line_fields).`);
     if (!field!.write) ctx.fail("invalid_input", `${at}.${name} can only be read, not set`);
     const v = typeof raw === "number" && Number.isFinite(raw) ? String(raw) : raw === null ? "" : raw;
     if (typeof v !== "string" || v.length > 200 || CONTROL.test(v)) ctx.fail("invalid_input", `${at}.${name} must be text of at most 200 characters`);

@@ -32,7 +32,7 @@ Scope: `https://www.googleapis.com/auth/analytics.readonly`.
 | `batch_run_reports` | Tot vijf rapporten in één aanroep | iedereen |
 | `check_compatibility` | Controleert of dimensies en metrics samen in één rapport mogen | iedereen |
 | `find_dimensions_metrics` | Zoekt in alle dimensies en metrics van de property, ook eigen definities (code-functie) | iedereen |
-| `get_metadata` | De volledige lijst van dimensies en metrics (groot) | alleen *Apps (API)* |
+| `get_metadata` | De volledige lijst van dimensies en metrics (groot) | iedereen; vooral voor apps en dashboards |
 
 Inrichting van de property (Admin API v1beta, `analyticsadmin.googleapis.com`):
 

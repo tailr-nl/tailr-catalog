@@ -21,6 +21,10 @@ For a list without a search field that would return people (customers, orders wi
 3. **An overview with names is only for Apps (API),** and only where it is useful (a dashboard, a tool): a separate function with `audience: "api"`. The AI does not see it.
 
 Functions that write keep their level (`write` or `admin`). `tailr check` must pass without `personal_data_unmarked` warnings, with one exception: an overview only for Apps (API) (step 3) keeps the real field names (such as `voornaam`), and then still gets that warning. Do not rename fields to avoid it. The check cannot yet mark functions only for Apps (API) with `sensitivity` without the one-at-a-time rule; that is joepherrmann/tailr-core#216. Examples: `list_orders`, `list_customers` and `list_orders_with_names` in [WooCommerce](connectors/woocommerce/connector.json), and [Mollie](connectors/mollie/README.md#persoonsgegevens).
+**Code functions follow the functions next to them**
+
+A code function that makes the same request as another function of the connector carries at least the same markings (`audience: "api"`, `privacy`, `confirmationRequired`). If it needs less, do not request the full record: add a function for the same address that returns only those fields (`transform`), and use `ctx.call`. Examples: `get_order_lines` in WooCommerce and `get_order_items` in bol. `tests/markings.test.mts` checks this for every connector.
+
 - **Plugins are trusted code** that runs without a sandbox: they are reviewed closely, and must only use the plugin API (`@tailr/plugin`).
 - **Texts copied from someone else's documentation or API specification** must have a license that allows it. Mention the source in `NOTICE`.
 - **By contributing**, you agree that your contribution is licensed under the Apache License 2.0.

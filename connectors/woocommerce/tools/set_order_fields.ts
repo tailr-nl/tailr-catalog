@@ -7,7 +7,7 @@ const MAX_LINES = 50;
  * die de beheerder bij de koppeling schrijfbaar heeft gemaakt (EXTRA_FIELDS), met de waarden die
  * daar staan. Bedragen, aantallen en de status blijven zoals ze zijn.
  *
- * Eén GET (bestaan de regels?) en één PUT met alleen de velden.
+ * Eén keer get_order_lines (bestaan de regels?) en één PUT met alleen de velden.
  */
 export default async function setOrderFields(args: Row, ctx: any) {
   const cfg = settings(ctx);
@@ -25,7 +25,7 @@ export default async function setOrderFields(args: Row, ctx: any) {
 
   let order: Row;
   try {
-    order = (await ctx.request({ method: "GET", path: `/orders/${orderId}` })).data ?? {};
+    order = (await ctx.call("get_order_lines", { id: orderId })) ?? {};
   } catch (e: any) {
     if (e?.status === 404) ctx.fail("not_found", `No order with id ${orderId}`);
     throw e;
@@ -34,7 +34,7 @@ export default async function setOrderFields(args: Row, ctx: any) {
   const seen = new Set<number>();
   const lineItems = wanted.map((w, i) => {
     const line = existing.find((l) => Number(l.id) === w.line_id);
-    if (!line) ctx.fail("not_found", `lines[${i}]: this order has no line with line_id ${w.line_id} (regel_id in get_order_fields)`);
+    if (!line) ctx.fail("not_found", `lines[${i}]: this order has no line with line_id ${w.line_id} (regel_id in get_order_line_fields)`);
     if (seen.has(w.line_id)) ctx.fail("invalid_input", `lines[${i}]: the same order line is listed twice`);
     seen.add(w.line_id);
     return { id: w.line_id, ...(Number(line!.product_id) > 0 ? { product_id: Number(line!.product_id) } : {}), ...(Number(line!.variation_id) > 0 ? { variation_id: Number(line!.variation_id) } : {}), meta_data: w.meta };

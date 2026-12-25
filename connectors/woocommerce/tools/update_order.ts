@@ -1,12 +1,18 @@
 import { EDITABLE, addressFrom, couponCode, parseAddress, parseLines, parseShipping, percent, planLine, posInt, settings, summarize, type LineChange, type Row } from "./lib/orders";
 
+/** Heeft de bestelling al een verzendadres? get_order geeft de AI schuilnamen; leeg blijft leeg, en meer is hier niet nodig. */
+async function hasShippingAddress(ctx: any, id: number): Promise<boolean> {
+  const { shipping } = (await ctx.call("get_order", { id })) ?? {};
+  return [shipping?.postcode, shipping?.city].some((v) => typeof v === "string" && v.trim() !== "");
+}
+
 /**
  * Een concept-bestelling aanpassen: prijs, aantal en korting per regel, een kortingscode, de
  * verzendmethode, en de klantgegevens (factuur- en verzendadres) en de opmerking van de klant. Alleen bij status pending of on-hold, net als in WooCommerce zelf, of een
  * conceptstatus van de shop (instelling DRAFT_STATUSES): daarna is er betaald en hoort het bedrag
  * niet meer te veranderen.
  *
- * Eén GET (de bestelling zoals hij nu is) en één PUT met alleen wat verandert. Klantgegevens gaan
+ * Eén keer get_order_lines (de bestelling zoals hij nu is, zonder klantgegevens) en één PUT met alleen wat verandert. Klantgegevens gaan
  * naar WooCommerce en komen niet terug in het antwoord: alleen welke velden zijn gezet.
  */
 export default async function updateOrder(args: Row, ctx: any) {
@@ -31,7 +37,7 @@ export default async function updateOrder(args: Row, ctx: any) {
 
   let order: Row;
   try {
-    order = (await ctx.request({ method: "GET", path: `/orders/${orderId}` })).data ?? {};
+    order = (await ctx.call("get_order_lines", { id: orderId })) ?? {};
   } catch (e: any) {
     if (e?.status === 404) ctx.fail("not_found", `No order with id ${orderId}`);
     throw e;
@@ -92,17 +98,20 @@ export default async function updateOrder(args: Row, ctx: any) {
     customerFields.push(...Object.keys(billingInput!).map((k) => `billing.${k}`));
   }
   if (hasShipping) body.shipping = shippingInput;
-  else if (hasBilling && !(typeof order.shipping?.address_1 === "string" && order.shipping.address_1.trim())) {
+  else if (hasBilling && !(await hasShippingAddress(ctx, orderId))) {
     // Nog geen verzendadres op de bestelling: het factuuradres is ook het verzendadres, net als bij create_order
     const copy = addressFrom(billingInput, false);
     if (Object.keys(copy).length) body.shipping = copy;
   }
   if (body.shipping) customerFields.push(...Object.keys(body.shipping).map((k) => `shipping.${k}`));
   if (note !== undefined) body.customer_note = note;
-  const country = (a: unknown) => (typeof (a as Row)?.country === "string" ? (a as Row).country.toUpperCase() : "");
-  if ((body.billing?.country && body.billing.country !== country(order.billing)) || (body.shipping?.country && body.shipping.country !== country(order.shipping)))
+  if ((body.billing?.country && body.billing.country !== String(order.billing_country ?? "").toUpperCase()) || (body.shipping?.country && body.shipping.country !== String(order.shipping_country ?? "").toUpperCase()))
     warnings.push("The country changed. WooCommerce does not recalculate tax and shipping for a new country by itself; check the total.");
-  if (!Object.keys(body).length) return { ...summarize(order, warnings, cfg), gewijzigd: false };
+  if (!Object.keys(body).length) {
+    // Uit get_order_lines: zonder betaallink en eigen velden, dus die ook niet als leeg tonen
+    const { betaallink: _link, ...unchanged } = summarize(order, warnings, { ...cfg, order: [], line: [] });
+    return { ...unchanged, gewijzigd: false };
+  }
 
   const updated: Row = (await ctx.request({ method: "PUT", path: `/orders/${orderId}`, body })).data ?? {};
   return { ...summarize(updated, warnings, cfg), gewijzigd: true, totaal_was: typeof order.total === "string" ? order.total.slice(0, 30) : null, ...(customerFields.length ? { klantgegevens_gezet: customerFields } : {}), ...(note !== undefined ? { opmerking_gezet: note !== "" } : {}) };
