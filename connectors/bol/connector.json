@@ -64,8 +64,8 @@
       }
     ],
     "whatsNew": {
-      "en": "bol: turning webhooks on now works; bol refused the previous way of creating a subscription. Tailr Core 0.3.0 creates the subscription at bol itself when you turn webhooks on, replaces it when you replace the address, and removes it when you turn them off. You no longer copy an address.",
-      "nl": "bol: webhooks aanzetten werkt nu; bol weigerde de vorige manier om een abonnement te maken. Tailr Core 0.3.0 maakt het abonnement bij bol zelf als je webhooks aanzet, vervangt het als je het adres vervangt en haalt het weg als je ze uitzet. Je neemt geen adres meer over."
+      "nl": "list_orders haalt prijs, commissie en uiterste leverdatum nu op met de nieuwe functie get_order_items: de regels van één bestelling en het land, zonder andere klantgegevens. De uitkomst van list_orders blijft gelijk. Mag een rol of app alleen losse functies, geef dan naast list_orders ook get_order_items; anders geeft list_orders alleen antwoord met details: false.",
+      "en": "list_orders now gets price, commission and latest delivery date through the new function get_order_items: the items of one order and the country, without other customer details. The result of list_orders stays the same. If a role or app may only use separate functions, allow get_order_items next to list_orders; otherwise list_orders only answers with details: false."
     }
   },
   "$schema": "../../schemas/connector.json",
@@ -237,7 +237,7 @@
         "nl": "De regels van één bol-bestelling met prijs, commissie en uiterste leverdatum, en het land; zonder klantgegevens.",
         "en": "The items of one bol order with price, commission and latest delivery date, and the country; without customer details."
       },
-      "description": "De regels (orderItems) van één bestelling op orderId, zoals in get_order, met pickupPoint en het land van de klant (country). Zonder andere gegevens van de klant. Voor een overzicht van bestellingen: list_orders, die haalt deze gegevens zelf per bestelling op.",
+      "description": "De regels van één bestelling op orderId, met pickupPoint en het land van de klant (country). Per veld een lijst: plaats n in elke lijst die met item begint hoort bij regel n (itemId = orderItemId). unitPrice en totalPrice zijn inclusief btw; de velden betekenen hetzelfde als in get_order. Alleen deze vaste velden, zonder andere gegevens van de klant. Voor een overzicht van bestellingen: list_orders, die haalt deze gegevens zelf per bestelling op.",
       "level": "read",
       "method": "GET",
       "path": "/retailer/orders/{order-id}",
@@ -257,7 +257,26 @@
           "orderPlacedDateTime": "orderPlacedDateTime",
           "pickupPoint": "pickupPoint",
           "country": "shipmentDetails.countryCode",
-          "orderItems": "orderItems"
+          "itemId": "orderItems.orderItemId",
+          "itemCancellationRequest": "orderItems.cancellationRequest",
+          "itemEan": "orderItems.product.ean",
+          "itemTitle": "orderItems.product.title",
+          "itemOfferId": "orderItems.offer.offerId",
+          "itemOfferReference": "orderItems.offer.reference",
+          "itemQuantity": "orderItems.quantity",
+          "itemQuantityShipped": "orderItems.quantityShipped",
+          "itemQuantityCancelled": "orderItems.quantityCancelled",
+          "itemUnitPrice": "orderItems.unitPrice",
+          "itemTotalPrice": "orderItems.totalPrice",
+          "itemCommission": "orderItems.commission",
+          "itemLatestChangedDateTime": "orderItems.latestChangedDateTime",
+          "itemFulfilmentMethod": "orderItems.fulfilment.method",
+          "itemDistributionParty": "orderItems.fulfilment.distributionParty",
+          "itemLatestDeliveryDate": "orderItems.fulfilment.latestDeliveryDate",
+          "itemExactDeliveryDate": "orderItems.fulfilment.exactDeliveryDate",
+          "itemExpiryDate": "orderItems.fulfilment.expiryDate",
+          "itemTimeFrameType": "orderItems.fulfilment.timeFrameType",
+          "itemAdditionalServices": "orderItems.additionalServices.serviceType"
         },
         "onError": "fail"
       }

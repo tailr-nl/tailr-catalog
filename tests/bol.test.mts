@@ -71,6 +71,7 @@ function order(id: string, latest: string) {
         unitPrice: 89.95,
         totalPrice: 89.95,
         commission: 13.5,
+        laterField: "Onbekend veld",
       },
     ],
   };
@@ -223,7 +224,10 @@ assert.equal(r.next_page, null);
 const text = JSON.stringify(r);
 for (const secret of ["Testvoornaam", "Testachternaam", "Teststraat", "Teststad", "1234 AB", "example.invalid"]) assert.ok(!text.includes(secret), `list_orders leaks ${secret}`);
 // De code krijgt per bestelling alleen de regels en het land
-assert.deepEqual(Object.keys(await calls.get_order_items!({ order_id: "A100" })), ["orderId", "orderPlacedDateTime", "pickupPoint", "country", "orderItems"]);
+// Per veld een lijst, alleen de gekozen velden: een onbekend veld op een regel komt niet mee
+const itemsOf = await calls.get_order_items!({ order_id: "A100" });
+assert.deepEqual([itemsOf.country, itemsOf.itemId, itemsOf.itemTitle, itemsOf.itemUnitPrice, itemsOf.itemLatestDeliveryDate], ["NL", ["A100-1"], ["Krabpaal Eik"], [89.95], ["2026-12-17"]]);
+assert.ok(!("orderItems" in itemsOf) && !JSON.stringify(itemsOf).includes("Onbekend veld"));
 let n = requests.length;
 r = await listOrders({ details: false, status: "all", fulfilment_method: "ALL", page: 2, changed_since: "2026-12-01" }, ctx);
 assert.equal(requests.length, n + 1);
