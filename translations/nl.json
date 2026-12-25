@@ -3036,6 +3036,7 @@
     "The connection changed in the meantime. Try again.": "De koppeling is intussen gewijzigd. Probeer het opnieuw.",
     "The sender of this message was not checked when it came in, and this webhook now only accepts checked messages.": "De afzender van dit bericht is bij binnenkomst niet gecontroleerd, en deze webhook accepteert nu alleen gecontroleerde berichten.",
     "Change the name, email address and language of a user in the admin environment (browser).": "Wijzig naam, e-mailadres en taal van een gebruiker in de beheeromgeving (browser).",
-    "Another user already has this email address.": "Een andere gebruiker heeft dit e-mailadres al."
+    "Another user already has this email address.": "Een andere gebruiker heeft dit e-mailadres al.",
+    "The source returned an empty list of keys.": "De bron gaf een lege lijst met sleutels."
   }
 }
