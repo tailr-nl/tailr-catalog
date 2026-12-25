@@ -65,8 +65,8 @@
       }
     ],
     "whatsNew": {
-      "en": "More than reports: realtime visitors, pivot tables, several reports in one call and a search through all dimensions and metrics; the setup of the property from the Admin API, such as key events, custom dimensions and data streams; and Google's alpha APIs with funnel reports, annotations that explain peaks and dips, audiences, channel groups and the quota status.",
-      "nl": "Meer dan rapporten: realtime bezoekers, draaitabellen, meerdere rapporten in één aanroep en zoeken in alle dimensies en metrics; de inrichting van de property uit de Admin API, zoals key events, eigen dimensies en gegevensstromen; en de alpha-API’s van Google met trechterrapporten, annotaties die pieken en dalen verklaren, doelgroepen, kanaalgroepen en de quotastand."
+      "en": "AI can now also use get_metadata: the complete list of dimensions and metrics of the property. To find one name, find_dimensions_metrics remains the best choice. If a role or app may only use separate functions, allow get_metadata next to find_dimensions_metrics: both make the same request.",
+      "nl": "De AI kan nu ook get_metadata gebruiken: de volledige lijst van dimensies en metrics van de property. Voor het zoeken van één naam blijft find_dimensions_metrics de beste keuze. Mag een rol of app alleen losse functies, geef dan naast find_dimensions_metrics ook get_metadata: die functies doen hetzelfde verzoek."
     }
   },
   "$schema": "../../schemas/connector.json",
