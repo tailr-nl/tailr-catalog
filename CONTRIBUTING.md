@@ -7,7 +7,8 @@ Thanks for helping. Connectors, plugins and translations are all welcome.
 3. **Check it:** `pnpm exec tailr check <folder or file>`, run inside a checkout of Tailr Core (the command is the package `@tailr/cli` there; it is not on npm yet). It must pass. Do not use `npx tailr`: on npm, `tailr` is an unrelated package from someone else.
 4. **Test it** in your own Tailr Core: add your fork as a source in *Settings → Sources* (*Add connector source*, or *Add plugin source*, which goes through the Danger zone with an authenticator app), install it from *Connections → Available* or *Plugins → Available* and try it.
 5. **Bump the version** of what you changed, and the version in `connectors/index.json` for a connector.
-6. **Open a pull request** with what it does, how you tested it, and which systems or versions it supports.
+6. **Set `minCore`** (for example `"minCore": "0.5.0"`) when a connector uses something an older Tailr Core does not know. A Tailr Core that is too old then lists the connector with the reason, and does not connect it or update to it; existing connections keep their version. Versions up to 0.4.9 do not know `minCore` yet and ignore it.
+7. **Open a pull request** with what it does, how you tested it, and which systems or versions it supports.
 
 **Rules**
 - **No secrets:** no tokens, passwords or customer data, also not in examples or tests.
@@ -20,7 +21,7 @@ For a list without a search field that would return people (customers, orders wi
 2. **Looking up a person goes one at a time,** in a separate function with `privacy`: a required `lookup` (id, number or email), `sensitivity` per field, and a low `maxRecords`. The AI gets pseudonyms.
 3. **An overview with names is only for Apps (API),** and only where it is useful (a dashboard, a tool): a separate function with `audience: "api"`. The AI does not see it.
 
-Functions that write keep their level (`write` or `admin`). `tailr check` must pass without `personal_data_unmarked` warnings, with one exception: an overview only for Apps (API) (step 3) keeps the real field names (such as `voornaam`), and then still gets that warning. Do not rename fields to avoid it. The check cannot yet mark functions only for Apps (API) with `sensitivity` without the one-at-a-time rule; that is joepherrmann/tailr-core#216. Examples: `list_orders`, `list_customers` and `list_orders_with_names` in [WooCommerce](connectors/woocommerce/connector.json), and [Mollie](connectors/mollie/README.md#persoonsgegevens).
+Functions that write keep their level (`write` or `admin`). `tailr check` must pass without `personal_data_unmarked` warnings. Do not rename fields (such as `voornaam`) to avoid one. An overview only for Apps (API) (step 3) can carry `privacy` with `sensitivity` and without `lookup`; for a function the AI can call, `lookup` stays required. This needs a Tailr Core newer than 0.4.9: an older one refuses the connector. Until your users have it, leave such an overview unmarked and accept the warning. Examples: `list_orders`, `list_customers` and `list_orders_with_names` in [WooCommerce](connectors/woocommerce/connector.json), and [Mollie](connectors/mollie/README.md#persoonsgegevens).
 
 **Code functions follow the functions next to them**
 
