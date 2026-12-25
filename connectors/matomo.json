@@ -34,7 +34,7 @@
   "$schema": "../schemas/connector.json",
   "id": "matomo",
   "name": "Matomo",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": {
     "en": "Website statistics from Matomo: visits, sources, pages, goals, e-commerce and live visitors.",
     "nl": "Websitestatistieken uit Matomo: bezoeken, bronnen, pagina’s, doelen, e-commerce en live bezoekers."
@@ -80,6 +80,11 @@
       "secret": false,
       "required": false,
       "chooseWith": "list_sites",
+      "chooseFrom": {
+        "items": "",
+        "value": "idsite",
+        "label": "name"
+      },
       "pattern": "^[0-9]*$",
       "patternHint": "Alleen cijfers"
     }

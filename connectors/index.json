@@ -29,32 +29,32 @@
     {
       "id": "google-analytics",
       "file": "google-analytics/connector.json",
-      "version": "0.8.0"
+      "version": "0.8.1"
     },
     {
       "id": "google-analytics-signin",
       "file": "google-analytics-signin/connector.json",
-      "version": "0.8.0"
+      "version": "0.8.1"
     },
     {
       "id": "google-merchant-center",
       "file": "google-merchant-center/connector.json",
-      "version": "0.2.0"
+      "version": "0.2.1"
     },
     {
       "id": "google-search-console",
       "file": "google-search-console/connector.json",
-      "version": "0.5.3"
+      "version": "0.5.4"
     },
     {
       "id": "google-search-console-signin",
       "file": "google-search-console-signin/connector.json",
-      "version": "0.5.3"
+      "version": "0.5.4"
     },
     {
       "id": "matomo",
       "file": "matomo.json",
-      "version": "0.2.2"
+      "version": "0.2.3"
     },
     {
       "id": "mollie",
