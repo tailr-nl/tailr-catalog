@@ -6,7 +6,7 @@ Borden, eigen pins, een pin plaatsen na bevestiging, en vertoningen, opslagen en
 
 1. Een **zakelijk Pinterest-account** (gratis). Een persoonlijk account zet je om via *Instellingen → Accountbeheer*.
 2. Een **app** op [developers.pinterest.com/apps](https://developers.pinterest.com/apps/) (*Connect app*), ingelogd met dat account. Pinterest beoordeelt de aanvraag; de app begint met **Trial-toegang**.
-3. In de app (*Manage*): het **terugkeeradres** van Tailr Core bij *Redirect URIs* (`<PUBLIC_URL>/api/oauth/callback`; het stappenplan geeft het om te kopiëren). Noteer de **App-id** en de **App secret key**.
+3. In de app (*Manage*): bij *Redirect URIs* het **terugkeeradres** dat Tailr Core bij deze koppeling toont (het stappenplan geeft het om te kopiëren). Noteer de **App-id** en de **App secret key**.
 4. In Tailr Core: voeg de koppeling **Pinterest** toe, vul App-id en geheime sleutel in en klik op **Verbinden**. Log in bij Pinterest en geef toestemming.
 5. Kies het **standaardbord** voor nieuwe pins (uit `list_boards`). Optioneel: vul **Toegestane domeinen** in (bijv. `voorbeeld.nl`), dan kan `create_pin` alleen afbeeldingen en links van de eigen winkel gebruiken.
 

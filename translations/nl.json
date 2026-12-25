@@ -2808,6 +2808,18 @@
     "Receive events": "Gebeurtenissen ontvangen",
     "{name} can report it to Tailr Core when something happens. Choose which of your projects gets these events. You confirm it once in Tailr Core.": "{name} kan het aan Tailr Core melden als er iets gebeurt. Kies welk project van jou deze gebeurtenissen krijgt. Je bevestigt dat één keer in Tailr Core.",
     "You can skip this and set it up later.": "Je kunt dit overslaan en later instellen.",
-    "Tailr Core removes its registration at {source} with {functions}.": "Tailr Core verwijdert zijn aanmelding bij {source} met {functions}."
+    "Tailr Core removes its registration at {source} with {functions}.": "Tailr Core verwijdert zijn aanmelding bij {source} met {functions}.",
+    "Register this redirect address with {name} if you have not done that yet. It is only for this connection.": "Registreer dit terugkeeradres bij {name} als je dat nog niet hebt gedaan. Het is alleen voor deze koppeling.",
+    "This plugin keeps failing. It stays on because a security plugin needs it. Check the log.": "Deze plugin faalt steeds. Hij blijft aan omdat een beveiligingsplugin hem nodig heeft. Bekijk de log.",
+    "{n} failures in a row": "{n} fouten op rij",
+    "This address is only for this connection. Do not replace the address of another connection with it.": "Dit adres is alleen voor deze koppeling. Vervang het adres van een andere koppeling er niet door.",
+    "Some functions are blocked by an outdated connector": "Sommige functies zijn geblokkeerd door een verouderde connector",
+    "They make the same request as a better protected function, without its marking. Update the connector of this connection. If there is no update, ask its maker for one. All other functions keep working.": "Ze doen hetzelfde verzoek als een beter beschermde functie, maar zonder de markering daarvan. Werk de connector van deze koppeling bij. Is er geen update, vraag de maker er dan om. Alle andere functies blijven werken.",
+    "blocked for everyone": "geblokkeerd voor iedereen",
+    "blocked for the AI": "geblokkeerd voor de AI",
+    "missing: {markings}": "ontbreekt: {markings}",
+    "The connector is missing a marking on this function. Update the connector.": "De connector mist een markering op deze functie. Werk de connector bij.",
+    "Blocked for the AI": "Geblokkeerd voor de AI",
+    "Every connection has its own redirect address. Add this one next to the addresses already registered at {name}, or register a separate app if only one address is allowed. Do not replace the existing address.": "Elke koppeling heeft een eigen terugkeeradres. Voeg dit toe naast de adressen die al bij {name} geregistreerd zijn, of registreer een aparte app als er maar één adres mag. Vervang het bestaande adres niet."
   }
 }
