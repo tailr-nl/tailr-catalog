@@ -2,7 +2,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "myparcel",
   "name": "MyParcel",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "maturity": "beta",
   "description": {
     "en": "Look up shipments, retrieve existing PostNL A6 labels and prepare packages and CheapCargo pallets for an authorised app.",
@@ -41,6 +41,22 @@
     "concurrency": 1,
     "retries": 0,
     "cacheTtlSeconds": 0
+  },
+  "setup": {
+    "minutes": 5,
+    "prerequisites": [
+      "Een MyParcel-account met toegang tot de instellingen van de winkel"
+    ],
+    "steps": [
+      {
+        "id": "api-key",
+        "title": "API-sleutel maken in MyParcel",
+        "instruction": "Open de link en log in op de backoffice van MyParcel. Ga naar de instellingen van je winkel en open het onderdeel Integratie. Genereer daar de API-sleutel en kopieer hem. Je plakt hem straks op de invulpagina, niet in de chat.",
+        "url": "https://backoffice.myparcel.nl/settings/integration/",
+        "note": "Gebruikt een ander systeem deze winkel al? Maak dan niet zomaar een nieuwe sleutel: volgens MyParcel maak je een sleutel ongeldig door hem opnieuw te genereren. Plak de sleutel zoals MyParcel hem toont; Tailr Core codeert hem zelf."
+      }
+    ],
+    "testWith": "list_subscriptions"
   },
   "tools": [
     {
