@@ -4,7 +4,7 @@ import { register } from "../plugins/koppelingen-goedkeuren/index.ts";
 
 const JOEP = { type: "user", id: "u_joep", name: "Joep", email: "joep@example.nl", isAdmin: true, roleIds: [], via: "session" };
 const PIET = { ...JOEP, id: "u_piet", name: "Piet", email: "piet@example.nl" };
-const CATALOG = [{ id: "winkel", vars: [{ name: "SHOP" }, { name: "API_KEY", secret: true }] }];
+const CATALOG = [{ id: "winkel", vars: [{ name: "SHOP", secret: false }, { name: "API_KEY", secret: true }] }];
 const HOUR = 3_600_000;
 
 function setup(answer: (body: any, n: number) => { status: number; data: unknown }, settings: Record<string, unknown> = { scope: "always" }) {
@@ -44,14 +44,14 @@ function setup(answer: (body: any, n: number) => { status: number; data: unknown
   return {
     calls, mails, logs, items, hooks,
     ask: (path: string, body: unknown, principal: any = JOEP) => hooks.guard({ principal, method: "POST", path, body }),
-    confirm: (id: string) => hooks.decide(items.get(id), "confirm", PIET),
+    confirm: (id: string, approver: any = PIET) => hooks.decide(items.get(id), "confirm", approver),
     open: (principal: any, id: string) => request("POST /unfinished/:id/open", principal, id),
     status: (principal: any) => request("GET /status", principal),
     blocks: (user: any) => hooks.slots["admin.overview"](user),
   };
 }
 const link = (token: string, ms = HOUR / 2) => ({ status: 202, data: { created: false, setupUrl: `https://core.example.nl/complete-connection?token=${token}`, expiresAt: new Date(Date.now() + ms).toISOString() } });
-const BODY = { adapterId: "winkel", slug: "winkel", name: "Winkel", vars: { SHOP: "mijnwinkel", API_KEY: "zeer-geheim" } };
+const BODY = { adapterId: "winkel", slug: "winkel", name: "Winkel", expectedRevision: "r1", vars: { SHOP: "mijnwinkel", API_KEY: "zeer-geheim" } };
 
 // Koppeling uit de beheeromgeving: de aanvrager krijgt de link, de goedkeurder uitleg.
 {
@@ -59,7 +59,7 @@ const BODY = { adapterId: "winkel", slug: "winkel", name: "Winkel", vars: { SHOP
   const denied = await t.ask("/api/admin/connections", BODY);
   assert.equal(denied.code, "approval_required");
   assert.match(denied.deny, /you finish it yourself/);
-  assert.match(t.items.get("pp_1").summary.nl, /aanvrager hem zelf af/);
+  assert.match(t.items.get("pp_1").summary.nl, /aanvrager hem zelf af .* vult daar zelf het adres/);
 
   const result = await t.confirm("pp_1");
   assert.equal(result.finishedBy, "Joep");
@@ -97,9 +97,13 @@ const BODY = { adapterId: "winkel", slug: "winkel", name: "Winkel", vars: { SHOP
   assert.equal((await t.open(JOEP, "pp_1")).status, 404);
 }
 
-// Verlopen link: de knop vraagt één nieuwe, ook bij twee keer klikken. Lukt dat niet, dan is de knop weg.
+// Verlopen link: de knop vraagt één nieuwe, ook bij twee keer klikken. Na een tijdelijke fout blijft de knop staan,
+// en pas als het niet meer kan is hij weg.
 {
-  const t = setup((_, n) => (n === 1 ? link("oud", -1) : n === 2 ? link("nieuw", -1) : { status: 409, data: { error: "This short name is already in use." } }));
+  const t = setup((_, n) => (n === 1 ? link("oud", -1) : n === 2 ? link("nieuw", -1)
+    : n === 3 ? { status: 503, data: { error: "Not available" } }
+    : n === 4 ? { status: 409, data: { error: "This short name is already in use" } }
+    : { status: 409, data: { error: "The connector changed", code: "connector_changed" } }));
   await t.ask("/api/admin/connections", BODY);
   await t.confirm("pp_1");
   const [a, b] = await Promise.all([t.open(JOEP, "pp_1"), t.open(JOEP, "pp_1")]);
@@ -107,10 +111,43 @@ const BODY = { adapterId: "winkel", slug: "winkel", name: "Winkel", vars: { SHOP
   assert.deepEqual(a, b);
   assert.equal(t.calls.length, 2);
   assert.deepEqual(t.calls[1].body, t.calls[0].body);
+  for (const reason of [/Not available\. Try again later/, /already in use\. Try again later/]) {
+    const later = await t.open(JOEP, "pp_1");
+    assert.equal(later.status, 409);
+    assert.match(later.body.error, reason);
+    assert.equal(t.blocks(JOEP).length, 1);
+  }
   const failed = await t.open(JOEP, "pp_1");
   assert.equal(failed.status, 409);
-  assert.match(failed.body.error, /already in use/);
+  assert.match(failed.body.error, /changed\. Make the request again/);
   assert.deepEqual(t.blocks(JOEP), []);
+}
+
+// Zonder vastgelegde versie werkt de eerste link gewoon, maar vraagt de knop geen nieuwe. Zit de connector zelf in het
+// verzoek, dan staat de versie vast en kan het wel.
+{
+  for (const [ms, status] of [[HOUR, 200], [-1, 409]]) {
+    const t = setup(() => link("tok", ms));
+    await t.ask("/api/admin/connections", { ...BODY, expectedRevision: undefined });
+    await t.confirm("pp_1");
+    const res = await t.open(JOEP, "pp_1");
+    assert.equal(res.status, status);
+    assert.equal(t.calls.length, 1);
+    if (status === 409) { assert.match(res.body.error, /Make the request again/); assert.deepEqual(t.blocks(JOEP), []); }
+  }
+  const t = setup((_, n) => link(`tok-${n}`, -1));
+  await t.ask("/api/admin/connections", { ...BODY, expectedRevision: undefined, adapterId: undefined, adapter: { id: "eigen" } });
+  await t.confirm("pp_1");
+  assert.equal((await t.open(JOEP, "pp_1")).body.href, "/complete-connection?token=tok-2");
+}
+
+// Zelf goedkeuren: dan is er juist nog wel iets te doen.
+{
+  const t = setup(() => link("tok"), { scope: "always", allowSelf: true });
+  await t.ask("/api/admin/connections", BODY);
+  const { message } = await t.confirm("pp_1", JOEP);
+  assert.match(message.nl, /Maak dit nu zelf af/);
+  assert.doesNotMatch(message.nl, /niets meer/);
 }
 
 // Na 24 uur kan de aanvrager niets meer openen.
@@ -132,16 +169,22 @@ const BODY = { adapterId: "winkel", slug: "winkel", name: "Winkel", vars: { SHOP
   await t.ask("/api/admin/connections", { ...BODY, adapterId: undefined, adapter: { id: "eigen", vars: CATALOG[0].vars } });
   await t.confirm("pp_2");
   assert.deepEqual(t.calls[1].body.vars, { SHOP: "mijnwinkel" });
+  // Zegt de connector niets over geheim, dan is de instelling geheim
+  await t.ask("/api/admin/connections", { ...BODY, adapterId: undefined, adapter: { id: "eigen2", vars: [{ name: "SHOP", secret: false }, { name: "API_KEY" }] } });
+  await t.confirm("pp_3");
+  assert.deepEqual(t.calls[2].body.vars, { SHOP: "mijnwinkel" });
 }
 
 // Nieuwe versie die eerst nieuwe instellingen vraagt, via de AI: ook dan is de link voor de aanvrager.
+// Een ander verzoek kan de vorige link hebben vervangen, dus de knop vraagt elke keer een nieuwe.
 {
-  const t = setup(() => link("upd"), { scope: "ai" });
+  const t = setup((_, n) => link(`upd-${n}`), { scope: "ai" });
   await t.ask("/api/admin/connections/con_1/update-adapter", { expectedRevision: "r2" }, { ...JOEP, via: "internal" });
   const result = await t.confirm("pp_1");
   assert.equal(result.finishedBy, "Joep");
   assert.doesNotMatch(JSON.stringify(result), /upd/);
-  assert.equal((await t.open(JOEP, "pp_1")).body.href, "/complete-connection?token=upd");
+  assert.equal((await t.open(JOEP, "pp_1")).body.href, "/complete-connection?token=upd-2");
+  assert.equal((await t.open(JOEP, "pp_1")).body.href, "/complete-connection?token=upd-3");
 }
 
 // Zonder invulpagina blijft alles zoals het was: uitvoeren en de uitkomst teruggeven, of mislukken.

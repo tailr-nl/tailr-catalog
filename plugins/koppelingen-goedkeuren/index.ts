@@ -244,8 +244,9 @@ export function register(api: PluginApi) {
   const errorOf = (data: unknown) => (data as { error?: string } | null)?.error ?? JSON.stringify(data).slice(0, 300);
 
   /**
-   * Geheimen gaan niet mee naar de invulpagina: de aanvrager vult ze daar zelf in. Is niet bekend welke
-   * instellingen geheim zijn, dan gaat er geen enkele waarde mee.
+   * Geheimen gaan niet mee naar de invulpagina: de aanvrager vult ze daar zelf in. Een
+   * instelling is geheim tenzij de connector secret: false zegt, zoals in Tailr Core. Staat de connector
+   * niet in de lijst (zoals een variant), dan gaat er geen enkele waarde mee.
    */
   async function withoutSecrets(requesterId: string, body: unknown): Promise<unknown> {
     const b = (body ?? {}) as { vars?: Record<string, string>; adapterId?: string; adapter?: { vars?: unknown } };
@@ -256,7 +257,7 @@ export function register(api: PluginApi) {
       const catalog = await api.adminFetch(requesterId, "GET", "/api/admin/catalog");
       if (Array.isArray(catalog.data)) known = (catalog.data as { id: string; vars?: unknown }[]).find((a) => a.id === b.adapterId)?.vars;
     }
-    const open = new Set(Array.isArray(known) ? (known as Var[]).filter((v) => !v.secret).map((v) => v.name) : []);
+    const open = new Set(Array.isArray(known) ? (known as Var[]).filter((v) => v.secret === false).map((v) => v.name) : []);
     return { ...b, vars: Object.fromEntries(Object.entries(b.vars).filter(([name]) => open.has(name))) };
   }
 
@@ -267,9 +268,26 @@ export function register(api: PluginApi) {
     return [...unfinished].filter(([, u]) => u.requesterId === userId);
   };
 
-  /** De link voor de aanvrager; is hij verlopen, dan hetzelfde verzoek nog een keer voor een nieuwe. */
+  /** Vernieuwen mag alleen met de goedgekeurde versie: vastgelegd in het verzoek, of de connector zit er zelf in. */
+  const sameVersion = (u: Unfinished) => {
+    const b = (u.request.body ?? {}) as { expectedRevision?: unknown; adapter?: unknown };
+    return typeof b.expectedRevision === "string" || Boolean(b.adapter) || u.kind === "connector";
+  };
+  /** Opnieuw proberen helpt niet: het verzoek klopt niet meer, of de connector is intussen gewijzigd */
+  const isFinal = (status: number, data: unknown) =>
+    [400, 404, 422].includes(status) || (status === 409 && ["connector_changed", "update_changed"].includes(String((data as { code?: unknown } | null)?.code)));
+
+  /**
+   * De link voor de aanvrager; is hij verlopen, dan hetzelfde verzoek nog een keer voor een nieuwe. Bij
+   * het bijwerken van een connector altijd een nieuwe: een ander verzoek voor dezelfde koppeling kan de
+   * vorige al hebben vervangen.
+   */
   function openPage(id: string, u: Unfinished): Promise<string | { error: string }> {
-    if (Date.now() < u.linkUntil) return Promise.resolve(u.href);
+    if (u.kind !== "connector-update" && Date.now() < u.linkUntil) return Promise.resolve(u.href);
+    if (!sameVersion(u)) {
+      unfinished.delete(id);
+      return Promise.resolve({ error: "The setup page has expired. Make the request again if you still need it." });
+    }
     u.renewing ??= (async () => {
       try {
         const result = await carryOut(u.requesterId, u.request.method, u.request.path, u.request.body);
@@ -278,9 +296,11 @@ export function register(api: PluginApi) {
           Object.assign(u, page);
           return u.href;
         }
-        // Al afgemaakt, of het kan niet meer: dan heeft de knop geen zin meer
-        unfinished.delete(id);
-        return { error: result.status < 400 ? "This is already done." : `${errorOf(result.data)} Make the request again if you still need it.` };
+        // Al klaar, of het kan niet meer: dan heeft de knop geen zin meer. Bij een andere fout blijft hij staan.
+        const final = result.status < 400 || isFinal(result.status, result.data);
+        if (final) unfinished.delete(id);
+        if (result.status < 400) return { error: "This is already done." };
+        return { error: `${errorOf(result.data).replace(/[.\s]*$/, ".")} ${final ? "Make the request again if you still need it." : "Try again later."}` };
       } finally {
         u.renewing = undefined;
       }
@@ -318,8 +338,8 @@ export function register(api: PluginApi) {
           }
         : endsWithLink(data.kind, data.via)
         ? {
-            nl: `${requester.name} wil deze koppeling in de beheeromgeving maken. Na bevestigen maakt de aanvrager hem zelf af op een invulpagina; jij hoeft niets in te vullen.`,
-            en: `${requester.name} wants to make this connection in the admin environment. Once confirmed, the requester finishes it on a setup page; you do not have to fill in anything.`,
+            nl: `${requester.name} wil deze koppeling in de beheeromgeving maken. Na bevestigen maakt de aanvrager hem zelf af op een invulpagina en vult daar zelf het adres en de andere waarden in.`,
+            en: `${requester.name} wants to make this connection in the admin environment. Once confirmed, the requester finishes it on a setup page and fills in the address and the other values there.`,
           }
         : {
             nl: `${requester.name} wil dit ${isAi(data.via) ? "via de AI" : "in de beheeromgeving"} doen. Na bevestigen voert Tailr Core het uit namens de aanvrager.`,
@@ -429,10 +449,14 @@ export function register(api: PluginApi) {
       unfinished.set(item.id, { requesterId: requester.id, kind: data.kind, subject, request: { method: data.method, path: data.path, body }, ...page, until });
       void notifyRequester(data, true, approver.name, undefined, "", true);
       // Zonder de link: die werkt alleen voor de aanvrager
+      const self = approver.id === requester.id;
       return {
         finishedBy: requester.name,
         until: new Date(until).toISOString(),
-        message: {
+        message: self ? {
+          nl: "Goedgekeurd. Maak dit nu zelf af: open de invulpagina met de knop op het Beheeroverzicht.",
+          en: "Approved. Now finish this yourself: open the setup page with the button on the admin overview.",
+        } : {
           nl: `Goedgekeurd. ${requester.name} maakt dit zelf af op de invulpagina en vindt daarvoor een knop op het Beheeroverzicht. Jij hoeft niets meer te doen.`,
           en: `Approved. ${requester.name} finishes this on the setup page and finds a button for it on the admin overview. You do not have to do anything else.`,
         },
