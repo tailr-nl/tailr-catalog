@@ -91,41 +91,41 @@ export function diffLines(before: string, after: string): DiffLine[] {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Teksten voor de schermen (api.texts): sleutel = de Nederlandse tekst in web/*.html
+// Teksten voor de schermen (api.texts): sleutel = de Engelse tekst in web/*.html
 // ---------------------------------------------------------------------------------------------
 
-const TEXTS_EN: Record<string, string> = {
-  "Handleiding": "Guide",
-  "Handleiding aanpassen": "Edit guide",
-  "Bekijk de handleiding": "View the guide",
-  "Laden…": "Loading…",
-  "Uitleg en ideeën voor iedereen in je organisatie, onder Handleiding in het menu. Pas hem aan in markdown; de standaardtekst van de plugin blijft bewaard.": "Explanation and ideas for everyone in your organisation, under Guide in the menu. Edit it in markdown; the default text of the plugin is kept.",
-  "Opslaan": "Save",
-  "Er is een nieuwe standaardversie.": "There is a new default version.",
-  "Je aanpassing is gebaseerd op een oudere standaardtekst. Bekijk wat er in de standaard is veranderd en neem over wat je wilt.": "Your version is based on an older default text. See what changed in the default and copy what you want.",
-  "Verschillen tonen": "Show changes",
-  "Verschillen verbergen": "Hide changes",
-  "Bekeken, mijn tekst houden": "Reviewed, keep my text",
-  "Gemarkeerd als bijgewerkt": "Marked as up to date",
-  "Aangepast door {name}": "Customised by {name}",
-  "Aangepast": "Customised",
-  "Standaardtekst": "Default text",
-  "Bewerken": "Edit",
-  "Voorbeeld": "Preview",
-  "Tekst in markdown": "Text in markdown",
-  "Markdown: # kop, **vet**, *cursief*, - lijst, 1. genummerd, > citaat, [tekst](https://…), `code` en tabellen. HTML wordt niet uitgevoerd.": "Markdown: # heading, **bold**, *italic*, - list, 1. numbered, > quote, [text](https://…), `code` and tables. HTML is not executed.",
-  "Niet-opgeslagen wijzigingen weggooien?": "Discard unsaved changes?",
-  "Je wijzigingen ({lang}) gaan verloren als je naar {next} wisselt.": "Your changes ({lang}) will be lost if you switch to {next}.",
-  "Weggooien en wisselen": "Discard and switch",
-  "{lang} terugzetten naar de standaardtekst?": "Reset {lang} to the default text?",
-  "Je aanpassingen gaan verloren. Dit kun je niet ongedaan maken.": "Your changes will be lost. This cannot be undone.",
-  "Terugzetten": "Reset",
-  "Terug naar standaard": "Back to default",
-  "Terug naar de standaardtekst": "Back to the default text",
-  "Wijzigingen weggooien": "Discard changes",
-  "Handleiding opgeslagen": "Guide saved",
-  "De naam van de organisatie en wie je kunt vragen, vul je in op het tabblad Instellingen. De lijst met koppelingen wordt voor elke lezer ingevuld, met voorbeeldvragen.": "Fill in the organisation name and who to ask on the Settings tab. The list of connections is filled in for each reader, with example questions.",
-  "Je AI-tool kan de handleiding ook lezen, met de functie Handleiding lezen. Geef rollen daar toegang toe onder Toegang → Rechten, rij Handleiding.": "Your AI tool can read the guide too, with the function Read the guide. Give roles access under Access → Permissions, row Guide.",
+const TEXTS_NL: Record<string, string> = {
+  "Guide": "Handleiding",
+  "Edit guide": "Handleiding aanpassen",
+  "View the guide": "Bekijk de handleiding",
+  "Loading…": "Laden…",
+  "Explanation and ideas for everyone in your organisation, under Guide in the menu. Edit it in markdown; the default text of the plugin is kept.": "Uitleg en ideeën voor iedereen in je organisatie, onder Handleiding in het menu. Pas hem aan in markdown; de standaardtekst van de plugin blijft bewaard.",
+  "Save": "Opslaan",
+  "There is a new default version.": "Er is een nieuwe standaardversie.",
+  "Your version is based on an older default text. See what changed in the default and copy what you want.": "Je aanpassing is gebaseerd op een oudere standaardtekst. Bekijk wat er in de standaard is veranderd en neem over wat je wilt.",
+  "Show changes": "Verschillen tonen",
+  "Hide changes": "Verschillen verbergen",
+  "Reviewed, keep my text": "Bekeken, mijn tekst houden",
+  "Marked as up to date": "Gemarkeerd als bijgewerkt",
+  "Customised by {name}": "Aangepast door {name}",
+  "Customised": "Aangepast",
+  "Default text": "Standaardtekst",
+  "Edit": "Wijzigen",
+  "Preview": "Voorbeeld",
+  "Text in markdown": "Tekst in markdown",
+  "Markdown: # heading, **bold**, *italic*, - list, 1. numbered, > quote, [text](https://…), `code` and tables. HTML is not executed.": "Markdown: # kop, **vet**, *cursief*, - lijst, 1. genummerd, > citaat, [tekst](https://…), `code` en tabellen. HTML wordt niet uitgevoerd.",
+  "Discard unsaved changes?": "Niet-opgeslagen wijzigingen weggooien?",
+  "Your changes ({lang}) will be lost if you switch to {next}.": "Je wijzigingen ({lang}) gaan verloren als je naar {next} wisselt.",
+  "Discard and switch": "Weggooien en wisselen",
+  "Reset {lang} to the default text?": "{lang} terugzetten naar de standaardtekst?",
+  "Your changes will be lost. This cannot be undone.": "Je aanpassingen gaan verloren. Dit kun je niet ongedaan maken.",
+  "Reset": "Resetten",
+  "Back to default": "Terug naar standaard",
+  "Back to the default text": "Terug naar de standaardtekst",
+  "Discard changes": "Wijzigingen verwerpen",
+  "Guide saved": "Handleiding opgeslagen",
+  "Fill in the organisation name and who to ask on the Settings tab. The list of connections is filled in for each reader, with example questions.": "De naam van de organisatie en wie je kunt vragen, vul je in op het tabblad Instellingen. De lijst met koppelingen wordt voor elke lezer ingevuld, met voorbeeldvragen.",
+  "Your AI tool can read the guide too, with the function Read the guide. Give roles access under Access → Permissions, row Guide.": "Je AI-tool kan de handleiding ook lezen, met de functie Handleiding lezen. Geef rollen daar toegang toe onder Toegang → Rechten, rij Handleiding.",
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -210,7 +210,7 @@ export function register(api: PluginApi) {
         group: { en: "Values for the placeholders", nl: "Gegevens voor de placeholders" },
       },
     ],
-    onChange: (_values, changed, ctx) => api.log.info(`${ctx.principal.name} wijzigde ${changed.join(" en ")} van de handleiding`),
+    onChange: (_values, changed, ctx) => api.log.info(`${ctx.principal.name} changed ${changed.join(" and ")} of the guide`),
   });
 
   const organisationName = (l: Lang) => api.settings.get<string>("orgName")?.trim() || (l === "nl" ? "je organisatie" : "your organisation");
@@ -333,7 +333,7 @@ export function register(api: PluginApi) {
         new Date().toISOString(),
         c.get("principal").id,
       );
-      api.log.info(`${c.get("principal").name} paste de handleiding (${l}) aan`);
+      api.log.info(`${c.get("principal").name} changed the guide (${l})`);
       return c.json({ ok: true, ...adminState(l) });
     });
 
@@ -342,7 +342,7 @@ export function register(api: PluginApi) {
       const l = c.req.param("locale");
       if (!isLang(l)) return c.json({ error: "Unknown language. Use nl or en." }, 400);
       api.db.run("DELETE FROM tp_handleiding_texts WHERE locale = ?", l);
-      api.log.info(`${c.get("principal").name} zette de handleiding (${l}) terug naar de standaard`);
+      api.log.info(`${c.get("principal").name} reset the guide (${l}) to the default text`);
       return c.json({ ok: true, ...adminState(l) });
     });
 
@@ -362,8 +362,8 @@ export function register(api: PluginApi) {
 
   api.tools.register({
     name: "read",
-    title: { nl: "Handleiding lezen", en: "Read the guide" },
-    summary: { nl: "De handleiding van de organisatie, voor deze gebruiker ingevuld", en: "The organisation's guide, filled in for this user" },
+    title: { en: "Read the guide", nl: "Handleiding lezen" },
+    summary: { en: "The organisation's guide, filled in for this user", nl: "De handleiding van de organisatie, voor deze gebruiker ingevuld" },
     description:
       "The guide of this organisation for the current user, in markdown: what Tailr Core is for, the connections this user can use with example questions, and who to ask. Read it when the user asks what they can do or ask, or needs ideas.",
     level: "read",
@@ -374,12 +374,12 @@ export function register(api: PluginApi) {
 
   // --- Schermen, menu en een verwijzing op Verbinden -------------------------------------------
 
-  api.texts("en", TEXTS_EN);
-  api.nav({ label: { nl: "Handleiding", en: "Guide" }, path: "" });
-  api.nav({ label: { nl: "Handleiding aanpassen", en: "Edit guide" }, path: "beheer", adminOnly: true });
+  api.texts("nl", TEXTS_NL);
+  api.nav({ label: { en: "Guide", nl: "Handleiding" }, path: "" });
+  api.nav({ label: { en: "Edit guide", nl: "Handleiding aanpassen" }, path: "beheer", adminOnly: true });
   api.slots.register("connect", () => ({
     id: "guide",
-    text: { nl: "**Wat kun je vragen?** Voorbeelden en ideeën staan in de handleiding.", en: "**What can you ask?** Examples and ideas are in the guide." },
-    actions: [{ id: "open", label: { nl: "Lees de handleiding", en: "Read the guide" }, href: "/p/handleiding" }],
+    text: { en: "**What can you ask?** Examples and ideas are in the guide.", nl: "**Wat kun je vragen?** Voorbeelden en ideeën staan in de handleiding." },
+    actions: [{ id: "open", label: { en: "Read the guide", nl: "Lees de handleiding" }, href: "/p/handleiding" }],
   }));
 }

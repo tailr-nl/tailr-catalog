@@ -12,24 +12,25 @@
   },
   "$schema": "../../schemas/plugin.json",
   "id": "ai-clients",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "api": "1.8",
   "title": {
-    "nl": "AI-tools en apps toestaan",
-    "en": "Allow AI tools and apps"
+    "en": "Allow AI tools and apps",
+    "nl": "AI-tools en apps toestaan"
   },
   "summary": {
-    "nl": "Bepaal per OAuth-client (AI-tool of app) of hij mag verbinden",
-    "en": "Decide per OAuth client (AI tool or app) whether it may connect"
+    "en": "Decide per OAuth client (AI tool or app) whether it may connect",
+    "nl": "Bepaal per OAuth-client (AI-tool of app) of hij mag verbinden"
   },
   "entry": "index.ts",
   "hooks": [
     "guard auth.before",
     "guard oauth.consent",
-    "Te bevestigen",
-    "instellingen",
-    "beheer-API",
-    "scherm",
+    "To confirm",
+    "settings",
+    "admin API",
+    "user interface",
+    "texts nl",
     "mail"
   ],
   "onFailure": "block"

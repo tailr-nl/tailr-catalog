@@ -32,7 +32,42 @@ interface Config {
 const DEFAULTS: Config = { calls: true, admin: true, onlyWrites: false, file: "", webhookUrl: "", webhookSecret: "", syslog: "" };
 const FIELDS = Object.keys(DEFAULTS) as (keyof Config)[];
 
-/** Wat niet klopt aan de bestemmingen, per veld, voor de beheerder (Nederlands en Engels). */
+/** Teksten voor het scherm (api.texts): sleutel = de Engelse tekst in web/index.html */
+const TEXTS_NL: Record<string, string> = {
+  "Extra logging": "Extra logging",
+  "Forward every function call and every admin change to a file, a webhook or syslog. The log of Tailr Core itself stays as it is.": "Stuur elke functie-aanroep en elke beheerwijziging door naar een bestand, een webhook of syslog. De log van Tailr Core zelf blijft bestaan.",
+  "Forwarding": "Doorsturen",
+  "Loading…": "Laden…",
+  "Send test message": "Testbericht sturen",
+  "Reported answers": "Klopt niet",
+  "Reports that users send through their AI with the function extra-logging__feedback. Give roles access under Access → Permissions (row Extra logging, level Write).": "Meldingen die gebruikers via hun AI doen met de functie extra-logging__feedback. Geef rollen toegang onder Toegang → Rechten (rij Extra logging, niveau Schrijven).",
+  "When": "Wanneer",
+  "Who": "Wie",
+  "Function": "Functie",
+  "What is wrong": "Wat klopt niet",
+  "Since the last restart: {sent} sent, {failed} failed.": "Sinds de laatste herstart: {sent} verstuurd, {failed} mislukt.",
+  "Last error ({date}): {error}": "Laatste fout ({date}): {error}",
+  "write actions": "schrijfacties",
+  "all function calls": "alle functie-aanroepen",
+  "admin changes": "beheerwijzigingen",
+  "a file": "een bestand",
+  "a signed webhook": "een ondertekende webhook",
+  "a webhook": "een webhook",
+  "{items} and {last}": "{items} en {last}",
+  "Nothing is forwarded: function calls and admin changes are both off.": "Er wordt niets doorgestuurd: functie-aanroepen en beheerwijzigingen staan allebei uit.",
+  "No destination has been set yet: set a file, webhook or syslog.": "Er is nog geen bestemming ingesteld: stel een bestand, webhook of syslog in.",
+  "Sends {what} to {where}.": "Stuurt {what} naar {where}.",
+  "The file path must be absolute, e.g. /data/logs/tailr.jsonl.": "Het bestandspad moet absoluut zijn, bijv. /data/logs/tailr.jsonl.",
+  "The webhook must be an http or https address.": "De webhook moet een http- of https-adres zijn.",
+  "Syslog: use host or host:port.": "Syslog: gebruik host of host:poort.",
+  "That destination is skipped until you change it.": "Die bestemming wordt overgeslagen tot je het aanpast.",
+  "Sent to: {destinations}": "Verstuurd naar: {destinations}",
+  "Nothing was sent: set a destination first, or see the error below": "Niets verstuurd: stel eerst een bestemming in, of bekijk de fout hieronder",
+  "No reports yet": "Nog geen meldingen",
+  "What users report through their AI appears here.": "Wat gebruikers via hun AI melden, komt hier te staan.",
+};
+
+/** Wat niet klopt aan de bestemmingen, per veld, voor de beheerder (Nederlands staat ook in TEXTS_NL). */
 function problems(cfg: Config): { field: keyof Config; nl: string; en: string }[] {
   const out: { field: keyof Config; nl: string; en: string }[] = [];
   if (cfg.file && !isAbsolute(cfg.file)) out.push({ field: "file", nl: "Het bestandspad moet absoluut zijn, bijv. /data/logs/tailr.jsonl.", en: "The file path must be absolute, e.g. /data/logs/tailr.jsonl." });
@@ -54,7 +89,7 @@ export function register(api: PluginApi) {
     const moved = FIELDS.filter((key) => typeof legacy[key] === typeof DEFAULTS[key] && legacy[key] !== "" && api.settings.get(key) === undefined);
     for (const key of moved) api.settings.set(key, typeof legacy[key] === "string" ? (legacy[key] as string).trim() : legacy[key]);
     api.settings.remove("config");
-    api.log.info(`instellingen overgezet naar de losse sleutels: ${moved.filter((k) => k !== "webhookSecret").join(", ") || "niets"}${moved.includes("webhookSecret") ? " en het geheim" : ""}`);
+    api.log.info(`settings moved to separate keys: ${moved.filter((k) => k !== "webhookSecret").join(", ") || "nothing"}${moved.includes("webhookSecret") ? " and the secret" : ""}`);
   }
 
   const what = { en: "What", nl: "Wat" };
@@ -101,7 +136,7 @@ export function register(api: PluginApi) {
     ],
     // Een fout in een bestemming meteen in de log, zodat de beheerder hem ook daar ziet
     onChange: (_values, changed) => {
-      for (const p of problems(config())) if (changed.includes(p.field)) api.log.warn(p.nl);
+      for (const p of problems(config())) if (changed.includes(p.field)) api.log.warn(p.en);
     },
   });
 
@@ -138,11 +173,11 @@ export function register(api: PluginApi) {
     if (cfg.file && !wrong.has("file")) {
       jobs.push(
         (async () => {
-          if (!isAbsolute(cfg.file)) throw new Error("bestandspad moet absoluut zijn");
+          if (!isAbsolute(cfg.file)) throw new Error("the file path must be absolute");
           await mkdir(dirname(cfg.file), { recursive: true });
           await appendFile(cfg.file, `${line}\n`, "utf8");
           done.push("file");
-        })().catch((e) => fail("bestand", e)),
+        })().catch((e) => fail("file", e)),
       );
     }
     if (cfg.webhookUrl && !wrong.has("webhookUrl")) {
@@ -209,8 +244,8 @@ export function register(api: PluginApi) {
   // "Klopt niet": de AI meldt namens de gebruiker dat een antwoord niet klopt (use case 1)
   api.tools.register({
     name: "feedback",
-    title: { nl: "Klopt niet melden", en: "Report a wrong answer" },
-    summary: { nl: "Meld dat een antwoord niet klopt; de beheerder ziet het onder Extra logging.", en: "Report that an answer looks wrong; the administrator sees it under Extra logging." },
+    title: { en: "Report a wrong answer", nl: "Klopt niet melden" },
+    summary: { en: "Report that an answer looks wrong; the administrator sees it under Extra logging.", nl: "Meld dat een antwoord niet klopt; de beheerder ziet het onder Extra logging." },
     description: "Call this when the user says an answer from a Tailr Core tool is wrong or looks odd. Pass the tool name and, in the user's words, what is wrong. An administrator will check it.",
     level: "write",
     params: {
@@ -247,10 +282,11 @@ export function register(api: PluginApi) {
     });
     r.post("/test", async (c) => {
       const p = c.get("principal");
-      const done = await send({ type: "test", at: new Date().toISOString(), user: { id: p.id, name: p.name }, message: "Testbericht van Extra logging" });
+      const done = await send({ type: "test", at: new Date().toISOString(), user: { id: p.id, name: p.name }, message: "Test message from Extra logging" });
       return c.json({ sent: done, stats });
     });
   });
 
-  api.nav({ label: { nl: "Extra logging", en: "Extra logging" }, path: "", adminOnly: true });
+  api.texts("nl", TEXTS_NL);
+  api.nav({ label: { en: "Extra logging", nl: "Extra logging" }, path: "", adminOnly: true });
 }

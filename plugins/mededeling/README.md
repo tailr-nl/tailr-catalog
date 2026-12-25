@@ -1,43 +1,45 @@
-# Mededeling
+# Announcement
 
-Een korte mededeling bovenaan elke pagina van Tailr Core, bijvoorbeeld *"Vanaf maandag kun je ook bij Exact."* Vroeger zat dit in de kern (*Bericht aan iedereen* op het Beheeroverzicht); nu is het een plugin, want het hoort niet bij toegang.
+[Nederlands](https://github.com/tailr-nl/tailr-catalog/blob/main/plugins/mededeling/README.nl.md)
 
-## Wat het doet
+A short announcement at the top of every page of Tailr Core, for example *"From Monday you can also use Exact."* This used to be part of Tailr Core itself (*Message to everyone* on the admin overview); it is now a plugin, because it is not about access.
 
-- **Tekst in markdown,** in het Nederlands en eventueel in het Engels. Zonder Engelse tekst ziet iedereen de Nederlandse. Onder de tekst staat wie hem schreef en wanneer.
-- **Einddatum** (optioneel): tot en met die dag, in de tijdzone van de server. Daarna ziet niemand hem meer; op het tabblad *Mededeling* staat dan *Verlopen*.
-- **Doelgroep:** iedereen, of alleen bepaalde rollen.
-- **Kleur:** informatie, goed nieuws of waarschuwing.
-- **Wegklikken** (standaard aan): wie op *Sluiten* drukt, ziet deze mededeling niet meer. Wijzig je hem, dan ziet iedereen hem weer.
-- Beheerders zien bij de mededeling een knop *Aanpassen*.
+## What it does
 
-De mededeling staat op de plek `banner` (haakje F, `api.slots`). De kern tekent het blok met zijn veilige markdown-omzetter: alle tekst ge-escaped, geen ruwe HTML, alleen veilige links.
+- **Text in markdown,** in Dutch and optionally in English. Without an English text, everyone sees the Dutch one. Below the text is who wrote it and when.
+- **End date** (optional): up to and including that day, in the time zone of the server. After that nobody sees it anymore; the *Announcement* tab then shows *Expired*.
+- **Audience:** everyone, or only certain roles.
+- **Colour:** information, good news or warning.
+- **Dismissing** (on by default): whoever clicks *Dismiss* no longer sees this announcement. If you change it, everyone sees it again.
+- Administrators see an *Edit* button with the announcement.
 
-## Instellen
+The announcement is shown in the `banner` slot (`api.slots`). Tailr Core draws the block with its safe markdown converter: all text escaped, no raw HTML, only safe links.
 
-1. Installeer de plugin onder *Plugins → Beschikbaar*.
-2. Op de pluginpagina, tabblad *Instellingen* (`/plugins/mededeling`; via *Plugins → Geïnstalleerd* → *Beheren*, of *Aanpassen* op het tabblad *Mededeling* of bij de banner) schrijf je de tekst, kies je de einddatum, de rollen en de kleur, en sla je op. De kern controleert de waarden, vraagt de sudo-bevestiging en zet elke wijziging in het auditlog (sinds 1.2.0, `api.settings.define`, plugin-API 1.8). Het voorbeeld van de markdown staat in het veld zelf.
-3. Weghalen: maak de Nederlandse tekst leeg en sla op.
+## Setting up
 
-| Veld | Standaard | |
+1. Install the plugin under *Plugins → Available*.
+2. On the plugin page, *Settings* tab (`/plugins/mededeling`; through *Plugins → Installed* → *Manage*, or *Edit* on the *Announcement* tab or in the banner), write the text, choose the end date, the roles and the colour, and save. Tailr Core checks the values, asks for the sudo confirmation and records every change in the audit log (since 1.2.0, `api.settings.define`, plugin API 1.8). The markdown preview is in the field itself.
+3. To remove it: clear the Dutch text and save.
+
+| Field | Default | |
 | --- | --- | --- |
-| Tekst (Nederlands) | leeg | markdown, hooguit 2000 tekens; leeg = geen mededeling |
-| Tekst (Engels) | leeg | zonder Engelse tekst ziet iedereen de Nederlandse |
-| Einddatum | leeg | `JJJJ-MM-DD` (of `DD-MM-JJJJ`), tot en met die dag; leeg = geen einde. Klopt de datum niet, dan ziet niemand de mededeling en staat dat op het tabblad *Mededeling* en in de log |
-| Voor wie | niemand aangevinkt = iedereen | rollen |
-| Kleur | informatie | informatie, goed nieuws of waarschuwing |
-| Wegklikken toestaan | aan | |
+| Text (Dutch) | empty | markdown, at most 2000 characters; empty = no announcement |
+| Text (English) | empty | without an English text, everyone sees the Dutch one |
+| End date | empty | `YYYY-MM-DD` (or `DD-MM-YYYY`), up to and including that day; empty = no end. If the date is not valid, nobody sees the announcement; this is shown on the *Announcement* tab and in the log |
+| For whom | nothing selected = everyone | roles |
+| Colour | information | information, good news or warning |
+| Allow dismissing | on | |
 
-Het tabblad *Mededeling* op de pluginpagina toont hoe hij er nu voor staat (voor wie, tot wanneer, hoe vaak weggeklikt, verlopen) en een voorbeeld in de gekozen kleur. Bij het bijwerken van 1.1.x gaat de bestaande mededeling eenmalig mee, en wie hem al had weggeklikt, ziet hem niet opnieuw.
+The *Announcement* tab on the plugin page shows the current situation (for whom, until when, how often dismissed, expired) and a preview in the chosen colour. When updating from 1.1.x, the existing announcement is moved once, and whoever had already dismissed it does not see it again.
 
-Uitzetten (*Uitzetten* in het menu van de pluginpagina of van zijn rij op *Plugins → Geïnstalleerd*) haalt de banner weg. De instellingen blijven bewaard.
+Turning the plugin off (*Turn off* in the menu of the plugin page or of its row on *Plugins → Installed*) removes the banner. The settings are kept.
 
 ## API
 
-| Route | Wie | Wat |
+| Route | Who | What |
 | --- | --- | --- |
-| `GET`/`PUT /api/admin/plugins/mededeling/settings` | beheerder | het tabblad *Instellingen* van de kern: `PUT` met `{ values: { textNl, textEn, until, roles, tone, dismissible } }` |
-| `GET /api/admin/p/mededeling/status?locale=nl` | beheerder | `{ announcement, expired, dismissed, today, html }` voor het scherm |
-| `POST /api/p/mededeling/dismiss` | gebruiker | deze versie wegklikken |
+| `GET`/`PUT /api/admin/plugins/mededeling/settings` | administrator | the *Settings* tab of Tailr Core: `PUT` with `{ values: { textNl, textEn, until, roles, tone, dismissible } }` |
+| `GET /api/admin/p/mededeling/status?locale=nl` | administrator | `{ announcement, expired, dismissed, today, html }` for the screen |
+| `POST /api/p/mededeling/dismiss` | user | dismiss this version |
 
-Test: `node scripts/e2e-mededeling.mjs` in Tailr Core (start zelf een gateway). Let op: die test gebruikt nog de routes van 1.1.x (`/api/admin/p/mededeling/settings`).
+Test: `node scripts/e2e-mededeling.mjs` in Tailr Core (starts a gateway itself).

@@ -22,13 +22,13 @@
   },
   "$schema": "../../schemas/plugin.json",
   "id": "handleiding",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "api": "1.9",
-  "title": { "nl": "Handleiding", "en": "Guide" },
+  "title": { "en": "Guide", "nl": "Handleiding" },
   "summary": {
-    "nl": "Een handleiding voor iedereen, met de koppelingen en voorbeeldvragen per lezer; de beheerder past hem aan in markdown",
-    "en": "A guide for everyone, with the connections and example questions per reader; the administrator edits it in markdown"
+    "en": "A guide for everyone, with the connections and example questions per reader; the administrator edits it in markdown",
+    "nl": "Een handleiding voor iedereen, met de koppelingen en voorbeeldvragen per lezer; de beheerder past hem aan in markdown"
   },
   "entry": "index.ts",
-  "hooks": ["instellingen", "scherm", "beheer-API", "tool handleiding__read", "instructies voor de AI", "plek connect", "teksten en"]
+  "hooks": ["settings", "user interface", "admin API", "tool handleiding__read", "AI instructions", "slot connect", "texts nl"]
 }

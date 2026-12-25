@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="nl">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,52 +8,58 @@
 </head>
 <body>
   <div class="page-head"><div>
-    <h1>Extra logging</h1>
-    <p>Stuur elke functie-aanroep en elke beheerwijziging door naar een bestand, een webhook of syslog. De log van Tailr Core zelf blijft bestaan.</p>
+    <h1 data-t="Extra logging">Extra logging</h1>
+    <p data-t="Forward every function call and every admin change to a file, a webhook or syslog. The log of Tailr Core itself stays as it is.">Forward every function call and every admin change to a file, a webhook or syslog. The log of Tailr Core itself stays as it is.</p>
   </div></div>
 
   <div id="problems" hidden><div class="alert alert-warning" id="problems-text"></div></div>
 
   <div class="card">
-    <div class="card-head"><h2>Doorsturen</h2></div>
-    <p id="summary" class="muted">Laden…</p>
+    <div class="card-head"><h2 data-t="Forwarding">Forwarding</h2></div>
+    <p id="summary" class="muted" data-t="Loading…">Loading…</p>
     <p class="hint" id="stats"></p>
-    <div class="form-actions"><button class="btn btn-secondary" type="button" id="test">Testbericht sturen</button></div>
+    <div class="form-actions"><button class="btn btn-secondary" type="button" id="test" data-t="Send test message">Send test message</button></div>
   </div>
 
-  <h2 class="section-title">Klopt niet</h2>
-  <p class="hint">Meldingen die gebruikers via hun AI doen met de functie <code>extra-logging__feedback</code>. Geef rollen toegang onder <em>Toegang → Rechten</em> (rij Extra logging, niveau Schrijven).</p>
+  <h2 class="section-title" data-t="Reported answers">Reported answers</h2>
+  <p class="hint" data-t="Reports that users send through their AI with the function extra-logging__feedback. Give roles access under Access → Permissions (row Extra logging, level Write).">Reports that users send through their AI with the function extra-logging__feedback. Give roles access under Access → Permissions (row Extra logging, level Write).</p>
   <div class="card card-flush"><div class="table-wrap">
-    <table class="data"><thead><tr><th>Wanneer</th><th>Wie</th><th>Functie</th><th>Wat klopt niet</th></tr></thead><tbody id="feedback"></tbody></table>
+    <table class="data"><thead><tr><th data-t="When">When</th><th data-t="Who">Who</th><th data-t="Function">Function</th><th data-t="What is wrong">What is wrong</th></tr></thead><tbody id="feedback"></tbody></table>
   </div></div>
 
   <script>
     const tailr = window.parent.tailr;
+    const t = (key, vars) => (tailr && tailr.t ? tailr.t(key, vars) : key.replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? vars[k] : m)));
+    if (tailr?.locale) document.documentElement.lang = tailr.locale;
+    for (const el of document.querySelectorAll("[data-t]")) el.textContent = t(el.dataset.t);
     const call = (path, init) => tailr ? tailr.api(path, init) : fetch(path, { method: init?.method ?? (init?.body ? "POST" : "GET"), headers: { "content-type": "application/json" }, body: init?.body ? JSON.stringify(init.body) : undefined }).then((r) => r.json());
     const toast = (kind, m) => tailr ? tailr.toast[kind](m) : alert(m);
     const base = "/api/admin/p/extra-logging";
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+    const when = (at) => (tailr?.formatDateTime ? tailr.formatDateTime(at) : new Date(at).toLocaleString());
 
     function showStats(s) {
       document.getElementById("stats").textContent =
-        `Sinds de laatste herstart: ${s.sent} verstuurd, ${s.failed} mislukt.` + (s.lastError ? ` Laatste fout (${new Date(s.lastErrorAt).toLocaleString()}): ${s.lastError}` : "");
+        t("Since the last restart: {sent} sent, {failed} failed.", { sent: s.sent, failed: s.failed }) + (s.lastError ? ` ${t("Last error ({date}): {error}", { date: when(s.lastErrorAt), error: s.lastError })}` : "");
     }
     async function load() {
       const st = await call(`${base}/status`);
-      const what = [st.calls ? (st.onlyWrites ? "schrijfacties" : "alle functie-aanroepen") : null, st.admin ? "beheerwijzigingen" : null].filter(Boolean);
-      const where = [st.destinations.file ? "een bestand" : null, st.destinations.webhook ? (st.destinations.webhookSigned ? "een ondertekende webhook" : "een webhook") : null, st.destinations.syslog ? "syslog" : null].filter(Boolean);
+      const what = [st.calls ? t(st.onlyWrites ? "write actions" : "all function calls") : null, st.admin ? t("admin changes") : null].filter(Boolean);
+      const where = [st.destinations.file ? t("a file") : null, st.destinations.webhook ? t(st.destinations.webhookSigned ? "a signed webhook" : "a webhook") : null, st.destinations.syslog ? "syslog" : null].filter(Boolean);
+      const list = (items) => (items.length < 2 ? items.join("") : t("{items} and {last}", { items: items.slice(0, -1).join(", "), last: items.at(-1) }));
       document.getElementById("summary").textContent = !what.length
-        ? "Er wordt niets doorgestuurd: functie-aanroepen en beheerwijzigingen staan allebei uit."
+        ? t("Nothing is forwarded: function calls and admin changes are both off.")
         : !where.length
-          ? "Er is nog geen bestemming ingesteld: stel een bestand, webhook of syslog in."
-          : `Stuurt ${what.join(" en ")} naar ${where.join(", ").replace(/, ([^,]*)$/, " en $1")}.`;
-      document.getElementById("problems-text").textContent = st.problems.map((p) => p.nl).join(" ") + (st.problems.length ? " Die bestemming wordt overgeslagen tot je het aanpast." : "");
+          ? t("No destination has been set yet: set a file, webhook or syslog.")
+          : t("Sends {what} to {where}.", { what: list(what), where: list(where) });
+      document.getElementById("problems-text").textContent = st.problems.map((p) => t(p.en)).join(" ") + (st.problems.length ? ` ${t("That destination is skipped until you change it.")}` : "");
       document.getElementById("problems").hidden = !st.problems.length;
       showStats(st.stats);
     }
     document.getElementById("test").addEventListener("click", async () => {
       try {
         const r = await call(`${base}/test`, { method: "POST", body: {} });
-        toast(r.sent.length ? "success" : "error", r.sent.length ? `Verstuurd naar: ${r.sent.join(", ")}` : "Niets verstuurd: stel eerst een bestemming in, of bekijk de fout hieronder");
+        toast(r.sent.length ? "success" : "error", r.sent.length ? t("Sent to: {destinations}", { destinations: r.sent.map((d) => (d === "file" ? t("a file") : d)).join(", ") }) : t("Nothing was sent: set a destination first, or see the error below"));
         showStats(r.stats);
       } catch (err) { toast("error", err.message); }
     });
@@ -61,12 +67,12 @@
       const rows = await call(`${base}/feedback`);
       const body = document.getElementById("feedback");
       if (!rows.length) {
-        body.innerHTML = `<tr class="no-hover"><td colspan="4"><div class="empty-row"><strong>Nog geen meldingen</strong><span>Wat gebruikers via hun AI melden, komt hier te staan.</span></div></td></tr>`;
+        body.innerHTML = `<tr class="no-hover"><td colspan="4"><div class="empty-row"><strong>${esc(t("No reports yet"))}</strong><span>${esc(t("What users report through their AI appears here."))}</span></div></td></tr>`;
         return;
       }
       body.replaceChildren(...rows.map((f) => {
         const tr = document.createElement("tr");
-        const cells = [new Date(f.at).toLocaleString(), f.userName, f.tool, f.comment];
+        const cells = [when(f.at), f.userName, f.tool, f.comment];
         for (const text of cells) { const td = document.createElement("td"); td.textContent = text ?? ""; tr.append(td); }
         return tr;
       }));

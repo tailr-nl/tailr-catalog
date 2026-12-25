@@ -196,9 +196,9 @@ export function register(api: PluginApi) {
     const moved = FIELDS.filter((key) => clean[key] !== undefined && api.settings.get(key) === undefined);
     for (const key of moved) api.settings.set(key, clean[key]);
     api.settings.remove("config");
-    api.log.info(`instellingen overgezet naar de instellingenpagina van de kern: ${moved.join(", ") || "niets"}`);
-    if (Array.isArray(legacy.creatorRoles) && legacy.creatorRoles.length) api.log.warn(`Alleen bepaalde rollen mochten dashboards maken (${legacy.creatorRoles.join(", ")}). Dat is geen instelling meer: geef alleen die rollen Schrijven op Mijn dashboards onder Toegang → Rechten.`);
-    if (legacy.enabled === false) api.log.warn("Dashboards stonden uit in de eigen instelling van de plugin. Die bestaat niet meer: zet de plugin uit via het menu bij de plugin als dashboards uit moeten.");
+    api.log.info(`settings moved to the settings page of Tailr Core: ${moved.join(", ") || "nothing"}`);
+    if (Array.isArray(legacy.creatorRoles) && legacy.creatorRoles.length) api.log.warn(`Only certain roles could make dashboards (${legacy.creatorRoles.join(", ")}). That is no longer a setting: give only those roles Write on My dashboards under Access → Permissions.`);
+    if (legacy.enabled === false) api.log.warn("Dashboards were turned off in the plugin's own setting. That setting no longer exists: turn the plugin off from its menu if dashboards should be off.");
   }
 
   const libraryOptions = api.frame.libraries.map((l) => ({ value: l.id, label: l.title }));
@@ -322,8 +322,8 @@ export function register(api: PluginApi) {
 
   api.tools.register({
     name: "save",
-    title: { nl: "Dashboard opslaan", en: "Save dashboard" },
-    summary: { nl: "Een dashboard (HTML) opslaan in Mijn dashboards; de gebruiker bevestigt het zelf", en: "Save a dashboard (HTML) to My dashboards; the user confirms it" },
+    title: { en: "Save dashboard", nl: "Dashboard opslaan" },
+    summary: { en: "Save a dashboard (HTML) to My dashboards; the user confirms it", nl: "Een dashboard (HTML) opslaan in Mijn dashboards; de gebruiker bevestigt het zelf" },
     level: "write",
     description: [
       "Save a dashboard (one self-contained HTML page) for the current user in Tailr Core, under My dashboards.",
@@ -417,8 +417,8 @@ export function register(api: PluginApi) {
 
   api.tools.register({
     name: "list",
-    title: { nl: "Mijn dashboards", en: "My dashboards" },
-    summary: { nl: "De eigen dashboards, met status en versies", en: "Your own dashboards, with status and versions" },
+    title: { en: "My dashboards", nl: "Mijn dashboards" },
+    summary: { en: "Your own dashboards, with status and versions", nl: "De eigen dashboards, met status en versies" },
     level: "read",
     description: "List the current user's dashboards in Tailr Core (name, title, status, active and pending version, tools used, link). Use dashboards__get to load one for editing.",
     params: {},
@@ -432,8 +432,8 @@ export function register(api: PluginApi) {
 
   api.tools.register({
     name: "get",
-    title: { nl: "Dashboard ophalen", en: "Get dashboard" },
-    summary: { nl: "De HTML en functies van een eigen dashboard, om bij te werken", en: "The HTML and tools of one of your dashboards, for editing" },
+    title: { en: "Get dashboard", nl: "Dashboard ophalen" },
+    summary: { en: "The HTML and tools of one of your dashboards, for editing", nl: "De HTML en functies van een eigen dashboard, om bij te werken" },
     level: "read",
     description: "Get the HTML, uses and libraries of one of the current user's dashboards, to change it and save a new version with dashboards__save (same name). Default: the newest version.",
     params: {
@@ -520,7 +520,7 @@ export function register(api: PluginApi) {
         api.db.run("UPDATE tp_dashboards_versions SET status = 'confirmed', decided_at = ? WHERE dashboard_id = ? AND version = ?", at, row.id, v.version);
         api.db.run("UPDATE tp_dashboards_items SET active_version = ?, title = ?, description = ?, updated_at = ? WHERE id = ?", v.version, v.title, v.description, at, row.id);
       });
-      api.log.info(`${p.name} bevestigde dashboard ${row.name} versie ${v.version}`);
+      api.log.info(`${p.name} confirmed dashboard ${row.name} version ${v.version}`);
       return c.json(describeItem(item(row.id)!));
     });
 
@@ -569,7 +569,7 @@ export function register(api: PluginApi) {
         api.db.run("DELETE FROM tp_dashboards_versions WHERE dashboard_id = ?", row.id);
         api.db.run("DELETE FROM tp_dashboards_items WHERE id = ?", row.id);
       });
-      api.log.info(`${p.name} verwijderde dashboard ${row.name}`);
+      api.log.info(`${p.name} deleted dashboard ${row.name}`);
       return c.json({ ok: true });
     });
 
@@ -579,9 +579,9 @@ export function register(api: PluginApi) {
       const row = item(c.req.param("id"));
       if (!p || !canView(row, p.id)) return c.json({ error: "Dashboard not found" }, 404);
       const cfg = config();
-      if (!row.enabled) return c.json({ error: "Dit dashboard staat uit", code: "disabled" }, 409);
+      if (!row.enabled) return c.json({ error: "This dashboard is turned off", code: "disabled" }, 409);
       const v = row.active_version === null ? undefined : version(row.id, row.active_version);
-      if (!v) return c.json({ error: "Dit dashboard is nog niet bevestigd", code: "not_confirmed", pendingVersion: pendingOf(row.id)?.version ?? null }, 409);
+      if (!v) return c.json({ error: "This dashboard has not been confirmed yet", code: "not_confirmed", pendingVersion: pendingOf(row.id)?.version ?? null }, 409);
       const { tools } = await checkUses(p.id, parseList(v.uses), cfg);
       return c.json({ id: row.id, name: row.name, title: row.title, description: row.description, version: v.version, html: v.html, libraries: parseList(v.libraries).filter((l) => allowedLibraries(cfg).includes(l)), tools: tools.filter((t) => !t.problem), missing: tools.filter((t) => t.problem).map((t) => t.name), pendingVersion: pendingOf(row.id)?.version ?? null });
     });
@@ -603,7 +603,7 @@ export function register(api: PluginApi) {
       const v = version(row.id, row.active_version);
       const uses = v ? parseList(v.uses) : [];
       if (!uses.includes(name)) {
-        api.log.warn(`dashboard ${row.name} (${p.name}) probeerde ${name || "(geen naam)"} buiten uses`);
+        api.log.warn(`dashboard ${row.name} (${p.name}) tried ${name || "(no name)"}, which is not in uses`);
         return c.json({ ok: false, error: { code: "not_in_uses", message: `This dashboard may not call ${name}.` } }, 403);
       }
       const [check] = (await checkUses(p.id, [name], cfg)).tools;
@@ -618,5 +618,5 @@ export function register(api: PluginApi) {
 
   // De instellingen (api.settings.define) staan op de pluginpagina van de kern; een eigen
   // beheer-menu-item zou daar een dubbel tabblad naast Instellingen geven.
-  api.nav({ label: { nl: "Mijn dashboards", en: "My dashboards" }, path: "" });
+  api.nav({ label: { en: "My dashboards", nl: "Mijn dashboards" }, path: "" });
 }

@@ -1,35 +1,35 @@
 <!doctype html>
-<html lang="nl">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Handleiding aanpassen</title>
+  <title>Edit guide</title>
   <link rel="stylesheet" href="/tailr-ui.css">
   <base target="_top">
 </head>
 <body>
   <div class="page-head"><div>
-    <h1 data-t="Handleiding">Handleiding</h1>
-    <p data-t="Uitleg en ideeën voor iedereen in je organisatie, onder Handleiding in het menu. Pas hem aan in markdown; de standaardtekst van de plugin blijft bewaard.">Uitleg en ideeën voor iedereen in je organisatie, onder Handleiding in het menu. Pas hem aan in markdown; de standaardtekst van de plugin blijft bewaard.</p>
+    <h1 data-t="Guide">Guide</h1>
+    <p data-t="Explanation and ideas for everyone in your organisation, under Guide in the menu. Edit it in markdown; the default text of the plugin is kept.">Explanation and ideas for everyone in your organisation, under Guide in the menu. Edit it in markdown; the default text of the plugin is kept.</p>
   </div>
-  <div class="row"><a class="btn btn-secondary" href="/p/handleiding" data-t="Bekijk de handleiding">Bekijk de handleiding</a></div>
+  <div class="row"><a class="btn btn-secondary" href="/p/handleiding" data-t="View the guide">View the guide</a></div>
   </div>
-  <p class="hint" data-t="Je AI-tool kan de handleiding ook lezen, met de functie Handleiding lezen. Geef rollen daar toegang toe onder Toegang → Rechten, rij Handleiding.">Je AI-tool kan de handleiding ook lezen, met de functie Handleiding lezen. Geef rollen daar toegang toe onder Toegang → Rechten, rij Handleiding.</p>
+  <p class="hint" data-t="Your AI tool can read the guide too, with the function Read the guide. Give roles access under Access → Permissions, row Guide.">Your AI tool can read the guide too, with the function Read the guide. Give roles access under Access → Permissions, row Guide.</p>
 
-  <p class="muted" id="loading" data-t="Laden…">Laden…</p>
+  <p class="muted" id="loading" data-t="Loading…">Loading…</p>
   <div id="main" hidden>
-    <p class="hint"><span data-t="De naam van de organisatie en wie je kunt vragen, vul je in op het tabblad Instellingen. De lijst met koppelingen wordt voor elke lezer ingevuld, met voorbeeldvragen.">De naam van de organisatie en wie je kunt vragen, vul je in op het tabblad Instellingen. De lijst met koppelingen wordt voor elke lezer ingevuld, met voorbeeldvragen.</span> <code>{{organisatie}}</code> <code>{{beheerder}}</code> <code>{{koppelingen}}</code></p>
+    <p class="hint"><span data-t="Fill in the organisation name and who to ask on the Settings tab. The list of connections is filled in for each reader, with example questions.">Fill in the organisation name and who to ask on the Settings tab. The list of connections is filled in for each reader, with example questions.</span> <code data-nl="{{organisatie}}">{{organisation}}</code> <code data-nl="{{beheerder}}">{{admin}}</code> <code data-nl="{{koppelingen}}">{{connections}}</code></p>
 
     <div id="outdated" role="status" hidden>
       <div class="alert alert-warning">
         <div class="stack spacer">
           <div>
-            <strong data-t="Er is een nieuwe standaardversie.">Er is een nieuwe standaardversie.</strong>
-            <span data-t="Je aanpassing is gebaseerd op een oudere standaardtekst. Bekijk wat er in de standaard is veranderd en neem over wat je wilt.">Je aanpassing is gebaseerd op een oudere standaardtekst. Bekijk wat er in de standaard is veranderd en neem over wat je wilt.</span>
+            <strong data-t="There is a new default version.">There is a new default version.</strong>
+            <span data-t="Your version is based on an older default text. See what changed in the default and copy what you want.">Your version is based on an older default text. See what changed in the default and copy what you want.</span>
           </div>
           <div class="row">
             <button type="button" class="btn btn-secondary btn-sm" id="toggle-diff"></button>
-            <button type="button" class="btn btn-secondary btn-sm" id="accept" data-t="Bekeken, mijn tekst houden">Bekeken, mijn tekst houden</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="accept" data-t="Reviewed, keep my text">Reviewed, keep my text</button>
           </div>
           <pre class="code" id="diff" hidden></pre>
         </div>
@@ -43,24 +43,24 @@
     <div class="card">
       <div id="error" hidden><div class="alert alert-danger" id="error-text"></div></div>
       <div class="tabs editor-switch" role="tablist">
-        <button type="button" role="tab" class="tab active" data-view="edit" data-t="Bewerken">Bewerken</button>
-        <button type="button" role="tab" class="tab" data-view="preview" data-t="Voorbeeld">Voorbeeld</button>
+        <button type="button" role="tab" class="tab active" data-view="edit" data-t="Edit">Edit</button>
+        <button type="button" role="tab" class="tab" data-view="preview" data-t="Preview">Preview</button>
       </div>
       <div class="md-editor show-edit" id="editor">
         <div class="md-editor-input">
-          <label for="hb-text" class="sr-only" data-t="Tekst in markdown">Tekst in markdown</label>
+          <label for="hb-text" class="sr-only" data-t="Text in markdown">Text in markdown</label>
           <textarea id="hb-text" class="textarea" spellcheck="true" maxlength="50000"></textarea>
-          <p class="hint" data-t="Markdown: # kop, **vet**, *cursief*, - lijst, 1. genummerd, > citaat, [tekst](https://…), `code` en tabellen. HTML wordt niet uitgevoerd.">Markdown: # kop, **vet**, *cursief*, - lijst, 1. genummerd, &gt; citaat, [tekst](https://…), `code` en tabellen. HTML wordt niet uitgevoerd.</p>
+          <p class="hint" data-t="Markdown: # heading, **bold**, *italic*, - list, 1. numbered, > quote, [text](https://…), `code` and tables. HTML is not executed.">Markdown: # heading, **bold**, *italic*, - list, 1. numbered, &gt; quote, [text](https://…), `code` and tables. HTML is not executed.</p>
         </div>
         <div class="md-editor-preview"><div class="markdown" id="preview"></div></div>
       </div>
     </div>
 
     <div class="save-bar">
-      <button type="button" class="btn-link danger" id="reset" hidden data-t="Terug naar standaard">Terug naar standaard</button>
+      <button type="button" class="btn-link danger" id="reset" hidden data-t="Back to default">Back to default</button>
       <div class="form-actions">
-        <button type="button" class="btn btn-secondary" id="discard" hidden data-t="Wijzigingen weggooien">Wijzigingen weggooien</button>
-        <button type="button" class="btn btn-primary" id="save" disabled data-t="Opslaan">Opslaan</button>
+        <button type="button" class="btn btn-secondary" id="discard" hidden data-t="Discard changes">Discard changes</button>
+        <button type="button" class="btn btn-primary" id="save" disabled data-t="Save">Save</button>
       </div>
     </div>
   </div>
@@ -72,7 +72,9 @@
     const toast = (m) => (tailr ? tailr.toast.success(m) : undefined);
     // Bevestigen met de dialoog van de kern (plugin-API 1.9), niet met de dialoog van de browser
     const ask = (opts) => (tailr ? tailr.confirm(opts) : Promise.resolve(false));
+    if (tailr?.locale) document.documentElement.lang = tailr.locale;
     for (const el of document.querySelectorAll("[data-t]")) el.textContent = t(el.dataset.t);
+    if (tailr?.locale === "nl") for (const el of document.querySelectorAll("[data-nl]")) el.textContent = el.dataset.nl;
     const $ = (id) => document.getElementById(id);
     const BASE = "/api/admin/p/handleiding";
     const NAMES = { nl: "Nederlands", en: "English" };
@@ -99,9 +101,9 @@
         $("langs").append(b);
       }
       $("state").className = `badge ${state.customized ? "badge-accent" : "badge-neutral"}`;
-      $("state").textContent = state.customized ? (state.updatedBy ? t("Aangepast door {name}", { name: state.updatedBy }) : t("Aangepast")) : t("Standaardtekst");
+      $("state").textContent = state.customized ? (state.updatedBy ? t("Customised by {name}", { name: state.updatedBy }) : t("Customised")) : t("Default text");
       $("outdated").hidden = !(state.outdated && state.defaultChanges);
-      $("toggle-diff").textContent = showDiff ? t("Verschillen verbergen") : t("Verschillen tonen");
+      $("toggle-diff").textContent = showDiff ? t("Hide changes") : t("Show changes");
       $("diff").hidden = !showDiff;
       if (state.defaultChanges) {
         const lines = state.defaultChanges;
@@ -136,7 +138,7 @@
     }
     async function switchLang(next) {
       if (next === lang) return;
-      if (dirty() && !(await ask({ title: t("Niet-opgeslagen wijzigingen weggooien?"), text: t("Je wijzigingen ({lang}) gaan verloren als je naar {next} wisselt.", { lang: NAMES[lang], next: NAMES[next] }), action: t("Weggooien en wisselen"), danger: true }))) return;
+      if (dirty() && !(await ask({ title: t("Discard unsaved changes?"), text: t("Your changes ({lang}) will be lost if you switch to {next}.", { lang: NAMES[lang], next: NAMES[next] }), action: t("Discard and switch"), danger: true }))) return;
       lang = next;
       showDiff = false;
       text.value = data.locales[lang].text;
@@ -161,13 +163,13 @@
       };
     }
     $("toggle-diff").onclick = () => { showDiff = !showDiff; render(); };
-    $("accept").onclick = () => run(() => call(`${BASE}/text/${lang}/accept-default`, { method: "POST" }), t("Gemarkeerd als bijgewerkt"), true);
+    $("accept").onclick = () => run(() => call(`${BASE}/text/${lang}/accept-default`, { method: "POST" }), t("Marked as up to date"), true);
     $("reset").onclick = async () => {
-      if (!(await ask({ title: t("{lang} terugzetten naar de standaardtekst?", { lang: NAMES[lang] }), text: t("Je aanpassingen gaan verloren. Dit kun je niet ongedaan maken."), action: t("Terugzetten"), danger: true }))) return;
-      run(() => call(`${BASE}/text/${lang}`, { method: "DELETE" }), t("Terug naar de standaardtekst"));
+      if (!(await ask({ title: t("Reset {lang} to the default text?", { lang: NAMES[lang] }), text: t("Your changes will be lost. This cannot be undone."), action: t("Reset"), danger: true }))) return;
+      run(() => call(`${BASE}/text/${lang}`, { method: "DELETE" }), t("Back to the default text"));
     };
     $("discard").onclick = () => { text.value = data.locales[lang].text; updateButtons(); preview(); };
-    $("save").onclick = () => run(() => call(`${BASE}/text/${lang}`, { method: "PUT", body: { text: text.value } }), t("Handleiding opgeslagen"));
+    $("save").onclick = () => run(() => call(`${BASE}/text/${lang}`, { method: "PUT", body: { text: text.value } }), t("Guide saved"));
 
     load()
       .then(() => { $("main").hidden = false; })

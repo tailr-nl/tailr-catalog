@@ -12,23 +12,24 @@
   },
   "$schema": "../../schemas/plugin.json",
   "id": "extra-logging",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "api": "1.8",
   "title": {
-    "nl": "Extra logging",
-    "en": "Extra logging"
+    "en": "Extra logging",
+    "nl": "Extra logging"
   },
   "summary": {
-    "nl": "Aanroepen en beheerwijzigingen naar een bestand, webhook of syslog",
-    "en": "Calls and admin changes to a file, webhook or syslog"
+    "en": "Calls and admin changes to a file, webhook or syslog",
+    "nl": "Aanroepen en beheerwijzigingen naar een bestand, webhook of syslog"
   },
   "entry": "index.ts",
   "hooks": [
     "on call.completed",
     "on admin.completed",
-    "functie feedback",
-    "instellingen",
-    "beheer-API",
-    "scherm"
+    "tool extra-logging__feedback",
+    "settings",
+    "admin API",
+    "user interface",
+    "texts nl"
   ]
 }
