@@ -608,7 +608,8 @@ export function register(api: PluginApi) {
       }
       const [check] = (await checkUses(p.id, [name], cfg)).tools;
       if (check.problem) return c.json({ ok: false, error: { code: "access_denied", message: check.problem === "write_not_allowed" ? `${name} is not a read-only tool.` : `You do not have access to ${name}.` } }, 403);
-      const result = await api.callTool(p.id, name, args);
+      // The label shows administrators in the log which dashboard made the call; older versions of Tailr Core ignore it
+      const result = await api.callTool(p.id, name, args, { label: row.title || row.name });
       if (result.isError) return c.json({ ok: false, error: { code: result.error?.code ?? "call_failed", message: result.error?.message ?? "The call failed." } });
       return c.json({ ok: true, data: result.data });
     });
