@@ -154,6 +154,12 @@ export function register(api: PluginApi) {
       first_user_name TEXT NOT NULL,
       at TEXT NOT NULL
     );`,
+    // Een aanroep zonder client-ID heette tot en met 1.5.2 "(onbekend)": die regels bij "(unknown)" optellen
+    `INSERT INTO tp_ai_clients_seen (client_id, user_id, user_name, first_at, last_at, allowed, blocked)
+       SELECT '(unknown)', user_id, user_name, first_at, last_at, allowed, blocked FROM tp_ai_clients_seen WHERE client_id = '(onbekend)'
+       ON CONFLICT(client_id, user_id) DO UPDATE SET first_at = min(first_at, excluded.first_at), last_at = max(last_at, excluded.last_at),
+         allowed = allowed + excluded.allowed, blocked = blocked + excluded.blocked;
+     DELETE FROM tp_ai_clients_seen WHERE client_id = '(onbekend)';`,
   ]);
 
   // Van 1.4.x: het object "config" eenmalig naar de losse sleutels, voor zover die nog leeg zijn.
