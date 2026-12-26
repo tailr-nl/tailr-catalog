@@ -1,3 +1,4 @@
+import { htmlProblem } from "./html";
 import type { Row } from "./orders";
 
 /**
@@ -45,7 +46,13 @@ export function block(ctx: any, value: unknown, name: string, max: number): stri
   const v = value as string;
   if (CONTROL.test(v)) ctx.fail("invalid_input", `${name} contains control characters`);
   if (v.length > max) ctx.fail("invalid_input", `${name} is ${v.length} characters; at most ${max}`);
+  allowedHtml(ctx, v, name);
   return v;
+}
+
+function allowedHtml(ctx: any, html: string, name: string): void {
+  const problem = htmlProblem(html);
+  if (problem) ctx.fail("invalid_input", `${name} may only contain normal formatting, images and links; not allowed: ${problem}`);
 }
 
 /** Een tijdstip in ISO 8601 dat in de toekomst ligt (bij status future). */
@@ -77,6 +84,7 @@ export function faqList(ctx: any, value: unknown): Row[] | undefined {
     if (CONTROL.test(antwoord)) ctx.fail("invalid_input", `faq[${i}].answer contains control characters`);
     if (vraag.length > FAQ_QUESTION_MAX) ctx.fail("invalid_input", `faq[${i}].question is ${vraag.length} characters; at most ${FAQ_QUESTION_MAX}`);
     if (antwoord.length > FAQ_ANSWER_MAX) ctx.fail("invalid_input", `faq[${i}].answer is ${antwoord.length} characters; at most ${FAQ_ANSWER_MAX}`);
+    allowedHtml(ctx, antwoord, `faq[${i}].answer`);
     return { vraag, antwoord };
   });
 }

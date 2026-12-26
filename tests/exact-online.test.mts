@@ -147,7 +147,13 @@ for (const [tool,resource,input] of [
   }};
   await assert.rejects(tool({...input,division:"124"},master),conflict("input.division"));
   assert.deepEqual(await tool({...input,extra:true},master),{id:id(4),created:true});
-  assert.deepEqual(await tool(input,master),{id:id(4),created:false});
+  assert.deepEqual(await tool(input,master),tool===customer?{id:id(4),created:false,differs:[]}:{id:id(4),created:false});
+  if(tool===customer) {
+    // Zelfde mailadres, andere gegevens: gemeld en niets gewijzigd; hoofdletters en leestekens tellen niet
+    assert.deepEqual((await tool({...input,name:"TEST.",city:"Brugge",postcode:"80 00"},master) as any).differs,["Postcode","City"]);
+    const {vat_number:_v,...without} = input as any;
+    assert.deepEqual((await tool(without,master) as any).differs,["VATNumber"]);
+  }
   records.push({...records[0],ID:id(5)});
   await assert.rejects(tool(input,master),conflict((tool===customer?"customer":"item")+".existing.count"));
   records.pop();
@@ -191,7 +197,7 @@ const input = {invoice_id:id(2),expected_total_incl_vat:12.1};
   assert.deepEqual(state.writes,[{method:"POST",path:PRINTED,body:{InvoiceID:id(2),InvoiceDate:"2026-01-02T00:00:00",
     SendEmailToCustomer:false,SendInvoiceToCustomerPostbox:false,SendInvoiceViaPeppol:false,SendOutputBasedOnAccount:false}}]);
   assert.deepEqual([r.processed,r.verified,r.mismatches],[true,true,[]]);
-  assert.deepEqual([r.invoice_id,r.invoice_number,r.invoice_date,r.document_id,r.customer.name],[id(2),789,"2026-01-02",id(3),"Test customer"]);
+  assert.deepEqual([r.invoice_id,r.invoice_number,r.invoice_date,r.document_id,r.customer],[id(2),789,"2026-01-02",id(3),{id:upper(id(1))}]);
   assert.deepEqual([r.total_excl_vat,r.vat_amount,r.total_incl_vat],["10.00","2.10","12.10"]);
   assert.match(r.exact_url!,/SlsEntrySalesInvoice\.aspx/);
   // A second call finds a processed invoice and writes nothing.

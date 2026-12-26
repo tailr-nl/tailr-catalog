@@ -117,6 +117,8 @@ export async function planInvoice(args: InvoiceArgs, ctx: any) {
   const accountId = String(account.ID).toLowerCase();
 
   const previous = await collect(ctx, "salesinvoice/SalesInvoices", INVOICE_FIELDS, `InvoiceTo eq guid'${accountId}' and Type eq 8020`, { maxRows: 2000, maxPages: 40 });
+  // Zonder de hele lijst is niet te zien of er al zo'n factuur klaarstaat, en welke de laatste is
+  if (!previous.complete) ctx.fail("conflict", `The list of earlier sales invoices of customer ${account.Code} could not be read completely (${previous.incompleteReason}), so a duplicate cannot be ruled out; nothing was created. Make this invoice in Exact`);
   const byDate = [...previous.items].sort((a, b) => String(exactDate(b.InvoiceDate) ?? "").localeCompare(String(exactDate(a.InvoiceDate) ?? "")) || (b.InvoiceNumber ?? 0) - (a.InvoiceNumber ?? 0));
   const last = byDate[0] ?? null;
 
@@ -225,7 +227,7 @@ export async function planInvoice(args: InvoiceArgs, ctx: any) {
     }));
 
   const preview = {
-    customer: { id: accountId, code: account.Code, name: account.Name ?? null },
+    customer: { id: accountId, code: account.Code },
     invoice_date: args.invoice_date,
     journal,
     payment_condition: paymentCondition ?? null,

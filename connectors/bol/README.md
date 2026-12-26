@@ -59,7 +59,7 @@ Tailr Core haalt zelf een token bij `https://login.bol.com/token` (OAuth2 client
 | `get_process_status` | read | Status van één verwerking (`processStatusId`); bij productcontent is `entityId` bij `SUCCESS` de `upload_id`. |
 | `find_process_status` | read | Verwerkingen voor een object en soort opdracht. |
 | `list_subscriptions` (code) | read | Abonnementen op meldingen: waarover, aan of uit, en of het adres bij deze koppeling hoort. Zonder het adres. |
-| `create_subscription` (code, alleen API) | **write** | Abonnement maken op het adres van Tailr Core. Tailr Core roept hem zelf aan als je webhooks aanzet; de AI ziet hem niet. Zie *Webhooks*. |
+| `create_subscription` (code, alleen API) | **admin** | Abonnement maken op het adres van Tailr Core. Tailr Core roept hem zelf aan als je webhooks aanzet; de AI ziet hem niet. Zie *Webhooks*. |
 | `test_subscription` (code) | **write**, bevestiging bij de AI | bol een testbericht laten sturen. |
 | `delete_subscription` (code) | **admin**, altijd bevestiging | Abonnement verwijderen. |
 

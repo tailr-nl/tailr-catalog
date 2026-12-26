@@ -33,10 +33,11 @@ import { collect, dayNumber, divisionInfo, documentUrl, GUID, type Row } from ".
  * + pad 2: 40 bankboekingsregels, 30 inkoopregels, 10 documenten, 20 bijlagen + 1 administratie
  * = 155 (maxCalls 160 in connector.json).
  */
-const BANK_FIELDS = ["ID", "EntryID", "EntryNumber", "LineNumber", "Date", "Description", "AmountFC", "Account", "AccountName", "Document", "OffsetID", "OurRef", "GLAccount", "GLAccountCode", "GLAccountDescription"];
+// Zonder naam van de tegenpartij en omschrijving; de uitvoer kiest de velden van een bankregel één voor één
+const BANK_FIELDS = ["ID", "EntryID", "EntryNumber", "LineNumber", "Date", "AmountFC", "Account", "Document", "OffsetID", "OurRef", "GLAccount", "GLAccountCode", "GLAccountDescription"];
 const DOC_FIELDS = ["ID", "Subject", "Type", "DocumentDate", "Account", "FinancialTransactionEntryID", "TypeDescription", "HasEmptyBody"];
 const ATTACHMENT_FIELDS = ["ID", "Document", "FileName", "FileSize"];
-const PURCHASE_FIELDS = ["EntryID", "EntryNumber", "EntryDate", "Description", "AmountFC", "Currency", "Document", "InvoiceNumber", "Supplier"];
+const PURCHASE_FIELDS = ["EntryID", "EntryNumber", "EntryDate", "AmountFC", "Currency", "Document", "InvoiceNumber", "Supplier"];
 const GL_FIELDS = ["ID", "Code", "Description", "Type", "TypeDescription"];
 const ENTRY_LINE_FIELDS = ["ID", "EntryID", "EntryNumber", "LineNumber", "JournalCode", "Type", "GLAccount", "InvoiceNumber", "Document"];
 const MAX_DOCS = 100;
@@ -236,7 +237,9 @@ export default async function receiptEvidence(args: { start_date: string; end_da
     const name = String(line.GLAccountDescription ?? gl?.Description ?? "").toLowerCase();
     const movement = movementKind(gl?.Type, name);
     const row: Row = {
-      ...line,
+      ID: line.ID, EntryID: line.EntryID, EntryNumber: line.EntryNumber, LineNumber: line.LineNumber, Date: line.Date,
+      AmountFC: line.AmountFC, Account: line.Account, Document: line.Document, OffsetID: line.OffsetID, OurRef: line.OurRef,
+      GLAccount: line.GLAccount, GLAccountCode: line.GLAccountCode, GLAccountDescription: line.GLAccountDescription,
       category: "needs_review",
       reasons: [] as string[],
       evidence_path: "none",

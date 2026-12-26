@@ -176,10 +176,11 @@ export async function divisionInfo(ctx: any): Promise<{ code: number | null; nam
 
 export const STATUS_LABELS: Record<number, string> = { 20: "open", 50: "processed" };
 
+/** Zonder naam van de relatie en vrije tekst (omschrijving, notities, betalingskenmerk, onderwerp). */
 export const LINE_FIELDS = [
   "ID", "EntryID", "EntryNumber", "LineNumber", "Date", "FinancialYear", "FinancialPeriod", "JournalCode", "JournalDescription", "Type", "Status",
-  "GLAccount", "GLAccountCode", "GLAccountDescription", "Description", "AmountDC", "AmountFC", "Currency", "Account", "AccountCode", "AccountName",
-  "InvoiceNumber", "PaymentReference", "YourRef", "OrderNumber", "Document", "DocumentNumber", "DocumentSubject", "OffsetID", "Notes",
+  "GLAccount", "GLAccountCode", "GLAccountDescription", "AmountDC", "AmountFC", "Currency", "Account", "AccountCode",
+  "InvoiceNumber", "YourRef", "OrderNumber", "Document", "DocumentNumber", "OffsetID",
 ];
 
 export function lineView(row: Row) {
@@ -189,12 +190,12 @@ export function lineView(row: Row) {
     date: exactDate(row.Date), FinancialYear: row.FinancialYear, FinancialPeriod: row.FinancialPeriod,
     JournalCode: row.JournalCode, JournalDescription: row.JournalDescription,
     GLAccountCode: row.GLAccountCode, GLAccountDescription: row.GLAccountDescription,
-    Description: row.Description, PaymentReference: row.PaymentReference, YourRef: row.YourRef,
+    YourRef: row.YourRef,
     debit: value.gt(0) ? money(value) : "0.00", credit: value.lt(0) ? money(value.times(-1)) : "0.00", AmountDC: money(value),
     AmountFC: row.AmountFC, Currency: row.Currency,
-    AccountCode: row.AccountCode, AccountName: row.AccountName, InvoiceNumber: row.InvoiceNumber,
+    AccountCode: row.AccountCode, InvoiceNumber: row.InvoiceNumber,
     OrderNumber: row.OrderNumber, Document: row.Document, DocumentNumber: row.DocumentNumber,
-    DocumentSubject: row.DocumentSubject, OffsetID: row.OffsetID, Notes: row.Notes,
+    OffsetID: row.OffsetID,
     Type: row.Type, Status: row.Status, status_label: STATUS_LABELS[row.Status] ?? "unknown",
   };
 }

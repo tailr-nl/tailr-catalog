@@ -274,6 +274,7 @@ export default async function updateProductDetails(args: Row, ctx: any) {
     for (const [k, max] of [["dimension_label", 200], ["note", 2000]] as const) {
       if (!given(s[k])) continue;
       if (typeof s[k] !== "string" || s[k].length > max) ctx.fail("invalid_input", `specs.${k} must be text of at most ${max} characters ("" clears it)`);
+      if (/[<>]/.test(s[k])) ctx.fail("invalid_input", `specs.${k} is plain text: leave out HTML and the characters < and >`);
     }
     if (given(s.dimension_label)) specLabel = s.dimension_label;
     if (given(s.note)) specNote = s.note;

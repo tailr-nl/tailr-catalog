@@ -5,6 +5,7 @@ import { collect, divisionInfo, divisionOf, documentUrl, GUID, type Row } from "
  *
  * - Voegt toe achter wat er al staat, met datum en "Tailr" ervoor; bestaande tekst blijft staan.
  * - Leest het document eerst (bestaat het, wat staat er al) en daarna nog eens ter controle.
+ * - Geeft de bestaande tekst niet terug, alleen of die er was (lezen: list_documents met include_body).
  * - Eén PUT met alleen Body; verder verandert er niets aan het document.
  */
 const FIELDS = ["ID", "HID", "Subject", "Type", "TypeDescription", "Body"];
@@ -62,10 +63,9 @@ export default async function addDocumentNote(args: { document_id?: string; docu
 
   // Ter controle opnieuw lezen
   let verified: boolean | null = null;
-  let after: string | null = null;
   try {
     const r = await collect(ctx, "documents/Documents", FIELDS, `ID eq guid'${id}'`, { maxRows: 1, maxPages: 1 });
-    after = typeof r.items[0]?.Body === "string" ? r.items[0]!.Body : null;
+    const after = typeof r.items[0]?.Body === "string" ? r.items[0]!.Body : null;
     // Exact kan de HTML anders opslaan (bijv. <br /> of extra tags): vergelijk de leesbare tekst
     const flat = (t: string | null) => (t ?? "").replace(/\s+/g, " ").trim();
     verified = after !== null && flat(preview(after)).includes(flat(line));
@@ -84,11 +84,11 @@ export default async function addDocumentNote(args: { document_id?: string; docu
       exact_url: documentUrl(ctx, id),
     },
     added: line,
-    previous_text: preview(before),
+    had_existing_text: hasText,
     replaced_empty_markup: !hasText && before.length > 0,
-    text_now: preview(after),
     verified,
     limitations: [
+      "had_existing_text says whether the document already had text; that text is kept and not returned here.",
       "The note is added to the document's text field (Body) in Exact, after any existing text; nothing else on the document changes.",
       "verified = true: the note was read back from Exact. null: the read-back failed; check the document in Exact (exact_url) before adding it again.",
       "For an upload, add the note to the recognised purchase invoice (type 20) that the bookkeeper processes, not only to the raw scan (type 202); see check_uploads.",

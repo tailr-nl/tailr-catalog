@@ -27,14 +27,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Understand where visitors come from and what they do on your website.",
-      "nl": "Ontdek waar bezoekers vandaan komen en wat ze op je website doen."
+      "en": "The segment filter now accepts attributes of the visit, device, source and page only. Filtering on IP address, user, visitor or place is no longer possible.",
+      "nl": "Het filter segment accepteert nu alleen kenmerken van bezoek, apparaat, herkomst en pagina. Filteren op IP-adres, gebruiker, bezoeker of plaats kan niet meer."
     }
   },
   "$schema": "../schemas/connector.json",
   "id": "matomo",
   "name": "Matomo",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": {
     "en": "Website statistics from Matomo: visits, sources, pages, goals, e-commerce and live visitors.",
     "nl": "Websitestatistieken uit Matomo: bezoeken, bronnen, pagina’s, doelen, e-commerce en live bezoekers."
@@ -190,7 +190,12 @@
         },
         "segment": {
           "in": "query",
-          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl"
+          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl. Alleen kenmerken van bezoek, apparaat, herkomst en pagina; niet op IP-adres, gebruiker, bezoeker of plaats",
+          "schema": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*(?:[;,](?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*)*$"
+          }
         }
       }
     },
@@ -238,7 +243,12 @@
         },
         "segment": {
           "in": "query",
-          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl"
+          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl. Alleen kenmerken van bezoek, apparaat, herkomst en pagina; niet op IP-adres, gebruiker, bezoeker of plaats",
+          "schema": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*(?:[;,](?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*)*$"
+          }
         },
         "limit": {
           "in": "query",
@@ -298,7 +308,12 @@
         },
         "segment": {
           "in": "query",
-          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl"
+          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl. Alleen kenmerken van bezoek, apparaat, herkomst en pagina; niet op IP-adres, gebruiker, bezoeker of plaats",
+          "schema": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*(?:[;,](?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*)*$"
+          }
         },
         "limit": {
           "in": "query",
@@ -358,7 +373,12 @@
         },
         "segment": {
           "in": "query",
-          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl"
+          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl. Alleen kenmerken van bezoek, apparaat, herkomst en pagina; niet op IP-adres, gebruiker, bezoeker of plaats",
+          "schema": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*(?:[;,](?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*)*$"
+          }
         },
         "limit": {
           "in": "query",
@@ -418,7 +438,12 @@
         },
         "segment": {
           "in": "query",
-          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl"
+          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl. Alleen kenmerken van bezoek, apparaat, herkomst en pagina; niet op IP-adres, gebruiker, bezoeker of plaats",
+          "schema": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*(?:[;,](?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*)*$"
+          }
         },
         "limit": {
           "in": "query",
@@ -483,7 +508,12 @@
         },
         "segment": {
           "in": "query",
-          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl"
+          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl. Alleen kenmerken van bezoek, apparaat, herkomst en pagina; niet op IP-adres, gebruiker, bezoeker of plaats",
+          "schema": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*(?:[;,](?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*)*$"
+          }
         },
         "limit": {
           "in": "query",
@@ -543,7 +573,12 @@
         },
         "segment": {
           "in": "query",
-          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl"
+          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl. Alleen kenmerken van bezoek, apparaat, herkomst en pagina; niet op IP-adres, gebruiker, bezoeker of plaats",
+          "schema": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*(?:[;,](?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*)*$"
+          }
         },
         "limit": {
           "in": "query",
@@ -603,7 +638,12 @@
         },
         "segment": {
           "in": "query",
-          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl"
+          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl. Alleen kenmerken van bezoek, apparaat, herkomst en pagina; niet op IP-adres, gebruiker, bezoeker of plaats",
+          "schema": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*(?:[;,](?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*)*$"
+          }
         },
         "limit": {
           "in": "query",
@@ -663,7 +703,12 @@
         },
         "segment": {
           "in": "query",
-          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl"
+          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl. Alleen kenmerken van bezoek, apparaat, herkomst en pagina; niet op IP-adres, gebruiker, bezoeker of plaats",
+          "schema": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*(?:[;,](?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*)*$"
+          }
         },
         "limit": {
           "in": "query",
@@ -723,7 +768,12 @@
         },
         "segment": {
           "in": "query",
-          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl"
+          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl. Alleen kenmerken van bezoek, apparaat, herkomst en pagina; niet op IP-adres, gebruiker, bezoeker of plaats",
+          "schema": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*(?:[;,](?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*)*$"
+          }
         },
         "limit": {
           "in": "query",
@@ -818,7 +868,12 @@
         },
         "segment": {
           "in": "query",
-          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl"
+          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl. Alleen kenmerken van bezoek, apparaat, herkomst en pagina; niet op IP-adres, gebruiker, bezoeker of plaats",
+          "schema": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*(?:[;,](?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*)*$"
+          }
         },
         "idGoal": {
           "in": "query",
@@ -870,7 +925,12 @@
         },
         "segment": {
           "in": "query",
-          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl"
+          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl. Alleen kenmerken van bezoek, apparaat, herkomst en pagina; niet op IP-adres, gebruiker, bezoeker of plaats",
+          "schema": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*(?:[;,](?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*)*$"
+          }
         },
         "limit": {
           "in": "query",
@@ -917,7 +977,12 @@
         },
         "segment": {
           "in": "query",
-          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl"
+          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl. Alleen kenmerken van bezoek, apparaat, herkomst en pagina; niet op IP-adres, gebruiker, bezoeker of plaats",
+          "schema": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*(?:[;,](?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*)*$"
+          }
         }
       },
       "cacheTtlSeconds": 0
@@ -966,7 +1031,12 @@
         },
         "segment": {
           "in": "query",
-          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl"
+          "description": "Optioneel segment, bijv. deviceType==smartphone of referrerType==search;countryCode==nl. Alleen kenmerken van bezoek, apparaat, herkomst en pagina; niet op IP-adres, gebruiker, bezoeker of plaats",
+          "schema": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*(?:[;,](?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*)*$"
+          }
         },
         "limit": {
           "in": "query",

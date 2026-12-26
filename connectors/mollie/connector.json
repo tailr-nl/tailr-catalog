@@ -26,14 +26,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Mollie: signed webhooks with one confirmation. Tailr Core 0.3.0 registers itself at Mollie when you turn webhooks on and stores the signing secret. The token needs webhooks.write for this. The AI can no longer create webhooks, and webhook addresses and payment tokens stay out of the log.",
-      "nl": "Mollie: ondertekende webhooks met één bevestiging. Tailr Core 0.3.0 meldt zich zelf aan bij Mollie als je webhooks aanzet en bewaart het webhookgeheim. Het token heeft daarvoor webhooks.write nodig. De AI kan geen webhooks meer aanmaken, en webhookadressen en betaaltokens blijven uit het log."
+      "en": "More changes ask for confirmation when the AI makes them: sales invoices, payments, payment links, customers, payment methods, mandates, profiles and matched transfers. Webhooks and pairing codes for terminals are only for administrators, and checkout sessions are only created by apps. Functions that write no longer return names, addresses and account numbers. Your own metadata is no longer in lists of refunds, captures and chargebacks; apps read it per item.",
+      "nl": "Meer wijzigingen vragen bevestiging als de AI ze doet: verkoopfacturen, betalingen, betaallinks, klanten, betaalmethoden, machtigingen, profielen en gekoppelde overboekingen. Webhooks en koppelcodes van terminals zijn alleen voor beheerders, en checkoutsessies maken kan alleen een app. Functies die schrijven geven geen namen, adressen en rekeningnummers meer terug. Je eigen metadata staat niet meer in lijsten van terugbetalingen, captures en chargebacks; apps lezen die per stuk."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "mollie",
   "name": "Mollie",
-  "version": "4.1.0",
+  "version": "4.3.0",
   "description": {
     "en": "Payments, refunds, customers, mandates, subscriptions, payment links, invoices, settlements and balances from Mollie. Personal data uses pseudonyms by default; selected names can be shared under your administrator policy.",
     "nl": "Betalingen, terugbetalingen, klanten, machtigingen, abonnementen, betaallinks, facturen, uitbetalingen en saldi uit Mollie. Persoonsgegevens krijgen standaard schuilnamen; bepaalde namen kunnen volgens het beheerbeleid gedeeld worden."
@@ -973,7 +973,9 @@
           "_embedded.captures._embedded.payment.billingAddress",
           "_embedded.captures._embedded.payment.shippingAddress",
           "_embedded.captures._embedded.payment.redirectUrl",
-          "_embedded.captures._embedded.payment.cancelUrl"
+          "_embedded.captures._embedded.payment.cancelUrl",
+          "_embedded.captures.metadata",
+          "_embedded.captures._embedded.payment.metadata"
         ],
         "onError": "fail"
       }
@@ -1043,7 +1045,9 @@
           "_embedded.refunds._embedded.payment.billingAddress",
           "_embedded.refunds._embedded.payment.shippingAddress",
           "_embedded.refunds._embedded.payment.redirectUrl",
-          "_embedded.refunds._embedded.payment.cancelUrl"
+          "_embedded.refunds._embedded.payment.cancelUrl",
+          "_embedded.refunds.metadata",
+          "_embedded.refunds._embedded.payment.metadata"
         ],
         "onError": "fail"
       }
@@ -1120,7 +1124,8 @@
           "_embedded.chargebacks._embedded.payment.billingAddress",
           "_embedded.chargebacks._embedded.payment.shippingAddress",
           "_embedded.chargebacks._embedded.payment.redirectUrl",
-          "_embedded.chargebacks._embedded.payment.cancelUrl"
+          "_embedded.chargebacks._embedded.payment.cancelUrl",
+          "_embedded.chargebacks._embedded.payment.metadata"
         ],
         "onError": "fail"
       }
@@ -1551,6 +1556,7 @@
       },
       "description": "Wijzigt een profiel; alleen de velden die je meegeeft veranderen. Een ander webadres kan een nieuwe controle door Mollie geven.",
       "level": "write",
+      "confirmationRequired": "ai",
       "method": "PATCH",
       "path": "/profiles/{profileId}",
       "params": {
@@ -2229,7 +2235,8 @@
         "en": "Has Mollie call an address on certain events."
       },
       "description": "Maakt een webhook. Tailr Core roept deze functie zelf aan als de beheerder webhooks aanzet of het adres vervangt, en bewaart dan het geheim voor de handtekening. Alleen voor apps (API). Het antwoord bevat het adres niet. Tailr Core 0.3.0 en nieuwer maakt webhookSecret in het antwoord onleesbaar; een oudere versie geeft het door aan de app.",
-      "level": "write",
+      "level": "admin",
+      "confirmationRequired": true,
       "method": "POST",
       "path": "/webhooks",
       "params": {
@@ -2389,7 +2396,9 @@
         "en": "Changes the name, address or events of a webhook."
       },
       "description": "Wijzigt een webhook; alleen de velden die je meegeeft veranderen. Het antwoord bevat het adres niet.",
-      "level": "write",
+      "level": "admin",
+      "confirmationRequired": true,
+      "audience": "api",
       "method": "PATCH",
       "path": "/webhooks/{webhookId}",
       "params": {
@@ -3619,7 +3628,17 @@
         "exclude": [
           "webhookUrl",
           "redirectUrl",
-          "cancelUrl"
+          "cancelUrl",
+          "details.consumerName",
+          "details.consumerAccount",
+          "details.cardHolder",
+          "details.cardNumber",
+          "details.cardFingerprint",
+          "details.paypalPayerId",
+          "details.shippingAddress",
+          "details.remainderDetails",
+          "billingAddress",
+          "shippingAddress"
         ],
         "onError": "fail"
       }
@@ -3694,7 +3713,7 @@
           "applicationFee": "none",
           "method": "none",
           "issuer": "none",
-          "metadata": "none",
+          "metadata": "personal",
           "locale": "none",
           "countryCode": "none",
           "restrictPaymentMethodsToCountry": "none",
@@ -3719,7 +3738,51 @@
           "expiredAt": "none",
           "failedAt": "none",
           "dueDate": "none",
-          "_embedded": "none",
+          "_embedded.refunds.resource": "none",
+          "_embedded.refunds.id": "none",
+          "_embedded.refunds.mode": "none",
+          "_embedded.refunds.testmode": "none",
+          "_embedded.refunds.description": "none",
+          "_embedded.refunds.amount": "none",
+          "_embedded.refunds.settlementAmount": "none",
+          "_embedded.refunds.metadata": "personal",
+          "_embedded.refunds.paymentId": "none",
+          "_embedded.refunds.orderId": "none",
+          "_embedded.refunds.settlementId": "none",
+          "_embedded.refunds.lines": "none",
+          "_embedded.refunds.status": "none",
+          "_embedded.refunds.failureReason": "none",
+          "_embedded.refunds.createdAt": "none",
+          "_embedded.refunds.externalReference": "none",
+          "_embedded.refunds.reverseRouting": "none",
+          "_embedded.refunds.routingReversals": "none",
+          "_embedded.refunds._links": "none",
+          "_embedded.captures.resource": "none",
+          "_embedded.captures.id": "none",
+          "_embedded.captures.mode": "none",
+          "_embedded.captures.testmode": "none",
+          "_embedded.captures.description": "none",
+          "_embedded.captures.amount": "none",
+          "_embedded.captures.settlementAmount": "none",
+          "_embedded.captures.status": "none",
+          "_embedded.captures.metadata": "personal",
+          "_embedded.captures.paymentId": "none",
+          "_embedded.captures.shipmentId": "none",
+          "_embedded.captures.settlementId": "none",
+          "_embedded.captures.createdAt": "none",
+          "_embedded.captures._links": "none",
+          "_embedded.chargebacks.resource": "none",
+          "_embedded.chargebacks.id": "none",
+          "_embedded.chargebacks.mode": "none",
+          "_embedded.chargebacks.testmode": "none",
+          "_embedded.chargebacks.amount": "none",
+          "_embedded.chargebacks.settlementAmount": "none",
+          "_embedded.chargebacks.reason": "none",
+          "_embedded.chargebacks.paymentId": "none",
+          "_embedded.chargebacks.settlementId": "none",
+          "_embedded.chargebacks.createdAt": "none",
+          "_embedded.chargebacks.reversedAt": "none",
+          "_embedded.chargebacks._links": "none",
           "_links": "none",
           "details.bankName": "none",
           "details.bankAccount": "none",
@@ -3751,7 +3814,21 @@
           "details.qrCode": "none",
           "details.remainderAmount": "none",
           "details.remainderMethod": "none",
-          "details.remainderDetails": "none",
+          "details.remainderDetails.consumerName": "personal",
+          "details.remainderDetails.consumerAccount": "financial",
+          "details.remainderDetails.consumerBic": "none",
+          "details.remainderDetails.cardHolder": "personal",
+          "details.remainderDetails.cardNumber": "financial",
+          "details.remainderDetails.cardAudience": "none",
+          "details.remainderDetails.cardLabel": "none",
+          "details.remainderDetails.cardCountryCode": "none",
+          "details.remainderDetails.cardFunding": "none",
+          "details.remainderDetails.cardSecurity": "none",
+          "details.remainderDetails.feeRegion": "none",
+          "details.remainderDetails.bankName": "none",
+          "details.remainderDetails.bankBic": "none",
+          "details.remainderDetails.transferReference": "none",
+          "details.remainderDetails.paypalReference": "none",
           "details.giftcards": "none",
           "details.vouchers": "none",
           "details.voucherNumber": "none",
@@ -3815,6 +3892,7 @@
       },
       "description": "Wijzigt een betaling die nog open staat; alleen de velden die je meegeeft veranderen.",
       "level": "write",
+      "confirmationRequired": "ai",
       "method": "PATCH",
       "path": "/payments/{paymentId}",
       "params": {
@@ -4073,7 +4151,17 @@
         "exclude": [
           "webhookUrl",
           "redirectUrl",
-          "cancelUrl"
+          "cancelUrl",
+          "details.consumerName",
+          "details.consumerAccount",
+          "details.cardHolder",
+          "details.cardNumber",
+          "details.cardFingerprint",
+          "details.paypalPayerId",
+          "details.shippingAddress",
+          "details.remainderDetails",
+          "billingAddress",
+          "shippingAddress"
         ],
         "onError": "fail"
       }
@@ -4120,7 +4208,17 @@
         "exclude": [
           "webhookUrl",
           "redirectUrl",
-          "cancelUrl"
+          "cancelUrl",
+          "details.consumerName",
+          "details.consumerAccount",
+          "details.cardHolder",
+          "details.cardNumber",
+          "details.cardFingerprint",
+          "details.paypalPayerId",
+          "details.shippingAddress",
+          "details.remainderDetails",
+          "billingAddress",
+          "shippingAddress"
         ],
         "onError": "fail"
       }
@@ -4302,6 +4400,7 @@
       },
       "description": "Koppelt de overboeking aan openstaande betalingen per overboeking. Het bedrag moet passen. Vraag eerst bevestiging met bedrag en betalingen.",
       "level": "write",
+      "confirmationRequired": "ai",
       "method": "POST",
       "path": "/unmatched-credit-transfers/{unmatchedCreditTransferId}/match",
       "params": {
@@ -4372,11 +4471,12 @@
         "en": "Create checkout session"
       },
       "summary": {
-        "nl": "Start een afrekenpagina van Mollie voor een winkelwagen.",
-        "en": "Starts a Mollie checkout page for a shopping cart."
+        "nl": "Start een sessie voor een eigen afrekenpagina met Mollie Components.",
+        "en": "Starts a session for your own checkout page with Mollie Components."
       },
-      "description": "Maakt een checkoutsessie: Mollie vraagt de klantgegevens, toont verzendopties en laat betalen. Stuur de klant naar de link in het antwoord.",
+      "description": "Maakt een checkoutsessie voor een eigen afrekenpagina met Mollie Components. Het antwoord bevat clientAccessToken: daarmee start de browser van de klant de sessie. Alleen voor apps (API); voor een losse betaling is er create_payment.",
       "level": "write",
+      "audience": "api",
       "method": "POST",
       "path": "/sessions",
       "params": {
@@ -4759,7 +4859,8 @@
         "exclude": [
           "payment.webhookUrl",
           "redirectUrl",
-          "cancelUrl"
+          "cancelUrl",
+          "shipping.callbackUrl"
         ],
         "onError": "fail"
       }
@@ -4800,9 +4901,53 @@
           "shippingAddress",
           "payment.webhookUrl",
           "redirectUrl",
-          "cancelUrl"
+          "cancelUrl",
+          "shipping.callbackUrl",
+          "clientAccessToken"
         ],
         "onError": "fail"
+      },
+      "privacy": {
+        "sensitivity": {
+          "resource": "none",
+          "id": "none",
+          "mode": "none",
+          "testmode": "none",
+          "status": "none",
+          "amount": "none",
+          "description": "none",
+          "lines": "none",
+          "requiredCustomerDetails": "none",
+          "shipping.options": "none",
+          "customerId": "none",
+          "sequenceType": "none",
+          "metadata": "personal",
+          "payment": "none",
+          "profileId": "none",
+          "createdAt": "none",
+          "expiredAt": "none",
+          "completedAt": "none",
+          "_links": "none"
+        },
+        "lookup": [
+          "sessionId"
+        ],
+        "subject": "id",
+        "maxRecords": 1,
+        "dailyLimit": 500,
+        "label": "Checkoutsessie"
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
       }
     },
     {
@@ -5265,6 +5410,7 @@
       },
       "description": "Zet een betaalmethode aan voor een profiel. Bij sommige methoden moet Mollie eerst goedkeuren (status pending-review).",
       "level": "write",
+      "confirmationRequired": "ai",
       "method": "POST",
       "path": "/profiles/{profileId}/methods/{methodId}",
       "params": {
@@ -5418,6 +5564,7 @@
       },
       "description": "Zet één uitgever aan, bijv. een cadeaukaartmerk bij giftcard of een maaltijdkaart bij voucher.",
       "level": "write",
+      "confirmationRequired": "ai",
       "method": "POST",
       "path": "/profiles/{profileId}/methods/{methodId}/issuers/{issuerId}",
       "params": {
@@ -5584,7 +5731,9 @@
           "_embedded.refunds._embedded.payment.billingAddress",
           "_embedded.refunds._embedded.payment.shippingAddress",
           "_embedded.refunds._embedded.payment.redirectUrl",
-          "_embedded.refunds._embedded.payment.cancelUrl"
+          "_embedded.refunds._embedded.payment.cancelUrl",
+          "_embedded.refunds.metadata",
+          "_embedded.refunds._embedded.payment.metadata"
         ],
         "onError": "fail"
       }
@@ -5788,6 +5937,92 @@
           "_embedded.payment.cancelUrl"
         ],
         "onError": "fail"
+      },
+      "privacy": {
+        "sensitivity": {
+          "resource": "none",
+          "id": "none",
+          "mode": "none",
+          "testmode": "none",
+          "description": "none",
+          "amount": "none",
+          "settlementAmount": "none",
+          "metadata": "personal",
+          "paymentId": "none",
+          "orderId": "none",
+          "settlementId": "none",
+          "lines": "none",
+          "status": "none",
+          "failureReason": "none",
+          "createdAt": "none",
+          "externalReference": "none",
+          "reverseRouting": "none",
+          "routingReversals": "none",
+          "_links": "none",
+          "_embedded.payment.resource": "none",
+          "_embedded.payment.id": "none",
+          "_embedded.payment.mode": "none",
+          "_embedded.payment.testmode": "none",
+          "_embedded.payment.description": "none",
+          "_embedded.payment.amount": "none",
+          "_embedded.payment.amountRefunded": "none",
+          "_embedded.payment.amountRemaining": "none",
+          "_embedded.payment.amountCaptured": "none",
+          "_embedded.payment.amountChargedBack": "none",
+          "_embedded.payment.settlementAmount": "none",
+          "_embedded.payment.applicationFee": "none",
+          "_embedded.payment.method": "none",
+          "_embedded.payment.issuer": "none",
+          "_embedded.payment.metadata": "personal",
+          "_embedded.payment.locale": "none",
+          "_embedded.payment.countryCode": "none",
+          "_embedded.payment.restrictPaymentMethodsToCountry": "none",
+          "_embedded.payment.lines": "none",
+          "_embedded.payment.routing": "none",
+          "_embedded.payment.sequenceType": "none",
+          "_embedded.payment.captureMode": "none",
+          "_embedded.payment.captureDelay": "none",
+          "_embedded.payment.captureBefore": "none",
+          "_embedded.payment.storeCredentials": "none",
+          "_embedded.payment.profileId": "none",
+          "_embedded.payment.customerId": "none",
+          "_embedded.payment.mandateId": "none",
+          "_embedded.payment.subscriptionId": "none",
+          "_embedded.payment.orderId": "none",
+          "_embedded.payment.settlementId": "none",
+          "_embedded.payment.status": "none",
+          "_embedded.payment.statusReason": "none",
+          "_embedded.payment.isCancelable": "none",
+          "_embedded.payment.details": "none",
+          "_embedded.payment.createdAt": "none",
+          "_embedded.payment.authorizedAt": "none",
+          "_embedded.payment.paidAt": "none",
+          "_embedded.payment.canceledAt": "none",
+          "_embedded.payment.expiresAt": "none",
+          "_embedded.payment.expiredAt": "none",
+          "_embedded.payment.failedAt": "none",
+          "_embedded.payment.dueDate": "none",
+          "_embedded.payment._links": "none"
+        },
+        "lookup": [
+          "refundId"
+        ],
+        "subject": "id",
+        "maxRecords": 1,
+        "dailyLimit": 500,
+        "label": "Terugbetaling"
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
       }
     },
     {
@@ -5920,7 +6155,9 @@
           "_embedded.refunds._embedded.payment.billingAddress",
           "_embedded.refunds._embedded.payment.shippingAddress",
           "_embedded.refunds._embedded.payment.redirectUrl",
-          "_embedded.refunds._embedded.payment.cancelUrl"
+          "_embedded.refunds._embedded.payment.cancelUrl",
+          "_embedded.refunds.metadata",
+          "_embedded.refunds._embedded.payment.metadata"
         ],
         "onError": "fail"
       }
@@ -5997,7 +6234,8 @@
           "_embedded.chargebacks._embedded.payment.billingAddress",
           "_embedded.chargebacks._embedded.payment.shippingAddress",
           "_embedded.chargebacks._embedded.payment.redirectUrl",
-          "_embedded.chargebacks._embedded.payment.cancelUrl"
+          "_embedded.chargebacks._embedded.payment.cancelUrl",
+          "_embedded.chargebacks._embedded.payment.metadata"
         ],
         "onError": "fail"
       }
@@ -6069,6 +6307,85 @@
           "_embedded.payment.cancelUrl"
         ],
         "onError": "fail"
+      },
+      "privacy": {
+        "sensitivity": {
+          "resource": "none",
+          "id": "none",
+          "mode": "none",
+          "testmode": "none",
+          "amount": "none",
+          "settlementAmount": "none",
+          "reason": "none",
+          "paymentId": "none",
+          "settlementId": "none",
+          "createdAt": "none",
+          "reversedAt": "none",
+          "_links": "none",
+          "_embedded.payment.resource": "none",
+          "_embedded.payment.id": "none",
+          "_embedded.payment.mode": "none",
+          "_embedded.payment.testmode": "none",
+          "_embedded.payment.description": "none",
+          "_embedded.payment.amount": "none",
+          "_embedded.payment.amountRefunded": "none",
+          "_embedded.payment.amountRemaining": "none",
+          "_embedded.payment.amountCaptured": "none",
+          "_embedded.payment.amountChargedBack": "none",
+          "_embedded.payment.settlementAmount": "none",
+          "_embedded.payment.applicationFee": "none",
+          "_embedded.payment.method": "none",
+          "_embedded.payment.issuer": "none",
+          "_embedded.payment.metadata": "personal",
+          "_embedded.payment.locale": "none",
+          "_embedded.payment.countryCode": "none",
+          "_embedded.payment.restrictPaymentMethodsToCountry": "none",
+          "_embedded.payment.lines": "none",
+          "_embedded.payment.routing": "none",
+          "_embedded.payment.sequenceType": "none",
+          "_embedded.payment.captureMode": "none",
+          "_embedded.payment.captureDelay": "none",
+          "_embedded.payment.captureBefore": "none",
+          "_embedded.payment.storeCredentials": "none",
+          "_embedded.payment.profileId": "none",
+          "_embedded.payment.customerId": "none",
+          "_embedded.payment.mandateId": "none",
+          "_embedded.payment.subscriptionId": "none",
+          "_embedded.payment.orderId": "none",
+          "_embedded.payment.settlementId": "none",
+          "_embedded.payment.status": "none",
+          "_embedded.payment.statusReason": "none",
+          "_embedded.payment.isCancelable": "none",
+          "_embedded.payment.details": "none",
+          "_embedded.payment.createdAt": "none",
+          "_embedded.payment.authorizedAt": "none",
+          "_embedded.payment.paidAt": "none",
+          "_embedded.payment.canceledAt": "none",
+          "_embedded.payment.expiresAt": "none",
+          "_embedded.payment.expiredAt": "none",
+          "_embedded.payment.failedAt": "none",
+          "_embedded.payment.dueDate": "none",
+          "_embedded.payment._links": "none"
+        },
+        "lookup": [
+          "chargebackId"
+        ],
+        "subject": "id",
+        "maxRecords": 1,
+        "dailyLimit": 500,
+        "label": "Chargeback"
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
       }
     },
     {
@@ -6155,7 +6472,8 @@
           "_embedded.chargebacks._embedded.payment.billingAddress",
           "_embedded.chargebacks._embedded.payment.shippingAddress",
           "_embedded.chargebacks._embedded.payment.redirectUrl",
-          "_embedded.chargebacks._embedded.payment.cancelUrl"
+          "_embedded.chargebacks._embedded.payment.cancelUrl",
+          "_embedded.chargebacks._embedded.payment.metadata"
         ],
         "onError": "fail"
       }
@@ -6232,7 +6550,9 @@
           "_embedded.captures._embedded.payment.billingAddress",
           "_embedded.captures._embedded.payment.shippingAddress",
           "_embedded.captures._embedded.payment.redirectUrl",
-          "_embedded.captures._embedded.payment.cancelUrl"
+          "_embedded.captures._embedded.payment.cancelUrl",
+          "_embedded.captures.metadata",
+          "_embedded.captures._embedded.payment.metadata"
         ],
         "onError": "fail"
       }
@@ -6379,6 +6699,87 @@
           "_embedded.payment.cancelUrl"
         ],
         "onError": "fail"
+      },
+      "privacy": {
+        "sensitivity": {
+          "resource": "none",
+          "id": "none",
+          "mode": "none",
+          "testmode": "none",
+          "description": "none",
+          "amount": "none",
+          "settlementAmount": "none",
+          "status": "none",
+          "metadata": "personal",
+          "paymentId": "none",
+          "shipmentId": "none",
+          "settlementId": "none",
+          "createdAt": "none",
+          "_links": "none",
+          "_embedded.payment.resource": "none",
+          "_embedded.payment.id": "none",
+          "_embedded.payment.mode": "none",
+          "_embedded.payment.testmode": "none",
+          "_embedded.payment.description": "none",
+          "_embedded.payment.amount": "none",
+          "_embedded.payment.amountRefunded": "none",
+          "_embedded.payment.amountRemaining": "none",
+          "_embedded.payment.amountCaptured": "none",
+          "_embedded.payment.amountChargedBack": "none",
+          "_embedded.payment.settlementAmount": "none",
+          "_embedded.payment.applicationFee": "none",
+          "_embedded.payment.method": "none",
+          "_embedded.payment.issuer": "none",
+          "_embedded.payment.metadata": "personal",
+          "_embedded.payment.locale": "none",
+          "_embedded.payment.countryCode": "none",
+          "_embedded.payment.restrictPaymentMethodsToCountry": "none",
+          "_embedded.payment.lines": "none",
+          "_embedded.payment.routing": "none",
+          "_embedded.payment.sequenceType": "none",
+          "_embedded.payment.captureMode": "none",
+          "_embedded.payment.captureDelay": "none",
+          "_embedded.payment.captureBefore": "none",
+          "_embedded.payment.storeCredentials": "none",
+          "_embedded.payment.profileId": "none",
+          "_embedded.payment.customerId": "none",
+          "_embedded.payment.mandateId": "none",
+          "_embedded.payment.subscriptionId": "none",
+          "_embedded.payment.orderId": "none",
+          "_embedded.payment.settlementId": "none",
+          "_embedded.payment.status": "none",
+          "_embedded.payment.statusReason": "none",
+          "_embedded.payment.isCancelable": "none",
+          "_embedded.payment.details": "none",
+          "_embedded.payment.createdAt": "none",
+          "_embedded.payment.authorizedAt": "none",
+          "_embedded.payment.paidAt": "none",
+          "_embedded.payment.canceledAt": "none",
+          "_embedded.payment.expiresAt": "none",
+          "_embedded.payment.expiredAt": "none",
+          "_embedded.payment.failedAt": "none",
+          "_embedded.payment.dueDate": "none",
+          "_embedded.payment._links": "none"
+        },
+        "lookup": [
+          "captureId"
+        ],
+        "subject": "id",
+        "maxRecords": 1,
+        "dailyLimit": 500,
+        "label": "Capture"
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
       }
     },
     {
@@ -6972,7 +7373,9 @@
       "transform": {
         "exclude": [
           "webhookUrl",
-          "redirectUrl"
+          "redirectUrl",
+          "billingAddress",
+          "shippingAddress"
         ],
         "onError": "fail"
       }
@@ -7036,6 +7439,7 @@
       },
       "description": "Wijzigt een betaallink; alleen de velden die je meegeeft veranderen. Met archived=true werkt hij niet meer.",
       "level": "write",
+      "confirmationRequired": "ai",
       "method": "PATCH",
       "path": "/payment-links/{paymentLinkId}",
       "params": {
@@ -7413,7 +7817,9 @@
       "transform": {
         "exclude": [
           "webhookUrl",
-          "redirectUrl"
+          "redirectUrl",
+          "billingAddress",
+          "shippingAddress"
         ],
         "onError": "fail"
       }
@@ -7649,7 +8055,9 @@
         "en": "Codes used to link a new terminal to your account."
       },
       "description": "Koppelcodes voor terminals (zoals Tap to Pay op een telefoon), met status en verloopdatum.",
-      "level": "read",
+      "level": "admin",
+      "audience": "api",
+      "confirmationRequired": true,
       "method": "GET",
       "path": "/terminals/pairing-codes",
       "params": {
@@ -7712,7 +8120,9 @@
         "en": "Requests a code to link a new terminal."
       },
       "description": "Maakt een koppelcode voor een profiel. Voer de code in op het apparaat.",
-      "level": "write",
+      "level": "admin",
+      "audience": "api",
+      "confirmationRequired": true,
       "method": "POST",
       "path": "/terminals/pairing-codes",
       "params": {
@@ -7751,7 +8161,9 @@
         "en": "One pairing code with status."
       },
       "description": "Eén koppelcode: code, status en verloopdatum.",
-      "level": "read",
+      "level": "admin",
+      "audience": "api",
+      "confirmationRequired": true,
       "method": "GET",
       "path": "/terminals/pairing-codes/{pairingCodeId}",
       "params": {
@@ -8287,6 +8699,7 @@
       },
       "description": "Wijzigt een klant; alleen de velden die je meegeeft veranderen.",
       "level": "write",
+      "confirmationRequired": "ai",
       "method": "PATCH",
       "path": "/customers/{customerId}",
       "params": {
@@ -8372,6 +8785,14 @@
           "description": "true = testgegevens in plaats van live. Werkt alleen als het token ook test mag.",
           "apiName": "testmode"
         }
+      },
+      "transform": {
+        "exclude": [
+          "name",
+          "email",
+          "metadata"
+        ],
+        "onError": "fail"
       }
     },
     {
@@ -9219,7 +9640,17 @@
         "exclude": [
           "webhookUrl",
           "redirectUrl",
-          "cancelUrl"
+          "cancelUrl",
+          "details.consumerName",
+          "details.consumerAccount",
+          "details.cardHolder",
+          "details.cardNumber",
+          "details.cardFingerprint",
+          "details.paypalPayerId",
+          "details.shippingAddress",
+          "details.remainderDetails",
+          "billingAddress",
+          "shippingAddress"
         ],
         "onError": "fail"
       }
@@ -9331,6 +9762,7 @@
       },
       "description": "Maakt een machtiging die buiten Mollie is afgesproken (incasso of PayPal). Daarna kun je afschrijven met create_customer_payment en recurring.",
       "level": "write",
+      "confirmationRequired": "ai",
       "method": "POST",
       "path": "/customers/{customerId}/mandates",
       "params": {
@@ -10254,7 +10686,17 @@
           "_embedded.invoices.recipient",
           "_embedded.invoices.recipientIdentifier",
           "_embedded.invoices.emailDetails",
-          "_embedded.invoices.memo"
+          "_embedded.invoices.memo",
+          "_embedded.sales_invoices._links",
+          "_embedded.sales_invoices.recipient",
+          "_embedded.sales_invoices.recipientIdentifier",
+          "_embedded.sales_invoices.emailDetails",
+          "_embedded.sales_invoices.memo",
+          "_embedded.sales-invoices._links",
+          "_embedded.sales-invoices.recipient",
+          "_embedded.sales-invoices.recipientIdentifier",
+          "_embedded.sales-invoices.emailDetails",
+          "_embedded.sales-invoices.memo"
         ],
         "onError": "fail"
       }
@@ -10271,6 +10713,7 @@
       },
       "description": "Maakt een verkoopfactuur. status draft = concept; issued = definitief en eventueel per e-mail verstuurd; paid = al betaald. Vraag bij issued eerst bevestiging.",
       "level": "write",
+      "confirmationRequired": "ai",
       "method": "POST",
       "path": "/sales-invoices",
       "params": {
@@ -10635,6 +11078,17 @@
           "description": "true = ook als e-factuur (Peppol) versturen.",
           "apiName": "isEInvoice"
         }
+      },
+      "transform": {
+        "exclude": [
+          "recipient",
+          "recipientIdentifier",
+          "emailDetails",
+          "memo",
+          "_links.pdfLink",
+          "_links.invoicePayment"
+        ],
+        "onError": "fail"
       }
     },
     {
@@ -10685,7 +11139,7 @@
           "status": "none",
           "vatScheme": "none",
           "vatMode": "none",
-          "metadata": "none",
+          "metadata": "personal",
           "paymentTerm": "none",
           "paymentDetails": "none",
           "customerId": "none",
@@ -10706,7 +11160,12 @@
           "recipient.type": "none",
           "recipient.country": "none",
           "recipient.locale": "none",
-          "_links": "none",
+          "_links.self": "none",
+          "_links.documentation": "none",
+          "_links.next": "none",
+          "_links.previous": "none",
+          "_links.pdfLink": "personal",
+          "_links.invoicePayment": "personal",
           "memo": "personal",
           "emailDetails": "personal",
           "recipientIdentifier": "personal",
@@ -10763,6 +11222,7 @@
       },
       "description": "Wijzigt een verkoopfactuur. Een concept kun je helemaal aanpassen; daarna alleen de status (issued, paid). Vraag eerst bevestiging bij versturen.",
       "level": "write",
+      "confirmationRequired": "ai",
       "method": "PATCH",
       "path": "/sales-invoices/{salesInvoiceId}",
       "params": {
@@ -11085,6 +11545,17 @@
           "description": "true = ook als e-factuur versturen.",
           "apiName": "isEInvoice"
         }
+      },
+      "transform": {
+        "exclude": [
+          "recipient",
+          "recipientIdentifier",
+          "emailDetails",
+          "memo",
+          "_links.pdfLink",
+          "_links.invoicePayment"
+        ],
+        "onError": "fail"
       }
     },
     {
@@ -11998,6 +12469,14 @@
           "description": "true = testgegevens in plaats van live. Werkt alleen als het token ook test mag.",
           "apiName": "testmode"
         }
+      },
+      "transform": {
+        "exclude": [
+          "creditor.fullName",
+          "creditor.account",
+          "_links"
+        ],
+        "onError": "fail"
       },
       "confirmationRequired": true
     },

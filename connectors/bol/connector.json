@@ -64,14 +64,14 @@
       }
     ],
     "whatsNew": {
-      "nl": "list_orders haalt prijs, commissie en uiterste leverdatum nu op met de nieuwe functie get_order_items: de regels van één bestelling en het land, zonder andere klantgegevens. De uitkomst van list_orders blijft gelijk. Mag een rol of app alleen losse functies, geef dan naast list_orders ook get_order_items; anders geeft list_orders alleen antwoord met details: false.",
-      "en": "list_orders now gets price, commission and latest delivery date through the new function get_order_items: the items of one order and the country, without other customer details. The result of list_orders stays the same. If a role or app may only use separate functions, allow get_order_items next to list_orders; otherwise list_orders only answers with details: false."
+      "nl": "Een webhookabonnement maken is nu een functie voor beheerders, met bevestiging. Tailr Core maakt het nog steeds zelf aan als je webhooks aanzet.",
+      "en": "Creating a webhook subscription is now a function for administrators, with confirmation. Tailr Core still creates it itself when you turn webhooks on."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "bol",
   "name": "bol",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "maturity": "beta",
   "description": {
     "en": "bol (Retailer API v10 and Offer API v11): offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Creates offers and changes price, stock, delivery time and more, and submits product content (title, description, attributes, images), after confirmation. Reads the catalog content and the customer ratings of an EAN, the upload report of a content submission and bol's suggested product group. Without customer names or addresses in lists. Receives bol's messages for new orders, cancellation requests, transport updates and finished processes through Tailr Core, and manages the subscriptions for them.",
@@ -2004,9 +2004,9 @@
       },
       "description": "Maakt bij bol een abonnement dat meldingen naar Tailr Core stuurt. Tailr Core roept deze functie zelf aan als de beheerder webhooks aanzet of het adres vervangt. Alleen voor de API: het adres bevat een token. Bestaat er al een abonnement op precies dit adres, dan komt er geen tweede bij. Andere abonnementen blijven staan. Het antwoord bevat het adres en het removalToken van bol niet.",
       "version": "0.2.1",
-      "level": "write",
+      "level": "admin",
       "audience": "api",
-      "confirmationRequired": "ai",
+      "confirmationRequired": true,
       "file": "tools/create_subscription.ts",
       "uses": [],
       "requests": [

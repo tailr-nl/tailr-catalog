@@ -27,14 +27,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Repository details now have a validated output schema.",
-      "nl": "Repositorygegevens hebben nu een gecontroleerd uitvoerschema."
+      "en": "The AI now asks you to confirm in Tailr Core before it changes a file, creates or updates an issue, or places a comment. Commits can be filtered by GitHub username, no longer by email address.",
+      "nl": "De AI vraagt nu bevestiging in Tailr Core voordat hij een bestand wijzigt, een issue maakt of bijwerkt, of een reactie plaatst. Commits filter je op GitHub-gebruikersnaam, niet meer op e-mailadres."
     }
   },
   "$schema": "../schemas/connector.json",
   "id": "github",
   "name": "GitHub",
-  "version": "1.4.0",
+  "version": "1.6.0",
   "description": {
     "en": "Repositories, files, issues and pull requests on GitHub.",
     "nl": "Repositories, bestanden, issues en pull requests op GitHub."
@@ -222,15 +222,21 @@
           "in": "query",
           "type": "string",
           "required": false,
-          "description": "GitHub username or email address to use to filter by commit author.",
-          "apiName": "author"
+          "description": "GitHub username to filter by commit author. An email address is not accepted.",
+          "apiName": "author",
+          "schema": {
+            "pattern": "^[A-Za-z0-9_-]{1,100}(\\[bot\\])?$"
+          }
         },
         "committer": {
           "in": "query",
           "type": "string",
           "required": false,
-          "description": "GitHub username or email address to use to filter by commit committer.",
-          "apiName": "committer"
+          "description": "GitHub username to filter by commit committer. An email address is not accepted.",
+          "apiName": "committer",
+          "schema": {
+            "pattern": "^[A-Za-z0-9_-]{1,100}(\\[bot\\])?$"
+          }
         },
         "since": {
           "in": "query",
@@ -328,6 +334,7 @@
       },
       "description": "Maakt of wijzigt een bestand in een repository met een commit. Bij wijzigen is de sha van het huidige bestand nodig.",
       "level": "write",
+      "confirmationRequired": "ai",
       "method": "PUT",
       "path": "/repos/{owner}/{repo}/contents/{path}",
       "params": {
@@ -565,6 +572,7 @@
       },
       "description": "Maakt een nieuw issue aan met titel, beschrijving en labels.",
       "level": "write",
+      "confirmationRequired": "ai",
       "method": "POST",
       "path": "/repos/{owner}/{repo}/issues",
       "params": {
@@ -722,6 +730,7 @@
       },
       "description": "Wijzigt titel, beschrijving, status of labels van een issue.",
       "level": "write",
+      "confirmationRequired": "ai",
       "method": "PATCH",
       "path": "/repos/{owner}/{repo}/issues/{issue_number}",
       "params": {
@@ -858,6 +867,7 @@
       },
       "description": "Plaatst een reactie bij een issue of pull request.",
       "level": "write",
+      "confirmationRequired": "ai",
       "method": "POST",
       "path": "/repos/{owner}/{repo}/issues/{issue_number}/comments",
       "params": {

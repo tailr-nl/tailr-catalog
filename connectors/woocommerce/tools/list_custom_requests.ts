@@ -6,7 +6,8 @@ const STATUSES = ["publish", "trash", "any"];
  * Maatwerkaanvragen die klanten via de site insturen (route `kph/maatwerk` van een plug-in van de shop),
  * nieuwste eerst. Zonder naam, e-mail, telefoon of adres: de route geeft die niet, en deze functie neemt
  * alleen de bekende velden over. De vrije tekst (wensen) kan toch iets persoonlijks bevatten; de route
- * vervangt e-mailadressen, telefoonnummers en postcodes.
+ * vervangt e-mailadressen, telefoonnummers en postcodes. Daarom alleen voor apps; de AI gebruikt
+ * list_custom_requests_overview, zonder wensen.
  */
 export default async function listCustomRequests(args: Row, ctx: any) {
   const page = args.page ?? 1;

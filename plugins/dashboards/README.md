@@ -8,7 +8,7 @@ Employees let their AI tool (for example Claude.ai, without installing anything)
 
 1. The AI builds an HTML page and saves it with `dashboards__save`, with the functions the page calls in `uses`.
 2. The dashboard is listed in *My dashboards* under **To confirm**. The employee sees which functions it uses, can view the code and a preview without data, and confirms it (only in the admin environment, not through the AI).
-3. After that they open it under *My dashboards*. It runs in the sandboxed frame of Tailr Core: no network, no cookies, no access to the admin environment. Data only comes through `tailr.call(...)`, only for functions in `uses`, and with the permissions of the viewer.
+3. After that they open it under *My dashboards*. It runs in the sandboxed frame of Tailr Core: no normal network requests, no cookies, no access to the admin environment. A browser frame does not stop everything: only confirm a dashboard you asked for. Data only comes through `tailr.call(...)`, only for functions in `uses`, and with the permissions of the viewer.
 4. A new version (the AI saves again with the same name) must be confirmed first as well. You can restore older confirmed versions. You can turn dashboards off and delete them.
 
 ## Setting up

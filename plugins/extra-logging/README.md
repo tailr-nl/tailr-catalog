@@ -10,6 +10,7 @@ Forwards every function call and every admin change to a file (one JSON object p
 
   Tailr Core checks the values, asks for the sudo confirmation and records every change in the audit log; the secret never goes back to the browser (since 1.3.0, `api.settings.define`, plugin API 1.8). When updating from 1.2.x, the old settings are moved once.
 - **The *Extra logging* tab** on the plugin page shows what goes where, how much was sent or failed since the restart, a button for a test message, and the *Reported answers*. If a destination is not valid (a relative path, an address without http(s), syslog not as host or host:port), this is shown at the top of that tab and in the log of the plugin (*Log* tab), and that destination is skipped until you change it.
+- **Webhook address** (since 1.4.0): the same address check as Tailr Core. A public address always works, with https or http. Use https: over http the lines are sent unencrypted. An internal address (such as `localhost`, `10.…` or `192.168.…`) only works if the server administrator lists it in `OUTBOUND_ALLOWED_HOSTS`. Redirects are not followed: set the final address. If you use an internal log server, add it to that list before you update; otherwise nothing is sent to the webhook, and the *Extra logging* tab shows why.
 - A webhook secret adds `X-Tailr-Signature: sha256=<HMAC of the body>`.
 - For read calls, only the names of the parameters are sent, as in the log of Tailr Core.
 - The file path must be absolute and writable for the gateway, for example `/data/logs/tailr-core.jsonl`.

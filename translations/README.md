@@ -46,7 +46,7 @@ The keys are the English source texts of the admin environment (and of the email
 
 1. In Tailr Core, open *Settings → Languages*, add the language and choose *Download missing* in its menu. You get a file with only the texts that still need a translation.
 2. Translate it, yourself or with your own AI. The screen shows a prompt you can copy.
-3. Check it: `npx tailr check translations/de.json`, and in tailr-core `node scripts/i18n-check.mjs path/to/de.json` to see what is still missing.
+3. Check it: `pnpm exec tailr check path/to/de.json`, run inside a checkout of Tailr Core (not `npx tailr`: on npm, `tailr` is an unrelated package from someone else), and there also `node scripts/i18n-check.mjs path/to/de.json` to see what is still missing.
 4. Add the file and a line in `index.json`, and open a pull request (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
 
 ## Updating a language
