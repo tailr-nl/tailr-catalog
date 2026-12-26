@@ -2,7 +2,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "myparcel",
   "name": "MyParcel",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "maturity": "beta",
   "description": {
     "en": "Look up shipments, retrieve existing PostNL A6 labels and prepare packages and CheapCargo pallets for an authorised app.",
@@ -699,9 +699,9 @@
       },
       "description": "Registers the shipment_status_change webhook at the address of Tailr Core. Tailr Core calls this function itself. API only: the address contains a token. Refuses when another system already has this webhook, because MyParcel would replace it.",
       "version": "0.1.0",
-      "level": "write",
+      "level": "admin",
       "audience": "api",
-      "confirmationRequired": "ai",
+      "confirmationRequired": true,
       "file": "tools/create_subscription.ts",
       "uses": [],
       "requests": [

@@ -61,7 +61,7 @@ export default async function listDocuments(
   const type = args.type ?? null;
   if (type !== null && (!Number.isInteger(type) || type < 0 || type > 99999)) ctx.fail("invalid_input", "type must be a document type number (whole number, 0–99999)");
   const account = args.account ? String(args.account).toLowerCase() : null;
-  if (account !== null && !GUID.test(account)) ctx.fail("invalid_input", "account must be the GUID of a relation (see list_accounts)");
+  if (account !== null && !GUID.test(account)) ctx.fail("invalid_input", "account must be the GUID of a relation (see search_accounts)");
   // Het onderwerp wordt alleen in de code vergeleken en gaat niet naar Exact; toch begrensd
   const needle = args.subject_contains === undefined || args.subject_contains === null || args.subject_contains === "" ? null : args.subject_contains;
   if (needle !== null && (typeof needle !== "string" || needle.trim().length < 2 || needle.length > 60 || /[\u0000-\u001f\u007f'"\\]/.test(needle))) {

@@ -4,7 +4,7 @@
     {
       "id": "bol",
       "file": "bol/connector.json",
-      "version": "0.9.0"
+      "version": "0.10.0"
     },
     {
       "id": "dataforseo",
@@ -14,12 +14,12 @@
     {
       "id": "exact-online",
       "file": "exact-online/connector.json",
-      "version": "0.18.1"
+      "version": "0.20.0"
     },
     {
       "id": "github",
       "file": "github.json",
-      "version": "1.4.0"
+      "version": "1.6.0"
     },
     {
       "id": "google-ads",
@@ -54,17 +54,17 @@
     {
       "id": "matomo",
       "file": "matomo.json",
-      "version": "0.2.3"
+      "version": "0.3.0"
     },
     {
       "id": "mollie",
       "file": "mollie/connector.json",
-      "version": "4.1.0"
+      "version": "4.3.0"
     },
     {
       "id": "myparcel",
       "file": "myparcel/connector.json",
-      "version": "0.4.1"
+      "version": "0.5.0"
     },
     {
       "id": "pinterest",
@@ -74,7 +74,7 @@
     {
       "id": "woocommerce",
       "file": "woocommerce/connector.json",
-      "version": "0.31.0"
+      "version": "0.33.0"
     }
   ]
 }

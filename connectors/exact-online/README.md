@@ -20,7 +20,7 @@ De code-functies zijn gebaseerd op `exact-mcp` (Joep Herrmann, 2026) en draaien 
 | `get_financial_entry` (code) | Eén boeking met al haar regels, debet- en credittotaal en of ze in balans is. |
 | `get_matching_details` (code) | Afletterstatus van facturen, met openstaand bedrag en tegenboekingen, en een controle of factuur plus tegenregels gelijk is aan het openstaande bedrag. Met `entry_number` ook de openstaande post van de boeking zelf (`entry_outstanding_items`). |
 | `list_payables` (code) | Openstaande leveranciersposten zoals het scherm *Openstaande posten \| Te betalen*: inkoopfacturen en losse betalingen, met totalen per valuta en subtotalen per leverancier. |
-| `list_bank_lines_by_period` (code) | Bankregels in 1–31 dagen, optioneel per grootboekrekening. |
+| `list_bank_lines_by_period` (code) | Bankregels in 1–31 dagen, optioneel per grootboekrekening. Zonder naam van de tegenpartij en notities; de omschrijving van de bank alleen met `include_description`, want daar kan een naam in staan. |
 | `review_receipt_evidence` (code) | Bij uitgaande bankregels: is er een document met bijlage, aan de bankregel zelf of aan de inkoopfactuur die ermee is betaald? Met het soort beweging per regel. Zie [Bonnetjescontrole](#bonnetjescontrole). |
 | `list_documents` (code) | Documenten in 1–31 dagen, op documentdatum of aanmaakdatum, optioneel per soort, relatie of onderwerp. Per document de bijlagen (bestandsnaam, grootte) en of het aan een boeking hangt, plus een link (`exact_url`) om het document in Exact te openen. Geen inhoud, geen downloads. |
 | `read_document_attachment` (code) | De inhoud van één tekstbijlage (xml, txt, json, csv, tot 512 kB) van een document, bijvoorbeeld de e-factuur (UBL) bij een uitbetaling van bol.com. Een UBL-factuur wordt uitgelezen tot regels, btw en totalen. Geen pdf of afbeeldingen. |
@@ -33,7 +33,13 @@ De code-functies zijn gebaseerd op `exact-mcp` (Joep Herrmann, 2026) en draaien 
 | `create_sales_credit_note_draft` (code, schrijven) | Zet een creditnota klaar in Exact, niet verwerkt en niet verstuurd. Zie [Creditnota klaarzetten](#creditnota-klaarzetten). |
 | `list_mailboxes` (code) | Het inkoopadres waar je bonnen naartoe mailt (`scan_mailbox`, `…@inkoop.exactonline.nl`), plus alle Exact-mailboxen, de digitale postbus en de interne scanservice van Exact (`preferred_for_operation`; daar niet naartoe mailen). Het adres kan in Exact veranderen; lees het op vlak voor het mailen. |
 | `add_document_note` (code, schrijven) | Zet een opmerking van jou bij een document (tekstveld), achter wat er al staat, met datum en "Tailr" ervoor. Je bevestigt elke aanroep in Tailr. |
-| `me`, `list_sales_invoices`, `list_accounts`, `list_items`, `list_transaction_lines`, `list_receivables` | Losse lijsten met OData-filters. |
+| `search_sales_invoices` (code) | Verkoopfacturen en creditnota's op nummer, referentie, klant of periode, met de klant als id. |
+| `list_receivables` (code) | Openstaande posten van klanten, met de klant als relatiecode. |
+| `list_transaction_lines` (code) | Losse boekingsregels op periode, grootboekrekening, dagboek, relatie, boekstuk of factuurnummer. |
+| `me`, `list_items` | Losse lijsten met OData-filters. |
+| `search_accounts` (code) | Klanten en leveranciers met een OData-filter en een vaste keuze aan velden. Geeft geen e-mail, telefoon, straat, postcode, bank-, btw- of KvK-gegevens, en filtert daar ook niet op. De naam en plaats van een relatie staan er wel in, ook als dat een persoon is. |
+
+Alleen voor apps, dashboards en tools (`audience: "api"`): `list_sales_invoices` en `list_accounts`, met eigen velden en OData-filter, met het antwoord van Exact in `data`. Het zijn codefuncties: via REST is het hele antwoord dus `{"data": {"data": …, "meta": …}}`. `list_accounts` laat telefoon en bankrekeningen weg.
 
 ## Wat de code mag (manifest)
 
@@ -64,7 +70,7 @@ Bonnen aanleveren via de API kan niet: in proeven met versie 0.7 ging een docume
 
 ## Opmerking bij een document (`add_document_note`)
 
-Zet een opmerking die jij geeft in het tekstveld van één document, bijvoorbeeld "privé" of "hoort bij project X" voor je boekhouder. Bestaande tekst blijft staan; de opmerking komt erachter als `[datum Tailr] tekst`. Daarna leest de functie het document terug (`verified`). Bij een upload hoort de opmerking bij de herkende inkoopfactuur (soort 20), want die verwerkt de boekhouder. Teruglezen kan met `list_documents` en `include_body: true`.
+Zet een opmerking die jij geeft in het tekstveld van één document, bijvoorbeeld "privé" of "hoort bij project X" voor je boekhouder. Bestaande tekst blijft staan; de opmerking komt erachter als `[datum Tailr] tekst`. Daarna leest de functie het document terug (`verified`). De bestaande tekst komt niet mee in het antwoord, alleen of die er was (`had_existing_text`). Bij een upload hoort de opmerking bij de herkende inkoopfactuur (soort 20), want die verwerkt de boekhouder. Teruglezen kan met `list_documents` en `include_body: true`.
 
 Een opmerking in de mail waarmee je een bon instuurt, komt niet in Exact terecht: het tekstveld van gemailde uploads is leeg.
 
@@ -94,6 +100,8 @@ De bijlage is een stuk van een derde. Er kunnen namen en adressen in staan, bijv
 
 ## Persoonsgegevens
 
+Lijsten, grootboekkaart, boekingen, afletterstatus, bonnetjescontrole en factuurvoorstellen tonen een relatie als id of relatiecode, zonder naam, omschrijving of notities. `get_sales_invoice` geeft één factuur per keer; de naam van de klant, de omschrijving en de opmerkingen krijgt de AI als schuilnaam. De gebruiker kan de echte waarde vrijgeven. Uitzonderingen: `search_accounts` en `list_payables` geven de naam van een relatie wel.
+
 `list_documents` volgt het patroon "een lijst zonder persoonsgegevens": de naam van de relatie, de contactpersoon en de maker van het document worden niet bij Exact opgevraagd. De relatie komt terug als id en relatiecode. De inhoud van bijlagen wordt niet gelezen. Het tekstveld van een document (bij een gemailde bon mogelijk de mailtekst, of een opmerking) komt alleen mee met `include_body: true`, als platte tekst van hoogstens 1000 tekens; daar kunnen namen en e-mailadressen in staan. `exact_url` (ook bij `purchase_invoice` in `review_receipt_evidence`) opent het document in Exact; dat werkt alleen in een browser waarin je bij Exact bent ingelogd. De AI kan de link niet openen. Onderwerp en bestandsnaam zijn vrije tekst en komen wel mee, omdat een document anders niet te herkennen is; daar kan een naam in staan als iemand die er zelf in heeft gezet of als Exact het onderwerp zo heeft opgebouwd. Wil je dat niet, geef een rol dan geen recht op deze functie.
 
 ## Openstaande leveranciersposten (`list_payables`)
@@ -105,7 +113,7 @@ Bron: `read/financial/PayablesList`, de tegenhanger van `ReceivablesList` achter
 - **Filters:** `account_id` of `account_code` (één leverancier) en `only_overdue` (vervaldatum vóór vandaag). Ouderdom (`age_days`) is het aantal dagen sinds de datum van de post.
 - **Geen peildatum:** de lijst is de stand van nu. **Geen afletterstatus:** gebruik daarvoor `get_matching_details`.
 - **Volledigheid:** hoogstens 3.000 regels of 50 pagina's; daarboven `complete: false`. In het ergste geval 56 aanroepen (50 pagina's, 5 voor dagboeken, 1 voor de administratie).
-- De naam van de leverancier staat in de uitvoer (`account_name`), net als bij `list_accounts`.
+- De naam van de leverancier staat in de uitvoer (`account_name`), net als bij `search_accounts`.
 
 **Tegen een echte administratie gecontroleerd (november 2026):** aantal, bedragen en teken komen overeen met het scherm in Exact; niet-afgeletterde betalingen staan in de lijst met een leeg factuurnummer en het bankdagboek (`unmatched_payment`). Niet gecontroleerd: of `Amount` bij een deels betaalde factuur het restant is, het bedrag bij een post in vreemde valuta, en bladeren over meer dan één pagina.
 
@@ -152,7 +160,7 @@ Er wordt nooit gekoppeld op bedrag, datum, omschrijving of OffsetID. Geen factuu
 - **Onbekende velden:** beide functies weigeren een veld dat ze niet kennen (bijvoorbeeld `dry_run` uit een oude toollijst) en maken dan niets aan.
 - **Controle:** de factuur wordt teruggelezen en vergeleken met het voorstel (`verified`, `mismatches`). Rekent Exact anders, dan meldt de functie dat; ze verwijdert niets, je kijkt de factuur na in Exact.
 - **Bevestigen in Tailr:** `create_sales_invoice_draft` is een schrijffunctie en vraagt standaard geen bevestiging in Tailr. Wil je dat wel, zet het dan aan onder *Toegang*.
-- **Dubbel:** heeft de klant al een niet-verwerkte factuur met hetzelfde totaal incl. btw, dezelfde referentie (`your_ref`) of dezelfde datum, dan weigert de functie, tenzij je uitdrukkelijk toch een factuur wilt (`allow_possible_duplicate`; de oude naam `allow_same_date` werkt nog). Alleen op datum vergelijken is niet genoeg: tot het verwerken staat een factuur in Exact op de invoerdatum. Het voorstel toont de mogelijke dubbele facturen al (`possible_duplicates`).
+- **Dubbel:** heeft de klant al een niet-verwerkte factuur met hetzelfde totaal incl. btw, dezelfde referentie (`your_ref`) of dezelfde datum, dan weigert de functie, tenzij je uitdrukkelijk toch een factuur wilt (`allow_possible_duplicate`; de oude naam `allow_same_date` werkt nog). Zijn de eerdere facturen van de klant niet volledig te lezen (meer dan ongeveer 2.000), dan stopt de functie: maak de factuur dan in Exact. Alleen op datum vergelijken is niet genoeg: tot het verwerken staat een factuur in Exact op de invoerdatum. Het voorstel toont de mogelijke dubbele facturen al (`possible_duplicates`).
 
 Voorbeeld: een maandfactuur met een regel per week. `get_sales_invoice` met de relatiecode geeft de laatste factuur (regels zoals "Services Delivered 44", 13 uur à 44,50) en met `weeks_for_month: "2026-11"` de weken 45 t/m 49. Jij geeft de uren per week, de AI zet het voorstel klaar.
 

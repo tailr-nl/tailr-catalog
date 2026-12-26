@@ -32,6 +32,7 @@ export default async function updateProductContent(args: Row, ctx: any) {
     if (v === undefined || v === null) continue;
     if (typeof v !== "string") ctx.fail("invalid_input", `${key} must be text ("" clears it; leave it out to keep it)`);
     if (v.length > MAX[key]) ctx.fail("invalid_input", `${key} is too long: at most ${MAX[key]} characters`);
+    if (key === "subtitle" && /[<>]/.test(v)) ctx.fail("invalid_input", "subtitle is plain text: leave out HTML and the characters < and >");
     fields[key] = v;
   }
   if (fields.name !== undefined && !fields.name.trim()) ctx.fail("invalid_input", "name cannot be empty: a product needs a name");

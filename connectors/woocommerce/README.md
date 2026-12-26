@@ -16,7 +16,7 @@ Gebaseerd op de openbare REST API van WooCommerce; beschrijvingen zijn eigen tek
 
 | Niveau | Functies |
 | --- | --- |
-| `read` | `list_orders`, `list_orders_with_lines`, `get_order`, `get_order_lines`, `get_order_line_fields`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `list_products`, `get_product`, `list_product_reviews`, `list_brands`, `list_product_categories`, `list_product_tags`, `list_shipping_classes`, `get_product_category`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests`, `get_dispatch_plan`, `list_maker_fees`, `list_order_sources`, `get_quote`, `list_posts`, `get_post`, `list_ai_visits`, en voor Apps (API) `list_orders_with_names`, `get_order_fields` en `list_orders_with_fields` |
+| `read` | `list_orders`, `list_orders_with_lines`, `get_order`, `get_order_lines`, `get_order_line_fields`, `get_order_line_values`, `list_order_notes`, `list_order_refunds`, `list_order_statuses`, `list_products`, `get_product`, `list_product_reviews`, `list_brands`, `list_product_categories`, `list_product_tags`, `list_shipping_classes`, `get_product_category`, `sales_report`, `top_sellers`, `list_customers`, `list_shipping_options`, `get_seo`, `list_custom_requests_overview`, `get_dispatch_plan`, `list_maker_fees`, `list_order_sources`, `get_quote`, `list_posts`, `get_post`, `list_ai_visits`, en voor Apps (API) `list_orders_with_names`, `get_order_fields`, `list_orders_with_fields` en `list_custom_requests` |
 | `write` | `create_order`, `create_quote`, `update_order`, `set_order_fields`, `set_order_maker`, `set_seo`, `set_dispatch_date`, `update_order_status`, `add_order_note`, `update_product`, `update_product_content`, `set_product_identifiers`, `update_product_details`, `update_product_image_alt`, `set_product_images`, `save_post`, `publish_post` en voor Apps (API) `create_product_category` en `update_product_category` |
 | `admin` | `delete_product` (met bevestiging) |
 
@@ -26,7 +26,7 @@ Gebaseerd op de openbare REST API van WooCommerce; beschrijvingen zijn eigen tek
 
 - **Er gaat niets naar de klant.** WooCommerce stuurt de klant pas een e-mail als de status daarna verandert, bijvoorbeeld naar *In behandeling* of *In de wacht* (`update_order_status`), of als je in WooCommerce zelf de factuur of betaallink verstuurt. Een plugin in de shop kan daarvan afwijken; probeer het de eerste keer met een bestelling op je eigen naam.
 - **De voorraad** verandert pas als de bestelling doorgaat, niet bij het concept.
-- **De klant** geef je op met `customer_id` (uit `list_customers`). Adres, e-mail en telefoon neemt de code dan zelf over uit WooCommerce en zet ze op de bestelling; ze gaan niet naar de AI. Voor een nieuwe klant geeft de gebruiker de gegevens zelf mee (`billing`).
+- **De klant** geef je op met `customer_id` (uit `list_customers`). Adres, e-mail en telefoon neemt de code dan zelf over uit WooCommerce en zet ze op de bestelling; ze gaan niet naar de AI. Voor een nieuwe klant geeft de gebruiker de gegevens zelf mee (`billing`). Met `customer_id` mag `billing.email` alleen het e-mailadres van die klant zijn; een ander adres geeft `invalid_input`, voordat er iets is aangemaakt. Moet het adres op één concept toch anders zijn, dan kan dat met `update_order`; de bevestiging toont het nieuwe adres.
 - **Eigen prijs** (`price` per regel) heeft dezelfde vorm als de prijzen in de shop: staat de shop op prijzen inclusief btw, dan is de eigen prijs ook inclusief btw. De code rekent hem om met het btw-tarief dat WooCommerce zelf op de regel zette.
 - **Korting**: een percentage op de hele bestelling of per regel (`discount_percent`), of een bestaande kortingscode uit WooCommerce (`coupon_code`). Niet allebei tegelijk: bij een kortingscode rekent WooCommerce de regels zelf opnieuw door.
 - **Verzending**: `shipping_method` met de methode, de naam en de kosten exclusief btw. `list_shipping_options` toont de zones met hun methoden en kosten.
@@ -80,23 +80,25 @@ Plugins zetten eigen gegevens op een bestelling of op een regel: wie het product
 
 `order` zijn velden op de bestelling, `line` velden op een regel. Hooguit 30 per soort.
 
-- `get_order_line_fields` toont de velden op de regels van één bestelling, en welke velden er zijn (ook op de bestelling zelf). De AI ziet de waarden van velden op de bestelling zelf niet. De functie leest via `get_order` en telt dus mee voor de daglimiet en het inzagelog daarvan.
+- `get_order_line_fields` toont de velden op de regels van één bestelling, en welke velden er zijn (ook op de bestelling zelf). De AI ziet de waarden van velden op de bestelling zelf niet. De functie leest via `get_order_line_values`, dat alleen de regels met hun velden ophaalt; geef een rol of app met losse functies dus allebei. `get_order` geeft deze velden niet meer. Een veld dat hier niet is ingesteld kan via `get_order_line_values` toch bij de AI komen: heeft je shop persoonsgegevens op regels staan (een naam of tekst van de klant), zet beide functies dan uit voor de AI.
 - `create_order`, `set_order_fields` en `set_order_maker` geven in `velden` alleen terug wat die aanroep heeft gezet, met de waarde die de shop daarna heeft. `update_order` geeft geen eigen velden terug. Dat geldt ook voor apps; alle velden lezen kan met `get_order_fields`.
 - `get_order_fields` toont ook de velden op de bestelling zelf. Alleen voor dashboards, tools en apps (API).
 - `list_orders_with_fields` (ook alleen API) geeft dat voor een hele lijst bestellingen in één aanroep per pagina: de eigen velden, de regels met bedragen, btw en productfoto (`afbeelding`), de verzendmethode (`verzending`, bijv. `local_pickup` voor afhalen), en de datums van betalen en afronden (`betaald`, `afgerond`), zonder klantgegevens. Dezelfde filters als `list_orders` (`status` mag meerdere statussen met komma's bevatten); `meer` zegt of er een volgende pagina is. Bedoeld voor een planning of rapport, in plaats van `get_order_fields` of `get_order` per bestelling.
 - `set_order_fields` zet schrijfbare velden, bij elke status. Bedragen en aantallen veranderen niet. WooCommerce rekent de bestelling wel opnieuw door als er velden op regels worden gezet, en een plugin kan op de nieuwe waarde reageren; verandert daardoor het totaal of de status, dan staat dat in het antwoord.
-- `set_order_maker` zet alleen het veld `maker` (op de bestelling en/of op regels), verder hetzelfde als `set_order_fields`. Bedoeld voor een app of rol die alleen de maker mag zetten: geef die het niveau *read* op de koppeling en een *altijd wel* op `set_order_maker` (vanaf Tailr Core met #476). De functie werkt de bestelling bij met `POST /orders/<id>`, niet met `PUT`: `PUT /orders/<id>` is het verzoek van `update_order_status`, en dan zou ook dat recht nodig zijn.
+- `set_order_maker` zet alleen het veld `maker` (op de bestelling en/of op regels), verder hetzelfde als `set_order_fields`. Bedoeld voor een app of rol die alleen de maker mag zetten: geef die het niveau *read* op de koppeling en een *altijd wel* op `set_order_maker` (vanaf Tailr Core met #476). Met dat *altijd wel* werkt een app direct; doet de AI het, dan vraagt Tailr Core bevestiging. Hetzelfde geldt voor `set_dispatch_date`. De functie werkt de bestelling bij met `POST /orders/<id>`, niet met `PUT`: `PUT /orders/<id>` is het verzoek van `update_order_status`, en dan zou ook dat recht nodig zijn.
 - `create_order` kan de velden meteen meegeven (`fields`, en `fields` per regel). Ze worden gezet nadat de bestelling is aangemaakt, zodat een plugin die bij een nieuwe bestelling zelf een standaardwaarde zet, ze niet overschrijft.
 - **Zet hier geen velden met persoonsgegevens in.** Wat je instelt gaat ongefilterd naar de AI.
 - Een fout in de JSON geeft bij deze functies `connection_misconfigured`, met wat er niet klopt.
 
 ## Titel en omschrijving voor Google, en maatwerkaanvragen (plug-in van de shop)
 
-`get_seo`, `set_seo` en `list_custom_requests` gebruiken geen route van WooCommerce zelf, maar twee routes die een plug-in van de shop toevoegt onder `wc/v3/kph/`. Alleen onder `wc/` meldt WooCommerce een verzoek met de REST-sleutel aan als de gebruiker van die sleutel; een sleutel met alleen leesrecht kan daar dus ook niet schrijven. Zonder die plug-in geven de functies `not_found`. De eerste shop met deze plug-in is Krabpalenvanhout.nl (KPH SEO 0.2.0); een andere shop kan dezelfde routes bouwen:
+`get_seo`, `set_seo`, `list_custom_requests` en `list_custom_requests_overview` gebruiken geen route van WooCommerce zelf, maar twee routes die een plug-in van de shop toevoegt onder `wc/v3/kph/`. Alleen onder `wc/` meldt WooCommerce een verzoek met de REST-sleutel aan als de gebruiker van die sleutel; een sleutel met alleen leesrecht kan daar dus ook niet schrijven. Zonder die plug-in geven de functies `not_found`. De eerste shop met deze plug-in is Krabpalenvanhout.nl (KPH SEO 0.2.0); een andere shop kan dezelfde routes bouwen:
 
 - `GET /kph/seo?path=/product/naam/` of `?type=post|term&id=N`: `{ type, id, soort, naam, url, pad, nu: { titel, omschrijving }, velden: { titel: { eigen, bron, rank_math }, omschrijving: { … } } }`. `bron` is `eigen`, `rank_math` of `sjabloon`. Rechten: `edit_post` of `edit_term` voor die pagina.
 - `POST /kph/seo` met dezelfde aanwijzing en `title` en/of `description` (`""` haalt de eigen waarde weg; hooguit 180 en 500 tekens). Geeft hetzelfde, plus `was` (wat de site eerst toonde) en `gewijzigd`.
 - `GET /kph/maatwerk?page=&per_page=&status=publish|trash|any`: `{ aanvragen: [{ id, datum, status, basis, plaatsing, levering, afmetingen: { lengte, breedte, hoogte }, katten, gewicht_kg, wensen, bestanden, mail_verstuurd, beheer_url }], totaal, paginas }`. Rechten: `edit_others_posts`. Zonder naam, e-mail, telefoon en adres; in `wensen` vervangt de route e-mailadressen, telefoonnummers en postcodes.
+
+`list_custom_requests` is er alleen voor Apps (API) en geeft per aanvraag ook de `wensen`. De AI gebruikt `list_custom_requests_overview`: dezelfde aanvragen zonder `wensen` en `mail_verstuurd`, met per veld een lijst (plaats n hoort bij aanvraag n). Omdat beide hetzelfde adres opvragen, heeft een app met alleen losse functies ze allebei nodig.
 
 `list_custom_requests` geeft sinds 0.2.0 ook `herkomst` (`{ type, bron, medium }` of null), uit KPH SEO 0.4.1 en kph-maatwerk 1.2.0. Hij neemt alleen deze velden over, ook als de route meer zou geven. `set_seo` zet de tekst meteen live; laat de gebruiker hem eerst zien.
 
@@ -118,7 +120,7 @@ Google wil dat FAQ-schema ook op de pagina te lezen is: zet `faq_visible` aan, t
 - `POST /kph/berichten` (nieuw) of `POST /kph/berichten/<id>` (bijwerken) met `titel`, `inhoud`, `samenvatting`, `slug`, `categorieen` (ids), `afbeelding_id` of `afbeelding_url` (uit de eigen mediabibliotheek; 0 of `""` = weg), `status` (`draft` of `future`), `datum` (ISO 8601, alleen bij `future`), `seo_titel`, `seo_omschrijving`, `faq`, `faq_tonen` en `werkplek_id`. Geeft het bericht zoals `GET`, plus `aangemaakt` en `bestaand`. De route publiceert nooit: `publish` kan hier niet, en een gepubliceerd bericht weigert hij (409). Een nieuw bericht met een `werkplek_id` die al bestaat geeft dat bericht terug (`bestaand: true`) zonder iets te wijzigen. Rechten: `edit_posts` (nieuw) of `edit_post` (bijwerken), en `publish_posts` voor `future`.
 - `POST /kph/berichten/<id>/publiceren` met `{ bevestigd: true }`: publiceert een concept of ingepland bericht nu (de datum wordt nu). Al gepubliceerd: `al_gepubliceerd: true`, niets veranderd. Rechten: `edit_post` en `publish_posts`.
 
-Publiceren is bewust een aparte functie (`publish_post`, niveau *write*, met `confirm: true`), zodat de beheerder er in Tailr Core een eigen recht en een bevestiging op kan zetten, los van `save_post`. Let op: een ingepland bericht (`future`) publiceert WordPress zelf op de datum; wie dat niet wil, geeft `save_post` met `status: "future"` dezelfde bevestiging of geen recht.
+Publiceren is bewust een aparte functie (`publish_post`, niveau *write*, met `confirm: true`): de beheerder kan er een eigen recht op zetten, los van `save_post`, en de AI vraagt altijd bevestiging in Tailr Core. In titel, tekst en antwoorden mag alleen gewone opmaak, afbeeldingen en links; scripts, formulieren en ingesloten vensters worden geweigerd. Let op: een ingepland bericht (`future`) publiceert WordPress zelf op de datum; wie dat niet wil, geeft `save_post` met `status: "future"` dezelfde bevestiging of geen recht.
 
 ## Opgevraagd door AI (plug-in van de shop)
 
@@ -263,7 +265,7 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 
 - **Lijsten geven geen persoonsgegevens**: `list_orders`, `list_orders_with_lines` en `list_orders_with_fields` laten naam, e-mail, telefoon en adres weg.
 - **Productreviews** (`list_product_reviews`) komen zonder naam, e-mailadres en avatar van de schrijver. De reviewtekst is vrije tekst en kan toch een naam bevatten.
-- **Maatwerkaanvragen** (`list_custom_requests`) komen zonder contactgegevens; de vrije tekst `wensen` is opgeschoond, maar niet gegarandeerd vrij van persoonsgegevens.
+- **Maatwerkaanvragen** (`list_custom_requests_overview`) komen zonder contactgegevens en zonder de vrije tekst. Apps lezen de `wensen` met `list_custom_requests`; die tekst is opgeschoond, maar niet gegarandeerd vrij van persoonsgegevens.
 - **Opzoeken gaat één tegelijk**, met schuilnamen: `list_customers` (zoeken is verplicht, hooguit tien), `get_order` en `list_order_notes` (de tekst van een notitie).
 - **Een overzicht met namen** is er alleen voor Apps (API): `list_orders_with_names`.
 - **De bestelfuncties** lezen het klantrecord (`GET /customers/{id}`) in de zandbak om het adres op de bestelling te zetten, en geven het niet terug.
@@ -293,14 +295,15 @@ De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens:
 Productcategoriefuncties geven `menu_order` terug. Met `update_product_category` kan een app die waarde wijzigen.
 | `list_order_statuses` | `GET /reports/orders/totals` |
 | `list_order_notes` | `GET /orders/*/notes` |
-| `get_order_line_fields` | geen; leest via `get_order` |
+| `get_order_line_fields` | geen; leest via `get_order_line_values` |
+| `get_order_line_values` | `GET /orders/{id}` |
 | `get_order_fields` | `GET /orders/*` |
 | `list_orders_with_fields` | `GET /orders` |
 | `set_order_fields` | `PUT /orders/*`; leest via `get_order_lines` |
 | `set_order_maker` | `POST /orders/*`; leest via `get_order_lines` |
 | `get_seo` | `GET /kph/seo` |
 | `set_seo` | `POST /kph/seo` |
-| `list_custom_requests` | `GET /kph/maatwerk` |
+| `list_custom_requests`, `list_custom_requests_overview` | `GET /kph/maatwerk` |
 | `get_dispatch_plan` | `GET /kph/planning` |
 | `set_dispatch_date` | `POST /kph/planning` |
 | `list_maker_fees` | `GET /kph/vergoeding` |

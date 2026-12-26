@@ -85,6 +85,9 @@ export async function update(args: Row, ctx: any) {
   if (Object.keys(fields).some((field) => !allowed.has(field))) {
     ctx.fail("invalid_input", "An unsupported WooCommerce catalog field was supplied");
   }
+  if (fields.status !== undefined && !["publish", "draft", "pending", "private"].includes(fields.status)) {
+    ctx.fail("invalid_input", "status must be publish, draft, pending or private; remove a product with delete_product");
+  }
   const { reference_price: reference, ...body } = fields;
   if (reference !== undefined) {
     if (typeof reference !== "string" || (reference !== "" && !/^\d{1,6}\.\d{2}$/.test(reference))) {

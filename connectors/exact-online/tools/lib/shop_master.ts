@@ -8,13 +8,24 @@ export function field(ctx: any, v: unknown, limit: number): string {
   return v as string;
 }
 
+// An email address is no proof of identity: tell the caller what differs, so that it can stop.
+const COMPARE = ["Name","AddressLine1","Postcode","City","Country"];
+const same = (a: unknown, b: unknown) => {
+  const plain = (v: unknown) => String(v ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  return plain(a) === plain(b);
+};
+function differences(row: Row, body: Row): string[] {
+  const changed = COMPARE.filter((f) => !same(row[f], body[f]));
+  return !body.VATNumber && row.VATNumber ? [...changed, "VATNumber"] : changed;
+}
+
 // Re-check immediately before creation. Never update an existing account or item.
 export async function ensure(ctx: any, division: string, resource: "crm/Accounts"|"logistics/Items",
                              key: "Email"|"Code", body: Row) {
   check(ctx, division === divisionOf(ctx), "input.division");
   const label = key === "Code" ? "item" : "customer";
   const value = body[key];
-  const fields = ["ID","Division",key,...(key === "Code" ? ["IsSalesItem"] : ["Status","VATNumber"])];
+  const fields = ["ID","Division",key,...(key === "Code" ? ["IsSalesItem"] : ["Status","VATNumber",...COMPARE])];
   async function find(step: string) {
     const r = await collect(ctx, resource, fields, key + " eq '" + value.replace(/'/g,"''") + "'", {maxRows:2,maxPages:2});
     checks(ctx, step, {complete: r.complete, count: r.items.length <= 1});
@@ -27,13 +38,13 @@ export async function ensure(ctx: any, division: string, resource: "crm/Accounts
     });
     if (key === "Code") check(ctx, row.IsSalesItem === true, step + ".IsSalesItem");
     else checks(ctx, step, {Status: row.Status === "C", VATNumber: !body.VATNumber || row.VATNumber === body.VATNumber});
-    return row.ID;
+    return row;
   }
   const existing = await find(label + ".existing");
-  if (existing) return {id:existing,created:false};
+  if (existing) return {id:existing.ID,created:false,...(key === "Email" ? {differs:differences(existing,body)} : {})};
   const res = await ctx.request({method:"POST",path:"/"+division+"/"+resource,body});
   const id = res.data?.d?.ID;
   check(ctx, guid(id), label + ".response.ID");
-  check(ctx, await find(label + ".created") === id, label + ".created.ID");
+  check(ctx, (await find(label + ".created"))?.ID === id, label + ".created.ID");
   return {id,created:true};
 }

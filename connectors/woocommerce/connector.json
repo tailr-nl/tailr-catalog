@@ -37,14 +37,14 @@
       }
     ],
     "whatsNew": {
-      "nl": "De AI leest regels en bedragen van één bestelling of een hele lijst met get_order_lines en list_orders_with_lines, en de eigen velden van de shop per regel met get_order_line_fields. De AI kan waarden van eigen velden op de bestelling zelf niet meer lezen, en eigen velden van veel bestellingen niet meer in één keer; get_order_fields en list_orders_with_fields zijn nu voor dashboards, tools en apps. Het antwoord van functies die schrijven toont alleen de eigen velden die zijn gezet. get_order_line_fields leest via get_order en telt dus mee voor de daglimiet en het inzagelog daarvan. Mag een rol of app alleen losse functies, geef dan ook get_order_lines voor update_order, set_order_fields en set_order_maker, en get_order voor get_order_line_fields.",
-      "en": "AI reads lines and amounts of one order or a whole list with get_order_lines and list_orders_with_lines, and the shop's own fields per line with get_order_line_fields. AI can no longer read values of own fields on the order itself, or own fields of many orders in one go; get_order_fields and list_orders_with_fields are now for dashboards, tools and apps. The answer of functions that write shows only the own fields that were set. get_order_line_fields reads through get_order, so it counts towards the daily limit and the disclosure log of that function. If a role or app may only use separate functions, also allow get_order_lines for update_order, set_order_fields and set_order_maker, and get_order for get_order_line_fields."
+      "nl": "Wijzigingen in bestellingen, de maker, de verzenddag, een bericht publiceren, de levertijd en de verzendtarieven vragen nu bevestiging als de AI ze doet. get_order geeft de eigen velden van de shop per regel niet meer; get_order_line_fields wel, via de nieuwe functie get_order_line_values. Mag een rol of app alleen losse functies, geef dan bij get_order_line_fields en get_order_fields ook get_order_line_values. Teksten van berichten accepteren alleen gewone opmaak, afbeeldingen en links. De AI ziet maatwerkaanvragen via list_custom_requests_overview, zonder de vrije tekst van de klant; list_custom_requests blijft hetzelfde voor apps, die ze allebei nodig hebben. Een notitie bij een bestelling is gewone tekst. create_order houdt het e-mailadres van een bestaande klant aan.",
+      "en": "Order changes, the maker, the dispatch date, publishing a post, the lead time and shipping rates now ask for confirmation when the AI changes them. get_order no longer returns the shop's own fields per line; get_order_line_fields does, through the new function get_order_line_values. If a role or app may only use separate functions, also allow get_order_line_values next to get_order_line_fields and get_order_fields. Texts for posts accept normal formatting, images and links only. The AI sees custom requests through list_custom_requests_overview, without the customer's free text; list_custom_requests stays the same for apps, which need both. An order note is plain text. create_order keeps the email address of an existing customer."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.31.0",
+  "version": "0.33.0",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -413,7 +413,9 @@
           "customer_ip_address",
           "customer_user_agent",
           "meta_data",
-          "_links"
+          "_links",
+          "line_items.meta_data",
+          "shipping_lines.meta_data"
         ],
         "onError": "fail"
       },
@@ -433,8 +435,30 @@
           "payment_method_title": "none",
           "customer_id": "none",
           "customer_note": "personal",
-          "line_items": "none",
-          "shipping_lines": "none",
+          "line_items.id": "none",
+          "line_items.name": "none",
+          "line_items.product_id": "none",
+          "line_items.variation_id": "none",
+          "line_items.quantity": "none",
+          "line_items.tax_class": "none",
+          "line_items.subtotal": "none",
+          "line_items.subtotal_tax": "none",
+          "line_items.total": "none",
+          "line_items.total_tax": "none",
+          "line_items.sku": "none",
+          "line_items.price": "none",
+          "line_items.taxes.id": "none",
+          "line_items.taxes.total": "none",
+          "line_items.taxes.subtotal": "none",
+          "shipping_lines.id": "none",
+          "shipping_lines.method_title": "none",
+          "shipping_lines.method_id": "none",
+          "shipping_lines.instance_id": "none",
+          "shipping_lines.total": "none",
+          "shipping_lines.total_tax": "none",
+          "shipping_lines.taxes.id": "none",
+          "shipping_lines.taxes.total": "none",
+          "shipping_lines.taxes.subtotal": "none",
           "billing.first_name": "personal",
           "billing.last_name": "personal",
           "billing.company": "personal",
@@ -472,6 +496,46 @@
           }
         },
         "additionalProperties": true
+      }
+    },
+    {
+      "name": "get_order_line_values",
+      "title": {
+        "nl": "Regelvelden ophalen",
+        "en": "Read line fields"
+      },
+      "summary": {
+        "nl": "De regels van één bestelling met alle velden die de shop erop zet; gebruikt door Eigen velden per regel.",
+        "en": "The lines of one order with every field the shop puts on them; used by Extra fields per line."
+      },
+      "description": "Hulpfunctie van get_order_line_fields. Gebruik die: hij geeft alleen de velden die de beheerder heeft ingesteld. Deze functie geeft de regels van één bestelling met alle velden van de shop, zonder gegevens van de klant op de bestelling.",
+      "level": "read",
+      "method": "GET",
+      "path": "/orders/{id}",
+      "params": {
+        "id": {
+          "in": "path",
+          "type": "integer",
+          "required": true,
+          "description": "Bestelnummer (id)"
+        }
+      },
+      "privacy": {
+        "sensitivity": {
+          "id": "none",
+          "number": "none",
+          "status": "none",
+          "line_items.id": "none",
+          "line_items.product_id": "none",
+          "line_items.name": "none",
+          "line_items.quantity": "none",
+          "line_items.meta_data.key": "none",
+          "line_items.meta_data.value": "none"
+        },
+        "lookup": [
+          "id"
+        ],
+        "label": "Klant"
       }
     },
     {
@@ -709,6 +773,7 @@
       },
       "description": "Zet de status van een bestelling, bijv. naar completed (afgerond) of on-hold. Ook een eigen status van de shop kan (zie list_order_statuses); een plugin van de shop kan een status weigeren of terugzetten, controleer daarom de status in het antwoord. Een andere status kan de klant een e-mail sturen en in de shop iets in gang zetten (bijv. een factuur in de boekhouding): doe dit alleen als de gebruiker erom vraagt.",
       "level": "write",
+      "confirmationRequired": "ai",
       "method": "PUT",
       "path": "/orders/{id}",
       "params": {
@@ -742,8 +807,9 @@
         "nl": "Zet een notitie bij een bestelling; als je dat kiest, krijgt de klant hem ook.",
         "en": "Adds a note to an order; if you choose, the customer receives it too."
       },
-      "description": "Voegt een notitie toe. Met customer_note=true ziet en ontvangt de klant de notitie.",
+      "description": "Voegt een notitie toe. Met customer_note=true ziet en ontvangt de klant de notitie. Alleen gewone tekst, zonder HTML-tags, hooguit 2000 tekens.",
       "level": "write",
+      "confirmationRequired": "ai",
       "method": "POST",
       "path": "/orders/{id}/notes",
       "params": {
@@ -755,7 +821,12 @@
         "note": {
           "in": "body",
           "type": "string",
-          "required": true
+          "required": true,
+          "description": "De notitie: gewone tekst, hooguit 2000 tekens. HTML-tags worden geweigerd; een webadres mag gewoon in de tekst.",
+          "schema": {
+            "maxLength": 2000,
+            "pattern": "^(?![\\s\\S]*<[A-Za-z!/?])[\\s\\S]*$"
+          }
         },
         "customer_note": {
           "in": "body",
@@ -1204,6 +1275,68 @@
       }
     },
     {
+      "name": "list_custom_requests_overview",
+      "title": {
+        "nl": "Maatwerkaanvragen",
+        "en": "Custom requests"
+      },
+      "summary": {
+        "nl": "Aanvragen voor maatwerk die klanten via de site insturen, zonder contactgegevens en zonder de vrije tekst.",
+        "en": "Custom-made requests that customers send through the site, without contact details and without the free text."
+      },
+      "description": "Maatwerkaanvragen die klanten via het formulier op de site insturen, nieuwste eerst. Per veld een lijst: plaats n in elke lijst hoort bij aanvraag n (id). status: publish = binnengekomen, trash = weggegooid; model = uitgangspunt (leeg = eigen ontwerp); maten in cm; gewicht_kg = de zwaarste kat; bestanden = aantal meegestuurde bestanden; beheer_url = link naar de aanvraag in het beheer; herkomst_type, herkomst_bron en herkomst_medium = hoe de bezoeker op de site kwam (leeg bij oudere aanvragen). totaal = alle aanvragen, paginas = aantal pagina's (page). De wensen in vrije tekst zitten er niet bij: die leest en beantwoordt de winkel in het beheer (beheer_url). Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/maatwerk geeft (zie README).",
+      "level": "read",
+      "method": "GET",
+      "path": "/kph/maatwerk",
+      "params": {
+        "status": {
+          "in": "query",
+          "type": "string",
+          "enum": [
+            "publish",
+            "trash",
+            "any"
+          ],
+          "default": "publish",
+          "description": "publish (standaard), trash of any."
+        },
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "description": "Pagina, vanaf 1."
+        },
+        "per_page": {
+          "in": "query",
+          "type": "integer",
+          "default": "20",
+          "description": "Aantal per pagina, 1 tot 100 (standaard 20)."
+        }
+      },
+      "transform": {
+        "select": {
+          "id": "aanvragen.id",
+          "datum": "aanvragen.datum",
+          "status": "aanvragen.status",
+          "model": "aanvragen.basis",
+          "plaatsing": "aanvragen.plaatsing",
+          "levering": "aanvragen.levering",
+          "lengte_cm": "aanvragen.afmetingen.lengte",
+          "breedte_cm": "aanvragen.afmetingen.breedte",
+          "hoogte_cm": "aanvragen.afmetingen.hoogte",
+          "katten": "aanvragen.katten",
+          "gewicht_kg": "aanvragen.gewicht_kg",
+          "bestanden": "aanvragen.bestanden",
+          "beheer_url": "aanvragen.beheer_url",
+          "herkomst_type": "aanvragen.herkomst.type",
+          "herkomst_bron": "aanvragen.herkomst.bron",
+          "herkomst_medium": "aanvragen.herkomst.medium",
+          "totaal": "totaal",
+          "paginas": "paginas"
+        },
+        "onError": "fail"
+      }
+    },
+    {
       "name": "create_product_category",
       "title": {
         "nl": "Productcategorie aanmaken",
@@ -1378,8 +1511,9 @@
         "en": "Creates an order as a draft, with your own prices, a discount and a shipping method; the customer receives nothing yet."
       },
       "description": "Maakt een nieuwe bestelling als concept: status pending (wacht op betaling), niet betaald. Met status kies je een andere conceptstatus van de shop, als de beheerder die heeft ingesteld (zie list_order_statuses, concept_statussen). WooCommerce stuurt de klant dan niets; dat gebeurt pas na update_order_status. Klant: customer_id uit list_customers (adres en e-mail neemt Tailr Core zelf over uit WooCommerce, jij ziet ze niet), of billing voor een nieuwe klant. lines: per product product_id en quantity, optioneel price (eigen prijs per stuk, in de vorm van list_products: met of zonder btw zoals de shop is ingesteld) en discount_percent. discount_percent op de bestelling geldt voor alle regels. coupon_code is een bestaande kortingscode uit WooCommerce; niet samen met discount_percent. shipping_method: zie list_shipping_options; cost is exclusief btw. Het antwoord geeft de regels, btw en het totaal inclusief btw, zonder klantgegevens: laat het totaal aan de gebruiker zien. fields en lines[].fields zetten eigen velden van de shop (zie get_order_line_fields, beschikbare_velden). velden in het antwoord zijn alleen de velden die je hebt gezet. Aanpassen daarna: update_order. Geeft de functie een fout met completed_writes (POST /orders), dan bestaat het concept al, mogelijk nog zonder de eigen prijzen of korting: zoek hem met list_orders (status pending), zet de prijzen erop met update_order en maak hem niet opnieuw.",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "level": "write",
+      "confirmationRequired": "ai",
       "file": "tools/create_order.ts",
       "uses": [],
       "requests": [
@@ -1481,7 +1615,7 @@
         "billing": {
           "in": "body",
           "type": "object",
-          "description": "Factuurgegevens voor een nieuwe klant, of om gegevens van customer_id te overschrijven. Alleen met gegevens die de gebruiker zelf noemt.",
+          "description": "Factuurgegevens voor een nieuwe klant, of om gegevens van customer_id te overschrijven. Alleen met gegevens die de gebruiker zelf noemt. Met customer_id mag email alleen het e-mailadres van die klant zijn; laat het dan weg.",
           "schema": {
             "properties": {
               "first_name": {
@@ -1598,6 +1732,7 @@
       "description": "Past een bestelling aan die nog op pending of on-hold staat, of op een conceptstatus van de shop (andere statussen worden geweigerd; zie list_order_statuses). lines: per bestaande regel (line_id of product_id) een nieuwe price per stuk (in de vorm van de shop), quantity of discount_percent. discount_percent op de bestelling geldt voor alle regels. coupon_code zet een kortingscode (vervangt de bestaande); coupon_code \"\" haalt kortingscodes weg. shipping_method vervangt de verzendmethode of voegt hem toe; cost is exclusief btw. billing en shipping zetten de klantgegevens (naam, adres, e-mail, telefoon): alleen de velden die je meegeeft veranderen, en alleen met gegevens die de gebruiker zelf noemt. Heeft de bestelling nog geen verzendadres, dan wordt het factuuradres ook het verzendadres. Is dat niet zeker, dan blijft het verzendadres staan en zegt waarschuwingen dat. customer_note zet de opmerking van de klant (zichtbaar voor de klant); \"\" haalt hem weg. Producten toevoegen of weghalen kan hier niet. Het antwoord geeft de nieuwe regels en het nieuwe totaal inclusief btw (totaal_was = het oude), zonder klantgegevens: klantgegevens_gezet noemt alleen welke velden zijn gezet.",
       "version": "0.4.0",
       "level": "write",
+      "confirmationRequired": "ai",
       "file": "tools/update_order.ts",
       "uses": [
         "get_order_lines"
@@ -1939,11 +2074,11 @@
         "en": "The shop's own fields on the lines of one order, without customer details."
       },
       "description": "De regels van één bestelling (regel_id, product, aantal) met de eigen velden van de shop die de beheerder heeft ingesteld, bijvoorbeeld wie het product maakt. beschikbare_velden zegt welke velden er zijn, ook op de bestelling zelf, welke je kunt zetten (schrijfbaar) en met welke waarden. De waarden van velden op de bestelling zelf staan er niet bij. Geen gegevens van de klant. Zetten: set_order_fields.",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "level": "read",
       "file": "tools/get_order_line_fields.ts",
       "uses": [
-        "get_order"
+        "get_order_line_values"
       ],
       "requests": [],
       "params": {
@@ -2031,6 +2166,7 @@
       "description": "Zet eigen velden van de shop op een bestelling (fields) of op regels (lines: [{ line_id, fields }]; line_id is regel_id uit get_order_line_fields). Alleen velden die de beheerder schrijfbaar heeft gemaakt, met de waarden uit beschikbare_velden; \"\" maakt een veld leeg. Kan bij elke status. Bedragen en aantallen veranderen niet; een plugin van de shop kan wel op de nieuwe waarde reageren (bijv. de status terugzetten): het antwoord meldt het in waarschuwingen als het totaal of de status is veranderd. velden in het antwoord zijn alleen wat deze aanroep heeft gezet.",
       "version": "0.2.0",
       "level": "write",
+      "confirmationRequired": "ai",
       "file": "tools/set_order_fields.ts",
       "uses": [
         "get_order_lines"
@@ -2104,6 +2240,7 @@
       "description": "Zet alleen het eigen veld maker van de shop: op de bestelling, of op regels (line_ids; regel_id uit get_order_line_fields). Zonder line_ids op de bestelling; met line_ids alleen op die regels, tenzij order: true. Alleen als de beheerder maker schrijfbaar heeft gemaakt (EXTRA_FIELDS), met een waarde uit beschikbare_velden; \"\" maakt het veld leeg. Kan bij elke status. Verder verandert er niets; een plugin van de shop kan wel op de nieuwe waarde reageren: het antwoord meldt het in waarschuwingen als het totaal of de status is veranderd. Voor andere velden: set_order_fields. velden in het antwoord zijn alleen wat deze aanroep heeft gezet.",
       "version": "0.2.0",
       "level": "write",
+      "confirmationRequired": "ai",
       "file": "tools/set_order_maker.ts",
       "uses": [
         "get_order_lines"
@@ -2284,16 +2421,17 @@
     {
       "name": "list_custom_requests",
       "title": {
-        "nl": "Maatwerkaanvragen",
-        "en": "Custom requests"
+        "nl": "Maatwerkaanvragen met wensen",
+        "en": "Custom requests with wishes"
       },
       "summary": {
-        "nl": "Aanvragen voor maatwerk die klanten via de site insturen, zonder contactgegevens.",
-        "en": "Custom-made requests that customers send through the site, without contact details."
+        "nl": "Aanvragen voor maatwerk met de wensen van de klant in vrije tekst, zonder contactgegevens; alleen voor apps.",
+        "en": "Custom-made requests with the customer's wishes in free text, without contact details; for apps only."
       },
-      "description": "Maatwerkaanvragen die klanten via het formulier op de site insturen, nieuwste eerst: datum, status (publish = binnengekomen, trash = weggegooid), model als uitgangspunt (leeg = eigen ontwerp), plaatsing, levering, maten in cm, aantal katten, gewicht van de zwaarste kat, de wensen in vrije tekst, het aantal meegestuurde bestanden, een link naar de aanvraag in het beheer en de herkomst (hoe de bezoeker op de site kwam: type, bron, medium; null bij oudere aanvragen). Zonder naam, e-mail, telefoon of adres; in de wensen zijn e-mailadressen, telefoonnummers en postcodes vervangen. Antwoorden doet de winkel zelf vanuit het beheer. meer = true: er is een volgende pagina (page). Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/maatwerk geeft (zie README).",
-      "version": "0.2.0",
+      "description": "Maatwerkaanvragen die klanten via het formulier op de site insturen, nieuwste eerst: datum, status (publish = binnengekomen, trash = weggegooid), model als uitgangspunt (leeg = eigen ontwerp), plaatsing, levering, maten in cm, aantal katten, gewicht van de zwaarste kat, de wensen in vrije tekst, het aantal meegestuurde bestanden, een link naar de aanvraag in het beheer en de herkomst (hoe de bezoeker op de site kwam: type, bron, medium; null bij oudere aanvragen). Zonder naam, e-mail, telefoon of adres; in de wensen zijn e-mailadressen, telefoonnummers en postcodes vervangen. Antwoorden doet de winkel zelf vanuit het beheer. meer = true: er is een volgende pagina (page). Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/maatwerk geeft (zie README). Alleen voor dashboards, tools en apps (API); de AI gebruikt list_custom_requests_overview.",
+      "version": "0.2.1",
       "level": "read",
+      "audience": "api",
       "file": "tools/list_custom_requests.ts",
       "uses": [],
       "requests": [
@@ -2376,6 +2514,7 @@
       "description": "Plant alle stukken van één bestelling op één verzenddag (date, vandaag of later), elk bij zijn eigen maker. revision komt uit get_dispatch_plan; is de bestelling intussen veranderd, dan weigert de shop en haal je de planning opnieuw op. Alleen bij status processing of kph-planned, en alleen als elk stuk een maker heeft. De shop maakt zo nodig een verzendmoment per maker en dag, zet de bestelling op kph-planned als alles is ingepland en schrijft een interne notitie; de klant krijgt geen bericht. Het antwoord is de nieuwe planning. Werkt alleen met de plug-in die de route wc/v3/kph/planning geeft (zie README).",
       "version": "0.1.0",
       "level": "write",
+      "confirmationRequired": "ai",
       "file": "tools/set_dispatch_date.ts",
       "uses": [],
       "requests": [
@@ -2845,6 +2984,7 @@
       "description": "Publiceert een concept of ingepland bericht van de blog van de shop nu: het staat daarna voor iedereen op de site, met de datum van nu. Alleen met confirm: true. Laat de gebruiker eerst titel en tekst zien (get_post) en wacht op een uitdrukkelijk ja; publiceer nooit op eigen initiatief. Een bericht dat al gepubliceerd is blijft zoals het is (al_gepubliceerd: true). De shop weigert een bericht zonder titel of tekst. Terugdraaien kan alleen in WordPress. Werkt alleen als de shop de plug-in heeft die de route wc/v3/kph/berichten geeft (zie README).",
       "version": "0.1.0",
       "level": "write",
+      "confirmationRequired": "ai",
       "file": "tools/publish_post.ts",
       "uses": [],
       "requests": [
@@ -2982,9 +3122,10 @@
         "nl": "Wijzigt de algemene levertijd van de WooCommerce-winkel.",
         "en": "Updates the store-wide WooCommerce lead time."
       },
-      "description": "Route van de winkelplug-in KPH Algemene levertijd. Antwoord: choice en label. Controleer na schrijven de klantweergave via get_store_lead_time.",
+      "description": "Wijzigt de algemene levertijd; dat staat direct live in de winkel. Route van de winkelplug-in KPH Algemene levertijd. Antwoord: choice en label. Controleer na schrijven de klantweergave via get_store_lead_time.",
       "version": "0.1.0",
       "level": "write",
+      "confirmationRequired": "ai",
       "file": "tools/set_store_lead_time.ts",
       "uses": [],
       "requests": [
@@ -3050,9 +3191,10 @@
         "nl": "Landenmatrix publiceren.",
         "en": "Publish shipping matrix."
       },
-      "description": "Landenmatrix van KPH Landentarieven, met een aparte voorbereide en actieve revisie en Woo-btw-controle.",
+      "description": "Het activeren van een matrix staat direct live in de winkel. Landenmatrix van KPH Landentarieven, met een aparte voorbereide en actieve revisie en Woo-btw-controle.",
       "version": "0.1.0",
       "level": "write",
+      "confirmationRequired": "ai",
       "file": "tools/set_store_shipping_matrix.ts",
       "uses": [],
       "requests": [

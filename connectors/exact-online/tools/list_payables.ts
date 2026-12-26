@@ -72,7 +72,7 @@ export default async function listPayables(args: { account_id?: string; account_
   const has = (v: unknown) => v !== undefined && v !== null && v !== "";
   const accountId = has(args.account_id) ? String(args.account_id).toLowerCase() : null;
   const accountCode = has(args.account_code) ? String(args.account_code).trim() : null;
-  if (accountId !== null && !GUID.test(accountId)) ctx.fail("invalid_input", "account_id must be a GUID (the ID of the account in list_accounts)");
+  if (accountId !== null && !GUID.test(accountId)) ctx.fail("invalid_input", "account_id must be a GUID (the ID of the account in search_accounts)");
   if (accountCode !== null && !CODE.test(accountCode)) ctx.fail("invalid_input", "account_code: letters and digits only (max 20)");
   if (accountId !== null && accountCode !== null) ctx.fail("invalid_input", "Give account_id or account_code, not both");
   if (has(args.only_overdue) && typeof args.only_overdue !== "boolean") ctx.fail("invalid_input", "only_overdue must be true or false");

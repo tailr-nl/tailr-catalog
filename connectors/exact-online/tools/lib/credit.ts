@@ -211,7 +211,8 @@ export async function planCredit(args: CreditArgs, ctx: any) {
   const totalVat = sum(planned.map((p) => p.vat));
   const totalIncl = money(totalNet.plus(totalVat));
 
-  const description = descriptionIn ?? (typeof invoice.Description === "string" && invoice.Description.trim() ? invoice.Description.trim().slice(0, 60) : `Credit factuur ${n}`);
+  const descriptionFromInvoice = descriptionIn === undefined && typeof invoice.Description === "string" && invoice.Description.trim() !== "";
+  const description = descriptionFromInvoice ? invoice.Description.trim().slice(0, 60) : descriptionIn ?? `Credit factuur ${n}`;
   const yourRef = yourRefIn ?? (typeof invoice.YourRef === "string" && invoice.YourRef.trim() ? invoice.YourRef.trim() : undefined);
 
   // Mogelijk dubbel: een niet-verwerkte creditnota bij deze factuur, of met hetzelfde totaal.
@@ -242,12 +243,14 @@ export async function planCredit(args: CreditArgs, ctx: any) {
       total_incl_vat: invoice.AmountFC !== null && invoice.AmountFC !== undefined ? money(new Decimal(String(invoice.AmountFC))) : null,
       exact_url: salesInvoiceUrl(ctx, invoiceId),
     },
-    customer: { id: customerId, name: invoice.InvoiceToName ?? null },
+    customer: { id: customerId },
     credit_date: args.credit_date,
     journal: invoice.Journal ?? null,
     payment_condition: invoice.PaymentCondition ?? null,
     currency: invoice.Currency ?? null,
-    description,
+    // De tekst van de factuur zelf staat niet in het voorstel, alleen dat die wordt overgenomen
+    description: descriptionFromInvoice ? null : description,
+    description_from_invoice: descriptionFromInvoice,
     your_ref: yourRef ?? null,
     remarks: remarkFor(n),
     lines: planned.map((p, i) => ({

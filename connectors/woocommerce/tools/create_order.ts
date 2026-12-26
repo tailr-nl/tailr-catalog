@@ -57,6 +57,9 @@ export default async function createOrder(args: Row, ctx: any) {
     if (!billing.first_name && typeof customer.first_name === "string" && customer.first_name) billing.first_name = customer.first_name.slice(0, 200);
     if (!billing.last_name && typeof customer.last_name === "string" && customer.last_name) billing.last_name = customer.last_name.slice(0, 200);
     shipping = addressFrom(customer.shipping, false);
+    // Een bestaande klant houdt zijn eigen e-mailadres op de bestelling
+    const own = [billing.email, customer.email].flatMap((e) => (typeof e === "string" ? [e.trim().toLowerCase()] : []));
+    if (billingInput?.email && !own.includes(billingInput.email.toLowerCase())) ctx.fail("invalid_input", "billing.email is not the email address of this customer in WooCommerce. Leave out billing.email to use the customer's own address, or leave out customer_id for a new customer");
     // Geen apart verzendadres bij de klant: het factuuradres
     if (!shipping.address_1) shipping = addressFrom(billing, false);
   }

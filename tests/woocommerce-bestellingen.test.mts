@@ -70,7 +70,10 @@ assert.ok(!JSON.stringify(row).includes("actie10") && !("customer_id" in row));
 
 // --- get_order_line_fields: de velden per regel; de waarden op de bestelling zelf niet
 let r: any = await lineFields({ order_id: 5 }, s.ctx);
-assert.deepEqual(s.used, ["get_order"]);
+assert.deepEqual(s.used, ["get_order_line_values"]);
+assert.ok(!JSON.stringify(s.seen).includes("Teststraat") && !JSON.stringify(s.seen).includes("x@example.invalid"));
+// get_order zelf geeft geen eigen velden meer, ook niet per regel
+assert.ok(!JSON.stringify(await s.calls.get_order!({ id: 5 })).includes("meta_data"));
 assert.deepEqual(r.regels, [{ regel_id: 11, product_id: 12, naam: "Krabpaal", aantal: 1, velden: { maker: "Ann", afhaler: "Testvoornaam" } }]);
 assert.equal(r.beschikbare_velden.bestelling[0].naam, "maker");
 assert.equal(r.velden, undefined);
@@ -203,3 +206,45 @@ noPii(r);
 s = shop();
 r = await createOrder({ billing: { city: "Elders" }, lines: [{ product_id: 12, quantity: 1 }] }, s.ctx);
 assert.ok(!("velden" in r) && !("velden" in r.regels[0]));
+
+// Een bestaande klant houdt zijn eigen e-mailadres op de bestelling
+const customer = { id: 7, email: "account@example.invalid", first_name: "Testvoornaam", last_name: "Testachternaam", billing: { ...address, email: "x@example.invalid" }, shipping: address };
+const forCustomer = (billing?: Record<string, string>) => {
+  const m = makeCtx({ vars: {}, routes: { "GET /customers/7": customer, "POST /orders": (req: any) => ({ id: 6, line_items: [], ...req.body }) } });
+  return { ...m, run: () => createOrder({ customer_id: 7, lines: [{ product_id: 12, quantity: 1 }], ...(billing ? { billing } : {}) }, m.ctx) };
+};
+for (const [billing, email] of [[undefined, "x@example.invalid"], [{ city: "Elders" }, "x@example.invalid"], [{ email: "X@example.invalid" }, "X@example.invalid"], [{ email: "account@example.invalid" }, "account@example.invalid"]] as const) {
+  const m = forCustomer(billing);
+  noPii(await m.run());
+  assert.equal((m.requests.at(-1) as any).body.billing.email, email);
+}
+{
+  const m = forCustomer({ email: "ander@example.invalid" });
+  await fails(m.run(), "invalid_input", /billing\.email/);
+  assert.ok(m.requests.every((q) => q.method === "GET"));
+}
+
+// --- Maatwerkaanvragen: de AI ziet ze zonder de vrije tekst, apps houden alle velden
+{
+  const row = { id: 3, datum: "2026-12-01", status: "publish", basis: "Model A", plaatsing: "binnen", levering: "ophalen", afmetingen: { lengte: 50, breedte: 40, hoogte: 120 }, katten: 2, gewicht_kg: 6, wensen: "Testvoornaam wil een mand", naam: "Testachternaam", bestanden: 1, mail_verstuurd: true, beheer_url: "https://shop.example.invalid/beheer/3", herkomst: { type: "organic", bron: "google", medium: "organic" } };
+  const answer = { aanvragen: [row, { ...row, id: 2, herkomst: null }], totaal: 2, paginas: 1 };
+  const m = makeCtx({ routes: { "GET /kph/maatwerk": answer } });
+  const overview = await declaredCalls(manifest, m.ctx.request).list_custom_requests_overview!({ status: "publish", page: 1, per_page: 20 });
+  noPii(overview);
+  assert.deepEqual([overview.id, overview.model, overview.hoogte_cm, overview.totaal, overview.paginas], [[3, 2], ["Model A", "Model A"], [120, 120], 2, 1]);
+  assert.equal(overview.herkomst_bron.length, 2);
+  const forApps = await (await load("list_custom_requests"))({}, m.ctx);
+  assert.equal(forApps.aanvragen[0].wensen, row.wensen);
+  const fn = (name: string) => [...manifest.tools, ...manifest.scripts].find((t: any) => t.name === name);
+  assert.equal(fn("list_custom_requests").audience, "api");
+  assert.ok(!fn("list_custom_requests_overview").audience);
+}
+
+// --- Een notitie is gewone tekst
+{
+  const { schema } = manifest.tools.find((t: any) => t.name === "add_order_note").params.note;
+  const plain = new RegExp(schema.pattern, "u");
+  for (const ok of ["", "Regel 1\nRegel 2 & meer", "50 < 60 cm, <3", "https://shop.example.invalid/volg?a=1&b=2"]) assert.ok(plain.test(ok), ok);
+  for (const no of ["<b>x</b>", "Hallo\n<a href='https://a.example'>klik</a>", "<img src=x", "</p>", "<!-- x -->", "<?x"]) assert.ok(!plain.test(no), no);
+  assert.equal(schema.maxLength, 2000);
+}

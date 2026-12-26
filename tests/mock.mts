@@ -91,8 +91,15 @@ export function declaredCalls(manifest: { tools: Declared[] }, request: (req: { 
     }
     const data = structuredClone((await request({ method: tool.method ?? "GET", path, query })).data);
     for (const field of tool.transform?.exclude ?? []) drop(data, field.split("."));
+    // Met privacy gaan alleen de velden uit sensitivity door
+    const allowed = Object.keys((tool as { privacy?: { sensitivity: Record<string, string> } }).privacy?.sensitivity ?? {}).map((p) => p.split("."));
+    const keep = (value: any, paths: string[][]): any => {
+      if (Array.isArray(value)) return value.map((v) => keep(v, paths));
+      if (paths.some((p) => !p.length) || !value || typeof value !== "object") return value;
+      return Object.fromEntries(Object.entries(value).filter(([k]) => paths.some((p) => p[0] === k)).map(([k, v]) => [k, keep(v, paths.filter((p) => p[0] === k).map((p) => p.slice(1)))]));
+    };
     const select = tool.transform?.select;
-    if (!select) return data;
+    if (!select) return allowed.length ? keep(data, allowed) : data;
     const pick = (row: any) => Object.fromEntries(Object.entries(select).map(([key, field]) => [key, at(row, field.split("."))]));
     return Array.isArray(data) ? data.map(pick) : pick(data);
   }]));

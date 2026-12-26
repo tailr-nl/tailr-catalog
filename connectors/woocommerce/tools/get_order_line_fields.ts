@@ -2,15 +2,15 @@ import { describeFields, hasFields, posInt, readFields, settings, type Row } fro
 
 /**
  * De eigen velden op de regels van één bestelling, voor zover de beheerder ze bij de koppeling heeft
- * ingesteld (EXTRA_FIELDS). Gaat via get_order: die geeft de regels met hun velden, maar niet de velden
- * op de bestelling zelf, want daar zetten plugins ook klantgegevens in. Van de klant komt niets mee.
+ * ingesteld (EXTRA_FIELDS). Gaat via get_order_line_values: die geeft alleen de regels met hun
+ * velden. Alleen de ingestelde velden komen in het antwoord; van de klant komt niets mee.
  */
 export default async function getOrderLineFields(args: Row, ctx: any) {
   const cfg = settings(ctx);
   const orderId = posInt(ctx, args.order_id, "order_id");
   let order: Row;
   try {
-    order = (await ctx.call("get_order", { id: orderId })) ?? {};
+    order = (await ctx.call("get_order_line_values", { id: orderId })) ?? {};
   } catch (e: any) {
     if (e?.status === 404) ctx.fail("not_found", `No order with id ${orderId}`);
     throw e;

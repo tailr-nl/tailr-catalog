@@ -798,8 +798,10 @@ for (const t of [...manifest.tools, ...manifest.scripts]) {
     continue;
   }
   if (WRITES[t.name]) {
-    assert.equal(t.level, "write", `${t.name} must be write`);
-    assert.equal(t.confirmationRequired, "ai", `${t.name} must ask the AI for confirmation`);
+    // Een abonnement stuurt berichten naar een adres: alleen voor een beheerder, altijd met bevestiging
+    const subscribe = t.name === "create_subscription";
+    assert.equal(t.level, subscribe ? "admin" : "write", `${t.name} has the wrong level`);
+    assert.equal(t.confirmationRequired, subscribe ? true : "ai", `${t.name} must ask for confirmation`);
     assert.deepEqual(t.requests.map((q: any) => `${q.method} ${q.path}`), WRITES[t.name]);
     continue;
   }

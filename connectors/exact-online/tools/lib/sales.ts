@@ -29,7 +29,7 @@ export async function findAccount(ctx: any, args: { account_id?: string; account
   let filter: string;
   if (args.account_id) {
     const id = String(args.account_id).toLowerCase();
-    if (!GUID.test(id)) ctx.fail("invalid_input", "account_id must be the GUID of a customer (see list_accounts)");
+    if (!GUID.test(id)) ctx.fail("invalid_input", "account_id must be the GUID of a customer (see search_accounts)");
     filter = `ID eq guid'${id}'`;
   } else if (args.account_code !== undefined && args.account_code !== null && args.account_code !== "") {
     const code = String(args.account_code).trim();
@@ -71,6 +71,7 @@ export function lineOut(l: Row) {
   };
 }
 
+/** De kop van een factuur, met de klant als id: zonder naam en opmerkingen. */
 export function headerOut(h: Row) {
   const total = num(h.AmountFC);
   const excl = num(h.AmountFCExclVat);
@@ -87,14 +88,12 @@ export function headerOut(h: Row) {
     status_description: h.StatusDescription ?? null,
     payment_status: h.StarterSalesInvoiceStatusDescription ?? null,
     journal: h.Journal ?? null,
-    customer: { id: h.InvoiceTo ?? null, name: h.InvoiceToName ?? null },
-    ordered_by: { id: h.OrderedBy ?? null, name: h.OrderedByName ?? null },
+    customer: { id: h.InvoiceTo ?? null },
+    ordered_by: { id: h.OrderedBy ?? null },
     currency: h.Currency ?? null,
     payment_condition: h.PaymentCondition ?? null,
     payment_condition_description: h.PaymentConditionDescription ?? null,
-    description: h.Description ?? null,
     your_ref: h.YourRef ?? null,
-    remarks: h.Remarks ?? null,
     total_excl_vat: excl ? money(excl) : null,
     vat_amount: vat ? money(vat) : null,
     total_incl_vat: total ? money(total) : null,

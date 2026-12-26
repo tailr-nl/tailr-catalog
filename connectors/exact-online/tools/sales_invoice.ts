@@ -23,7 +23,7 @@ export default async function getSalesInvoice(
     const account = await findAccount(ctx, args);
     // Laatste factuur van de klant: hoogste factuurdatum, daarna hoogste nummer. Concepten zonder nummer tellen mee.
     const r = await collect(ctx, "salesinvoice/SalesInvoices", INVOICE_FIELDS, `InvoiceTo eq guid'${String(account.ID).toLowerCase()}' and Type eq 8020`, { maxRows: 2000, maxPages: 40 });
-    if (r.items.length === 0) ctx.fail("not_found", `No sales invoices for customer ${account.Code} ${account.Name ?? ""}`.trim());
+    if (r.items.length === 0) ctx.fail("not_found", `No sales invoices for customer ${account.Code}`);
     const sorted = [...r.items].sort((a, b) => {
       const da = String(a.InvoiceDate ?? ""), db = String(b.InvoiceDate ?? "");
       const ta = Number(/\d+/.exec(da)?.[0] ?? 0), tb = Number(/\d+/.exec(db)?.[0] ?? 0);
@@ -42,10 +42,18 @@ export default async function getSalesInvoice(
     if (!weeks) ctx.fail("invalid_input", "weeks_for_month must be YYYY-MM");
   }
 
+  const h = full!.header;
   return {
     division: await divisionInfo(ctx),
     picked_by: picked!,
-    invoice: { ...headerOut(full!.header), exact_url: salesInvoiceUrl(ctx, String(full!.header.InvoiceID ?? "")) },
+    invoice: {
+      ...headerOut(h),
+      customer: { id: h.InvoiceTo ?? null, name: h.InvoiceToName ?? null },
+      ordered_by: { id: h.OrderedBy ?? null, name: h.OrderedByName ?? null },
+      description: h.Description ?? null,
+      remarks: h.Remarks ?? null,
+      exact_url: salesInvoiceUrl(ctx, String(h.InvoiceID ?? "")),
+    },
     invoices_to_process_url: salesInvoicesToProcessUrl(ctx),
     lines: full!.lines.map(lineOut),
     lines_complete: full!.complete,

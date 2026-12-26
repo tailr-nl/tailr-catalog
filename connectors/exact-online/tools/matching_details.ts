@@ -18,14 +18,14 @@ const MATCH_STATUS: Record<number, string> = { 20: "open", 30: "selected", 40: "
 const GL_MATCHING_UNKNOWN = "exact_rest_api_does_not_expose_gl_account_matching";
 const MAX_INVOICES = 20;
 const OPEN_STATUSES = new Set([20, 30, 40]);
-const ITEM_FIELDS = ["ID", "EntryID", "AccountCode", "AccountName", "AmountDC", "AmountFC", "Currency", "Description", "EntryNumber", "EntryDate", "InvoiceNumber", "InvoiceDate", "DueDate", "Journal", "Status", "EndDate", "EndYear", "EndPeriod", "GLAccountCode", "PaymentReference", "YourRef", "TransactionAmountDC", "TransactionEntryID", "TransactionID", "TransactionType"];
+const ITEM_FIELDS = ["ID", "EntryID", "AccountCode", "AmountDC", "AmountFC", "Currency", "EntryNumber", "EntryDate", "InvoiceNumber", "InvoiceDate", "DueDate", "Journal", "Status", "EndDate", "EndYear", "EndPeriod", "GLAccountCode", "YourRef", "TransactionAmountDC", "TransactionEntryID", "TransactionID", "TransactionType"];
 const RECEIVABLE_FIELDS = [...ITEM_FIELDS, "IsFullyPaid", "LastPaymentDate"];
 
 function itemView(kind: string, row: Row) {
   return {
     kind, ID: row.ID, EntryID: row.EntryID, TransactionEntryID: row.TransactionEntryID, Journal: row.Journal, EntryNumber: row.EntryNumber,
-    InvoiceNumber: row.InvoiceNumber, YourRef: row.YourRef, AccountCode: String(row.AccountCode ?? "").trim() || null, AccountName: row.AccountName,
-    GLAccountCode: row.GLAccountCode, Description: row.Description, TransactionType: row.TransactionType,
+    InvoiceNumber: row.InvoiceNumber, YourRef: row.YourRef, AccountCode: String(row.AccountCode ?? "").trim() || null,
+    GLAccountCode: row.GLAccountCode, TransactionType: row.TransactionType,
     Status: row.Status, status_label: MATCH_STATUS[row.Status] ?? "unknown", IsFullyPaid: row.IsFullyPaid ?? null,
     end_date: exactDate(row.EndDate), last_payment_date: exactDate(row.LastPaymentDate),
     transaction_amount_dc: money(amount(row.TransactionAmountDC ?? 0)),
@@ -66,7 +66,7 @@ function invoiceMatching(number: number, items: Item[], lines: Row[]) {
   return {
     invoice_number: number,
     kind: kinds.length === 1 ? kinds[0] : kinds,
-    account: { code: items[0]!.AccountCode, name: items[0]!.AccountName },
+    account: { code: items[0]!.AccountCode },
     gl_accounts: [...accounts].sort(),
     your_ref: items.find((i) => i.YourRef)?.YourRef ?? null,
     matching_status: status,
@@ -93,7 +93,7 @@ function entryItemView(item: Item, followed: Set<number>) {
   return { ...item, linked_to_invoice_number: hasInvoice, entry_item_status: status, entry_item_status_source: "exact_outstanding_item_status", also_under_invoices: hasInvoice && followed.has(item.InvoiceNumber) };
 }
 
-const OPEN_LIST_FIELDS = ["HID", "AccountCode", "AccountName", "Amount", "CurrencyCode", "Description", "DueDate", "EntryNumber", "InvoiceDate", "InvoiceNumber", "JournalCode", "JournalDescription", "YourRef"];
+const OPEN_LIST_FIELDS = ["HID", "AccountCode", "Amount", "CurrencyCode", "DueDate", "EntryNumber", "InvoiceDate", "InvoiceNumber", "JournalCode", "JournalDescription", "YourRef"];
 
 /** Regels van één boeking uit een openpostlijst. Het filter gaat naar Exact én wordt hier toegepast. */
 async function openListRows(ctx: any, resource: string, entryNumber: number, journalCode: string | undefined, note: (r: { complete: boolean; incompleteReason: string | null }) => void): Promise<Row[]> {
@@ -114,8 +114,8 @@ function openListView(kind: "payable" | "receivable", row: Row) {
   const hasInvoice = Number.isInteger(row.InvoiceNumber) && row.InvoiceNumber > 0;
   return {
     kind, EntryNumber: row.EntryNumber, JournalCode: typeof row.JournalCode === "string" ? row.JournalCode.trim() : null, JournalDescription: row.JournalDescription ?? null,
-    InvoiceNumber: hasInvoice ? row.InvoiceNumber : null, YourRef: row.YourRef ?? null, AccountCode: String(row.AccountCode ?? "").trim() || null, AccountName: row.AccountName ?? null,
-    Description: row.Description ?? null, date: exactDate(row.InvoiceDate), due_date: exactDate(row.DueDate),
+    InvoiceNumber: hasInvoice ? row.InvoiceNumber : null, YourRef: row.YourRef ?? null, AccountCode: String(row.AccountCode ?? "").trim() || null,
+    date: exactDate(row.InvoiceDate), due_date: exactDate(row.DueDate),
     open_amount_as_listed: money(amount(row.Amount ?? 0)), Currency: row.CurrencyCode ?? null,
     linked_to_invoice_number: hasInvoice, entry_item_status: hasInvoice ? "open" : "open_not_linked_to_invoice",
     entry_item_status_source: kind === "payable" ? "exact_payables_list" : "exact_receivables_list",
