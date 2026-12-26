@@ -82,7 +82,7 @@ export function register(api: PluginApi) {
   "Have your AI build a dashboard": "Een dashboard laten maken",
   "Ask your connected AI tool to build and save a dashboard. It appears here for you to review before opening.": "Vraag je verbonden AI-tool een dashboard te bouwen en op te slaan. Het verschijnt hier om te controleren voordat je het opent.",
   "Functions this dashboard may use": "Functies die dit dashboard mag gebruiken",
-  "Only confirm a dashboard you asked for. It runs in a sandbox with your permissions and cannot send data outside Tailr Core.": "Bevestig alleen een dashboard dat je zelf hebt gevraagd. Het draait afgeschermd met jouw rechten en kan geen gegevens buiten Tailr Core versturen.",
+  "Only confirm a dashboard you asked for. It runs in a sandbox with your permissions. The sandbox blocks the usual ways to send data out, but not every one.": "Bevestig alleen een dashboard dat je zelf hebt gevraagd. Het draait afgeschermd met jouw rechten. De afscherming blokkeert de gewone manieren om gegevens te versturen, maar niet elke manier.",
   "Preview without data": "Voorbeeld zonder gegevens",
   "View code": "Code bekijken",
   "Dashboard confirmed": "Dashboard bevestigd",

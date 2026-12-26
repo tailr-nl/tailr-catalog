@@ -6,13 +6,13 @@
       "nl": "Stel aanvullende logging naar een bestand, webhook of syslog in via Extra logging."
     },
     "whatsNew": {
-      "en": "Additional logging and user feedback can now be collected.",
-      "nl": "Je kunt nu aanvullende logs en feedback van gebruikers verzamelen."
+      "en": "The webhook address is now checked: redirects are not followed, and an internal address only works if the server administrator lists it in OUTBOUND_ALLOWED_HOSTS. If you use an internal log server, add it there before you update.",
+      "nl": "Het adres van de webhook wordt nu gecontroleerd: een doorverwijzing wordt niet gevolgd, en een intern adres werkt alleen als de serverbeheerder het in OUTBOUND_ALLOWED_HOSTS zet. Gebruik je een interne logserver, zet die er dan op vóór je bijwerkt."
     }
   },
   "$schema": "../../schemas/plugin.json",
   "id": "extra-logging",
-  "version": "1.3.2",
+  "version": "1.4.0",
   "api": "1.8",
   "title": {
     "en": "Extra logging",

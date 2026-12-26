@@ -6,7 +6,7 @@ Medewerkers laten hun AI-tool (bijvoorbeeld Claude.ai, zonder iets te installere
 
 1. De AI bouwt een HTML-pagina en bewaart hem met `dashboards__save`, met in `uses` de functies die de pagina aanroept.
 2. Het dashboard staat in *Mijn dashboards* bij **Te bevestigen**. De medewerker ziet welke functies het gebruikt, kan de code en een voorbeeld zonder data bekijken, en bevestigt (alleen in de beheeromgeving, niet via de AI).
-3. Daarna opent hij het onder *Mijn dashboards*. Het draait in het afgeschermde frame van Tailr Core: geen netwerk, geen cookies, geen toegang tot de beheeromgeving. Data komt alleen via `tailr.call(...)`, alleen voor functies uit `uses`, en met de rechten van de kijker.
+3. Daarna opent hij het onder *Mijn dashboards*. Het draait in het afgeschermde frame van Tailr Core: geen gewone netwerkverzoeken, geen cookies, geen toegang tot de beheeromgeving. Helemaal waterdicht is een browserframe niet: bevestig alleen een dashboard dat je zelf hebt gevraagd. Data komt alleen via `tailr.call(...)`, alleen voor functies uit `uses`, en met de rechten van de kijker.
 4. Een nieuwe versie (de AI slaat met dezelfde naam opnieuw op) is ook eerst te bevestigen. Oudere bevestigde versies kun je terugzetten. Dashboards kun je uitzetten en verwijderen.
 
 ## Instellen

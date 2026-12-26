@@ -12,6 +12,7 @@ import { createHmac } from "node:crypto";
 import { createSocket } from "node:dgram";
 import { hostname } from "node:os";
 import type { PluginApi } from "@tailr/plugin";
+import { post } from "./outbound.ts";
 
 /**
  * Sinds 1.3.0 (plugin-API 1.8) staan de instellingen op de instellingenpagina van de kern
@@ -112,7 +113,7 @@ export function register(api: PluginApi) {
         name: "webhookUrl",
         type: "text",
         label: { en: "Webhook", nl: "Webhook" },
-        description: { en: "Every line as a POST with JSON, to an http or https address.", nl: "Elke regel als POST met JSON, naar een http- of https-adres." },
+        description: { en: "Every line as a POST with JSON, to an http or https address. Redirects are not followed. An internal address only works if the server administrator lists it in OUTBOUND_ALLOWED_HOSTS.", nl: "Elke regel als POST met JSON, naar een http- of https-adres. Een doorverwijzing wordt niet gevolgd. Een intern adres werkt alleen als de serverbeheerder het in OUTBOUND_ALLOWED_HOSTS zet." },
         placeholder: "https://logs.example.nl/tailr",
         maxLength: 1000,
         group: where,
@@ -184,9 +185,10 @@ export function register(api: PluginApi) {
       const headers: Record<string, string> = { "content-type": "application/json", "user-agent": "TailrCore-ExtraLogging/1.0" };
       if (cfg.webhookSecret) headers["x-tailr-signature"] = `sha256=${createHmac("sha256", cfg.webhookSecret).update(line).digest("hex")}`;
       jobs.push(
-        fetch(cfg.webhookUrl, { method: "POST", headers, body: line, signal: AbortSignal.timeout(5_000) })
-          .then((r) => {
-            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        post(cfg.webhookUrl, headers, line, 5_000)
+          .then((status) => {
+            if (status >= 300 && status < 400) throw new Error(`HTTP ${status}: the address redirects, set the final address`);
+            if (status < 200 || status >= 400) throw new Error(`HTTP ${status}`);
             done.push("webhook");
           })
           .catch((e) => fail("webhook", e)),

@@ -7,14 +7,15 @@ const PIET = { ...JOEP, id: "u_piet", name: "Piet", email: "piet@example.nl" };
 const CATALOG = [{ id: "winkel", vars: [{ name: "SHOP", secret: false }, { name: "API_KEY", secret: true }] }];
 const HOUR = 3_600_000;
 
-function setup(answer: (body: any, n: number) => { status: number; data: unknown }, settings: Record<string, unknown> = { scope: "always" }) {
+function setup(answer: (body: any, n: number) => { status: number; data: unknown }, settings: Record<string, unknown> = { scope: "always" }, reads: Record<string, unknown> = {}) {
   const calls: any[] = [], mails: string[] = [], logs: string[] = [], items = new Map<string, any>();
+  const grants = new Map<string, number>();
   const hooks: any = { on: {}, slots: {}, routes: {} };
   const log = (...args: unknown[]) => void logs.push(args.map(String).join(" "));
   register({
     publicUrl: "https://core.example.nl",
     migrate() {}, nav() {}, texts() {},
-    db: { all: () => [], get: () => undefined, run() {} },
+    db: { all: () => [], get: (_: string, user: string, adapter: string) => (grants.get(`${user}|${adapter}`) ?? 0) > Date.now() ? { request_id: "x" } : undefined, run: (sql: string, ...a: any[]) => { if (/_grants/.test(sql)) grants.set(`${a[0]}|${a[1]}`, Date.parse(a[3])); } },
     settings: { get: (k: string) => settings[k], set() {}, remove() {}, define() {} },
     log: { info: log, warn: log, error: log },
     users: { list: () => [{ ...JOEP, disabled: false }, { ...PIET, disabled: false }], mailEnabled: () => true },
@@ -30,7 +31,7 @@ function setup(answer: (body: any, n: number) => { status: number; data: unknown
     },
     // Zoals de kern: ook een aanroep van de plugin zelf gaat langs de guard
     adminFetch: async (userId: string, method: string, path: string, body: any) => {
-      if (method === "GET") return { status: 200, data: CATALOG };
+      if (method === "GET") return reads[path] ? { status: 200, data: reads[path] } : path === "/api/admin/catalog" ? { status: 200, data: CATALOG } : { status: 404, data: { error: "Not found" } };
       const denied = await hooks.guard({ principal: { ...JOEP, id: userId, via: "internal" }, method, path, body });
       if (denied) return { status: 403, data: { error: denied.deny } };
       calls.push({ userId, method, path, body });
@@ -42,8 +43,8 @@ function setup(answer: (body: any, n: number) => { status: number; data: unknown
     return hooks.routes[route](c);
   };
   return {
-    calls, mails, logs, items, hooks,
-    ask: (path: string, body: unknown, principal: any = JOEP) => hooks.guard({ principal, method: "POST", path, body }),
+    calls, mails, logs, items, hooks, grants,
+    ask: (path: string, body: unknown, principal: any = JOEP, method = "POST") => hooks.guard({ principal, method, path, body }),
     confirm: (id: string, approver: any = PIET) => hooks.decide(items.get(id), "confirm", approver),
     open: (principal: any, id: string) => request("POST /unfinished/:id/open", principal, id),
     status: (principal: any) => request("GET /status", principal),
@@ -222,4 +223,128 @@ const BODY = { adapterId: "winkel", slug: "winkel", name: "Winkel", expectedRevi
   await t.ask("/api/admin/connections", BODY, { ...JOEP, via: "internal" });
   assert.ok((await t.confirm("pp_1")).grantedUntil);
   assert.equal(t.calls.length, 0);
+}
+
+// De goedkeurder ziet de connector die Tailr Core echt gebruikt, met alles wat hij doet.
+const AI = { ...JOEP, via: "internal" };
+const OWN = {
+  id: "eigen", name: "Eigen", version: "1.0.0", type: "rest", baseUrl: "https://api.example.nl", hosts: ["cdn.example.nl"], auth: { type: "oauth2", tokenUrl: "https://login.example.nl/token" },
+  tools: Array.from({ length: 60 }, (_, i) => ({ name: `f${i}`, level: "read", path: `/f${i}` })), scripts: [{ name: "code", level: "write", requests: [{ method: "POST", path: "/orders" }] }],
+  webhooks: [{ name: "berichten" }], files: { "tools/x.ts": "abc", "context.md": "Uitleg voor de AI ".repeat(100) }, iets: 1,
+};
+{
+  const t = setup(() => link("tok"), { scope: "ai" });
+  // "adapter" in een opslagverzoek negeert Tailr Core: de kaart gaat over de connector zelf
+  await t.ask("/api/admin/adapters", { ...OWN, adapter: { id: "winkel", name: "Winkel" }, connect: { slug: "eigen", values: { SHOP: "geheim-adres" } } }, AI);
+  const d = t.items.get("pp_1").details;
+  assert.deepEqual([d.Connector, d["Connector name / Naam connector"], d["Version / Versie"], d["Address / Adres"]], ["eigen", "Eigen", "1.0.0", "https://api.example.nl"]);
+  assert.deepEqual(d["Functions with code / Functies met code"], ["code (write), POST /orders"]);
+  assert.deepEqual(d.Webhooks, ["berichten"]);
+  assert.deepEqual(d["Unknown parts / Onbekende onderdelen"], ["iets", "adapter"]);
+  assert.ok(d["Sign-in / Inloggen"].includes("https://login.example.nl/token") && d["Files (characters) / Bestanden (tekens)"].includes("tools/x.ts (3)"));
+  assert.match(d["Connect / Koppelen"], /ook een koppeling/);
+  assert.deepEqual([d["Short name / Korte naam"], d["Settings / Instellingen"]], ["eigen", ["SHOP"]]);
+  assert.doesNotMatch(JSON.stringify(d), /geheim-adres/);
+  // Binnen de grenzen van Tailr Core, en wat wegvalt wordt genoemd
+  assert.equal(d["Functions / Functies"].length, 50);
+  assert.match(d["Functions / Functies"][49], /and 11 more .* en nog 11/);
+  for (const v of Object.values<any>(d)) assert.ok(Array.isArray(v) ? v.length <= 50 && v.every((x) => x.length <= 300) : v.length <= 1000);
+}
+
+// Ook welke andere koppelingen en functies de code gebruikt, en de SQL van een databaseconnector.
+{
+  const t = setup(() => link("tok"), { scope: "ai" });
+  await t.ask("/api/admin/adapters", { ...OWN, requires: [{ alias: "boeken", adapter: "exact-online" }], scripts: [{ name: "code", level: "write", uses: ["boeken.create_entry", "f1"], requests: [] }, { name: "los", level: "read", uses: [] }] }, AI);
+  const d = t.items.get("pp_1").details;
+  assert.deepEqual(d["Code calls / Code roept aan"], ["code: boeken.create_entry, f1"]);
+  assert.deepEqual(d["Needs connections / Heeft koppelingen nodig"], ["boeken: exact-online"]);
+  assert.equal(d.SQL, undefined);
+  await t.ask("/api/admin/adapters", { id: "db", name: "DB", type: "database", tools: [
+    { name: "lang", level: "read", sql: `SELECT '${"x".repeat(5000)}'` },
+    { name: "orders", level: "write", sql: `UPDATE orders\n  SET note = '${"y".repeat(300)}'\n  WHERE id = :id` },
+  ] }, AI);
+  const { SQL } = t.items.get("pp_2").details;
+  assert.equal(SQL.length, 7);
+  assert.match(SQL[4], /lang: 50\d\d characters/);
+  assert.match(SQL.slice(5).join(""), /^orders: UPDATE orders ⏎ SET note = 'y{300}' ⏎ WHERE id = :id$/);
+}
+
+// Een toestemming geldt voor de connector uit de catalogus, niet voor een meegestuurde met hetzelfde id.
+{
+  const t = setup(() => link("tok"), { scope: "ai" }, { "/api/admin/adapters/winkel": { id: "winkel", name: "Winkel", version: "2.0.0", baseUrl: "https://winkel.example.nl" } });
+  const body = { adapterId: "winkel", slug: "winkel", name: "Winkel" };
+  await t.ask("/api/admin/connections", body, AI);
+  assert.equal(t.items.get("pp_1").details["Address / Adres"], "https://winkel.example.nl");
+  await t.confirm("pp_1");
+  assert.equal(await t.ask("/api/admin/connections", body, AI), undefined);
+  assert.equal(await t.ask("/api/admin/setup-guides", { adapterId: "winkel" }, AI), undefined);
+  const own = { ...body, adapter: { ...OWN, id: "winkel" } };
+  assert.equal((await t.ask("/api/admin/connections", own, AI)).code, "approval_required");
+  assert.match(t.items.get("pp_2").details["Origin / Herkomst"], /niet uit de catalogus/);
+  assert.equal(t.items.get("pp_2").details["Address / Adres"], OWN.baseUrl);
+  await t.confirm("pp_2");
+  assert.equal(await t.ask("/api/admin/connections", own, AI), undefined);
+  assert.equal((await t.ask("/api/admin/connections", { ...own, adapter: { ...own.adapter, baseUrl: "https://anders.example.nl" } }, AI)).code, "approval_required");
+}
+
+// Een stappenplan gaat door zolang de toestemming geldt; daarna eerst opnieuw vragen.
+{
+  const t = setup(() => link("tok"), { scope: "ai" }, {
+    "/api/admin/setup-guides/sg_1": { guideId: "sg_1", connection: { adapterId: "winkel", id: null } },
+    "/api/admin/setup-guides/sg_2": { guideId: "sg_2", connection: { adapterId: "winkel", id: "con_1" } },
+  });
+  const next = (id: string, principal: any = AI) => t.ask(`/api/admin/setup-guides/${id}/next`, { done: true }, principal);
+  assert.equal((await next("sg_1")).code, "approval_required");
+  await t.confirm("pp_1");
+  assert.equal(await next("sg_1"), undefined);
+  t.grants.set("u_joep|winkel", Date.now() - 1);
+  assert.equal((await t.ask("/api/admin/setup-guides/sg_1/resume", {}, AI)).code, "approval_required");
+  assert.equal(await next("sg_2"), undefined); // de koppeling bestaat al
+  assert.equal(await next("sg_1", JOEP), undefined);
+}
+
+// Bijwerken, een bron wijzigen en een zipbestand.
+{
+  const t = setup((body) => ({ status: 200, data: { ok: true, body } }), { scope: "ai" }, { "/api/admin/catalog/updates": { connectors: [{ id: "con_1", moduleId: "winkel", name: "Mijn winkel", from: "1.0.0", to: "2.0.0", changes: ["Nieuwe host"] }] } });
+  await t.ask("/api/admin/connections/con_1/update-adapter", { expectedRevision: "r2" }, AI);
+  const d = t.items.get("pp_1").details;
+  assert.deepEqual([d["Connection / Koppeling"], d["Name / Naam"], d["Current version / Huidige versie"], d["New version / Nieuwe versie"], d["What changes / Wat verandert"]], ["con_1", "Mijn winkel", "1.0.0", "2.0.0", ["Nieuwe host"]]);
+  await t.ask("/api/admin/sources", { name: "Bron", repo: "a/b", url: "https://git.example.nl/x.git", ref: "dev", path: "map" }, AI);
+  const s = t.items.get("pp_2").details;
+  assert.deepEqual([s.Repo, s["Branch or tag / Branch of tag"], s["Folder / Map"]], ["https://git.example.nl/x.git", "dev", "map"]);
+  const patch = (body: unknown) => t.ask("/api/admin/sources/src_1", body, AI, "PATCH");
+  assert.equal(await patch({ enabled: false, name: "Nieuw" }), undefined);
+  assert.equal((await patch({ url: "https://git.example.nl/y.git" })).code, "approval_required");
+  await t.confirm("pp_3");
+  assert.equal(t.calls.at(-1).method, "PATCH");
+  assert.match((await t.ask("/api/admin/adapters/upload", undefined, AI)).deny, /zip/);
+  assert.equal(await t.ask("/api/admin/adapters/upload", undefined, JOEP), undefined);
+}
+
+// Een connector met connect: de kaart noemt ook de koppeling die erbij komt en welke bestaande koppelingen die gebruikt.
+{
+  const t = setup(() => link("tok-c"), { scope: "ai" }, { "/api/admin/connections": [{ id: "con_1", name: "Boekhouding", slug: "boekhouding", adapterId: "exact" }] });
+  const body = { ...OWN, vars: [{ name: "SHOP", secret: false }], slug: "genegeerd", connect: { slug: "eigen-2", name: "Eigen winkel", values: { SHOP: "waarde-uit-verzoek" }, bindings: { boeken: "con_1", anders: "con_9" } } };
+  const denied = await t.ask("/api/admin/adapters", body, AI);
+  assert.match(denied.deny, /the user finishes the connection/);
+  const item = t.items.get("pp_1"), d = item.details;
+  assert.deepEqual(item.title, { nl: "Connector opslaan en koppelen: Eigen · Eigen winkel", en: "Save connector and connect: Eigen · Eigen winkel" });
+  assert.match(item.summary.en, /connector and the connection are made together/);
+  assert.match(item.summary.nl, /connector en de koppeling ontstaan samen/);
+  assert.equal(d["Name / Naam"], "Eigen winkel");
+  assert.equal(Object.keys(d)[0], "Connect / Koppelen");
+  assert.equal(d["Short name / Korte naam"], "eigen-2");
+  assert.deepEqual(d["Uses connection / Gebruikt koppeling"], ["boeken: Boekhouding (boekhouding)", "anders: con_9 (unknown / onbekend)"]);
+  assert.doesNotMatch(JSON.stringify(item.details), /waarde-uit-verzoek/);
+  // Het hele verzoek gaat ongewijzigd door, en alleen de aanvrager krijgt de knop
+  assert.equal((await t.confirm("pp_1")).finishedBy, "Joep");
+  assert.deepEqual(t.calls[0].body, body);
+  assert.equal((await t.open(JOEP, "pp_1")).body.href, "/complete-connection?token=tok-c");
+  // Zonder connect blijft het alleen opslaan
+  await t.ask("/api/admin/adapters", OWN, AI);
+  assert.equal(t.items.get("pp_2").title.en, "Save connector: Eigen");
+  assert.equal(t.items.get("pp_2").details["Connect / Koppelen"], undefined);
+  // Een gewone koppeling toont haar bindingen ook
+  await t.ask("/api/admin/connections", { adapterId: "winkel", slug: "winkel", name: "Winkel", bindings: { boeken: "con_1" } }, AI);
+  assert.deepEqual(t.items.get("pp_3").details["Uses connection / Gebruikt koppeling"], ["boeken: Boekhouding (boekhouding)"]);
 }

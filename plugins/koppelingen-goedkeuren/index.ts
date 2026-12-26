@@ -28,7 +28,7 @@
 import { createHash } from "node:crypto";
 import type { PluginApi, PluginPrincipal, SlotContent } from "@tailr/plugin";
 
-type Kind = "connection" | "connector" | "connector-update" | "source" | "setup";
+type Kind = "connection" | "connector" | "connector-connect" | "connector-update" | "source" | "source-update" | "setup";
 
 interface Config {
   /** "ai": alleen wat via de AI komt; "always": ook de beheeromgeving */
@@ -43,15 +43,19 @@ const SETUP_GRANT_HOURS = 24;
 const LABEL: Record<Kind, string> = {
   connection: "Nieuwe koppeling",
   connector: "Connector opslaan",
+  "connector-connect": "Connector opslaan en koppelen",
   "connector-update": "Connector bijwerken",
   source: "Git-bron toevoegen",
+  "source-update": "Git-bron wijzigen",
   setup: "Koppeling opzetten (stappenplan)",
 };
 const LABEL_EN: Record<Kind, string> = {
   connection: "New connection",
   connector: "Save connector",
+  "connector-connect": "Save connector and connect",
   "connector-update": "Update connector",
   source: "Add Git source",
+  "source-update": "Change Git source",
   setup: "Set up connection (guide)",
 };
 
@@ -81,54 +85,138 @@ const TEXTS_NL: Record<string, string> = {
   "(possible until {date})": "(kan tot {date})",
 };
 
+type Obj = Record<string, unknown>;
+const obj = (value: unknown): Obj => (value && typeof value === "object" && !Array.isArray(value) ? (value as Obj) : {});
+const objects = (value: unknown): Obj[] => (Array.isArray(value) ? value.map(obj) : []);
+
+const UPLOAD = "/api/admin/adapters/upload";
+/** Verder met een stappenplan: dat maakt nieuwe invullinks */
+const GUIDE_STEP = /^\/api\/admin\/setup-guides\/([^/]+)\/(?:next|resume)$/;
+
 /** Welke beheeracties bewaakt worden */
-function classify(method: string, path: string): Kind | undefined {
+function classify(method: string, path: string, body: unknown): Kind | undefined {
+  // Een bron die ergens anders heen gaat wijzen, is in feite een nieuwe bron
+  if (method === "PATCH" && /^\/api\/admin\/sources\/[^/]+$/.test(path)) return ["url", "ref", "path"].some((key) => obj(body)[key] !== undefined) ? "source-update" : undefined;
   if (method !== "POST") return undefined;
   if (path === "/api/admin/connections") return "connection";
-  if (path === "/api/admin/adapters") return "connector";
+  // Met connect maakt Tailr Core ook een koppeling, via een invullink
+  if (path === "/api/admin/adapters") return obj(body).connect !== undefined ? "connector-connect" : "connector";
   if (/^\/api\/admin\/connections\/[^/]+\/update-adapter$/.test(path)) return "connector-update";
   if (path === "/api/admin/sources") return "source";
   if (path === "/api/admin/setup-guides") return "setup";
   return undefined;
 }
 
-/** Wat de goedkeurder te zien krijgt; nooit de waarden van instellingen of tokens. */
-function summarize(kind: Kind, body: Record<string, unknown> | undefined, path: string): Record<string, unknown> {
+/** Onderdelen van een connector die hieronder apart staan of niets doen */
+const KNOWN = new Set("$schema auth baseUrl category context description files headers homepage hosts id inbox limits maturity minCore name presentation readme requires scripts setup tools type url variantOf variantTitle vars version webhooks connect".split(" "));
+
+/** De SQL van een functie, in stukken die op de kaart passen; hooguit vier per functie, zodat een lange de rest niet verdringt */
+function sqlRows(tool: Obj): string[] {
+  const text = `${tool.name}: ${String(tool.sql).trim().replace(/\s*\n\s*/g, " ⏎ ")}`;
+  const parts = text.match(/.{1,240}/gsu) ?? [];
+  return parts.length > 4 ? [...parts.slice(0, 4), `… ${tool.name}: ${text.length} characters / tekens`] : parts;
+}
+
+/** Wat een connector is en mag doen, uit de connector zelf */
+function describe(adapter: Obj): Obj {
+  const out: Obj = {};
+  if (adapter.id) out.adapterId = adapter.id;
+  if (adapter.name) out.adapterName = adapter.name;
+  if (adapter.version) out.version = adapter.version;
+  if (adapter.type) out.type = adapter.type;
+  if (adapter.baseUrl ?? adapter.url) out.baseUrl = adapter.baseUrl ?? adapter.url;
+  if (Array.isArray(adapter.hosts) && adapter.hosts.length) out.hosts = adapter.hosts;
+  const auth = obj(adapter.auth);
+  const signIn = [auth.type, auth.authorizeUrl, auth.tokenUrl].filter(Boolean);
+  if (signIn.length) out.auth = signIn;
+  const label = (t: Obj) => `${t.name}${t.level ? ` (${t.level})` : ""}`;
+  const tools = objects(adapter.tools).filter((t) => t.name);
+  if (tools.length) out.tools = tools.map((t) => `${label(t)}${t.path || t.url ? ` ${t.method ?? "GET"} ${t.url ?? t.path}` : ""}`);
+  const scripts = objects(adapter.scripts).filter((t) => t.name);
+  if (scripts.length) out.scripts = scripts.map((t) => [label(t), ...objects(t.requests).map((r) => `${r.method} ${r.path}`)].join(", "));
+  const calls = scripts.filter((t) => Array.isArray(t.uses) && t.uses.length);
+  if (calls.length) out.uses = calls.map((t) => `${t.name}: ${(t.uses as unknown[]).join(", ")}`);
+  const requires = objects(adapter.requires);
+  if (requires.length) out.requires = requires.map((r) => `${r.alias}: ${r.adapter}`);
+  const sql = tools.filter((t) => t.sql);
+  if (sql.length) out.sql = sql.flatMap(sqlRows);
+  const webhooks = objects(adapter.webhooks);
+  if (webhooks.length) out.webhooks = webhooks.map((w) => String(w.name ?? "?"));
+  const files = obj(adapter.files);
+  if (Object.keys(files).length) out.files = Object.entries(files).map(([name, text]) => `${name} (${String(text).length})`);
+  const context = adapter.context ?? files["context.md"];
+  if (typeof context === "string" && context.trim()) out.context = context.trim();
+  const other = Object.keys(adapter).filter((key) => !KNOWN.has(key));
+  if (other.length) out.other = other;
+  return out;
+}
+
+/**
+ * Wat de goedkeurder te zien krijgt; nooit de waarden van instellingen of tokens. Altijd uit de velden die
+ * Tailr Core zelf gebruikt: bij een connector de body, bij een koppeling eerst de meegestuurde connector.
+ */
+function summarize(kind: Kind, body: Obj | undefined, path: string, catalog?: Obj, connections: Obj[] = []): Obj {
   const b = body ?? {};
-  const adapter = (b.adapter ?? (kind === "connector" ? b : undefined)) as Record<string, unknown> | undefined;
-  const out: Record<string, unknown> = {};
-  if (b.adapterId) out.adapterId = b.adapterId;
-  if (adapter?.id) out.adapterId = adapter.id;
-  if (adapter?.name) out.adapterName = adapter.name;
-  if (adapter?.type) out.type = adapter.type;
-  if (adapter?.baseUrl) out.baseUrl = adapter.baseUrl;
-  if (Array.isArray(adapter?.hosts)) out.hosts = adapter.hosts;
-  if (Array.isArray(adapter?.tools)) out.tools = (adapter.tools as { name?: string }[]).map((t) => t.name).filter(Boolean);
-  if (b.slug) out.slug = b.slug;
-  if (b.name && kind !== "connector") out.name = b.name;
-  if (b.vars && typeof b.vars === "object") out.vars = Object.keys(b.vars as object);
-  if (b.repo) out.repo = b.repo;
+  const saves = kind === "connector" || kind === "connector-connect";
+  const inline = saves ? b : kind === "connection" && b.adapter ? obj(b.adapter) : undefined;
+  const out: Obj = {};
+  if (kind === "connection" || kind === "setup") {
+    if (inline) out.origin = "Sent with the request itself, not from the catalog / In het verzoek zelf meegestuurd, niet uit de catalogus";
+    else if (b.adapterId) out.adapterId = b.adapterId;
+  }
+  const made: Obj = {};
+  if (kind === "connector-connect") made.connect = "Yes, a connection is made too / Ja, er komt ook een koppeling bij";
+  // De koppeling die ontstaat: bij een connector staat die in connect
+  const target = saves ? obj(b.connect) : b;
+  if (target.slug) made.slug = target.slug;
+  if (target.name) made.name = target.name;
+  const vars = Object.keys(obj(saves ? target.values : target.vars));
+  if (vars.length) made.vars = vars;
+  const bound = Object.entries(obj(target.bindings));
+  if (bound.length) made.bindings = bound.map(([alias, id]) => {
+    const found = connections.find((c) => c.id === id);
+    return `${alias}: ${found ? `${found.name} (${found.slug})` : `${id} (unknown / onbekend)`}`;
+  });
+  // Bij een connector met koppeling staat de koppeling bovenaan: onder een lange connector valt ze niet op
+  const about = inline ? describe(inline) : catalog ? describe(catalog) : {};
+  Object.assign(out, ...(kind === "connector-connect" ? [made, about] : [about, made]));
+  if (kind === "source" || kind === "source-update") {
+    if (b.url ?? b.repo) out.repo = b.url ?? b.repo;
+    if (b.ref !== undefined) out.ref = b.ref;
+    if (b.path !== undefined) out.folder = b.path;
+    if (kind === "source-update") out.sourceId = path.split("/")[4];
+  }
   if (b.token) out.token = "(filled in / ingevuld)";
   if (kind === "connector-update") out.connectionId = path.split("/")[4];
   return out;
 }
 
 /** Namen voor de beheerder in Te bevestigen; dat toont ze zonder vertaling, daarom in beide talen */
-const NAMES: Record<string, string> = { adapterId: "Connector", adapterName: "Connector name / Naam connector", type: "Type / Soort", baseUrl: "Address / Adres", hosts: "Hosts", tools: "Functions / Functies", slug: "Short name / Korte naam", name: "Name / Naam", vars: "Settings / Instellingen", repo: "Repo", token: "Token", connectionId: "Connection / Koppeling" };
-const labelled = (summary: Record<string, unknown>) => Object.fromEntries(Object.entries(summary).map(([k, v]) => [NAMES[k] ?? k, Array.isArray(v) ? v.map(String) : String(v)]));
+const NAMES: Record<string, string> = {
+  adapterId: "Connector", adapterName: "Connector name / Naam connector", origin: "Origin / Herkomst", version: "Version / Versie", type: "Type / Soort", baseUrl: "Address / Adres", hosts: "Hosts", auth: "Sign-in / Inloggen",
+  tools: "Functions / Functies", scripts: "Functions with code / Functies met code", uses: "Code calls / Code roept aan", requires: "Needs connections / Heeft koppelingen nodig", sql: "SQL", webhooks: "Webhooks", files: "Files (characters) / Bestanden (tekens)", context: "Explanation for the AI / Uitleg voor de AI",
+  other: "Unknown parts / Onbekende onderdelen", connect: "Connect / Koppelen", slug: "Short name / Korte naam", name: "Name / Naam", vars: "Settings / Instellingen", bindings: "Uses connection / Gebruikt koppeling", repo: "Repo", ref: "Branch or tag / Branch of tag", folder: "Folder / Map",
+  sourceId: "Source / Bron", token: "Token", connectionId: "Connection / Koppeling", from: "Current version / Huidige versie", to: "New version / Nieuwe versie", changes: "What changes / Wat verandert",
+};
+/** Tailr Core bewaart per veld hooguit 1000 tekens, of 50 regels van 300 tekens. Wat niet past, wordt genoemd. */
+const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 40)}… (${text.length} characters / tekens)` : text);
+const rows = (list: string[]) => (list.length > 50 ? [...list.slice(0, 49), `… and ${list.length - 49} more / en nog ${list.length - 49}`] : list).map((row) => cut(row, 300));
+const labelled = (summary: Obj) => Object.fromEntries(Object.entries(summary).map(([k, v]) => [NAMES[k] ?? k, Array.isArray(v) ? rows(v.map(String)) : cut(String(v), 1000)]));
 
 const isAi = (via: string) => via === "internal" || via === "oauth";
 /** Vooraf goedkeuren (recht voor 24 uur) in plaats van achteraf uitvoeren */
 const isGrant = (kind: Kind, via: string) => kind === "setup" || (kind === "connection" && isAi(via));
-const adapterIdOf = (body: unknown) => {
-  const b = (body ?? {}) as { adapterId?: unknown; adapter?: { id?: unknown } };
-  return String(b.adapterId ?? b.adapter?.id ?? "");
-};
 
-/** Een koppeling uit de beheeromgeving: Tailr Core geeft daarvoor na goedkeuren een invullink */
-const endsWithLink = (kind: Kind, via: string) => kind === "connection" && !isAi(via);
+/** Een koppeling uit de beheeromgeving, of een connector met connect: Tailr Core geeft daarvoor na goedkeuren een invullink */
+const endsWithLink = (kind: Kind, via: string) => kind === "connector-connect" || (kind === "connection" && !isAi(via));
 
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value ?? null)).digest("hex");
+
+/** Waar een toestemming voor geldt: een connector uit de catalogus, of precies de meegestuurde connector */
+const adapterIdOf = (body: unknown) => {
+  const b = obj(body);
+  return b.adapter ? `inline:${hash(b.adapter)}` : String(b.adapterId ?? "");
+};
 
 /** Wat versleuteld bij het item in Te bevestigen staat (de body kan tokens bevatten) */
 interface RequestData {
@@ -297,7 +385,7 @@ export function register(api: PluginApi) {
   /** Vernieuwen mag alleen met de goedgekeurde versie: vastgelegd in het verzoek, of de connector zit er zelf in. */
   const sameVersion = (u: Unfinished) => {
     const b = (u.request.body ?? {}) as { expectedRevision?: unknown; adapter?: unknown };
-    return typeof b.expectedRevision === "string" || Boolean(b.adapter) || u.kind === "connector";
+    return typeof b.expectedRevision === "string" || Boolean(b.adapter) || u.kind === "connector" || u.kind === "connector-connect";
   };
   /** Opnieuw proberen helpt niet: het verzoek klopt niet meer, of de connector is intussen gewijzigd */
   const isFinal = (status: number, data: unknown) =>
@@ -362,6 +450,11 @@ export function register(api: PluginApi) {
             en: `${requester.name} wants to set up this connection through the AI. Once confirmed, that is allowed for ${SETUP_GRANT_HOURS} hours; the requester then asks their AI tool again.`,
             nl: `${requester.name} wil via de AI deze koppeling opzetten. Na bevestigen mag dat ${SETUP_GRANT_HOURS} uur; de aanvrager vraagt zijn AI-tool dan opnieuw.`,
           }
+        : data.kind === "connector-connect"
+        ? {
+            en: `${requester.name} wants to save this connector and make a connection with it ${isAi(data.via) ? "through the AI" : "in the admin environment"}. Once confirmed, the requester gets a setup page. The connector and the connection are made together when the requester finishes that page.`,
+            nl: `${requester.name} wil ${isAi(data.via) ? "via de AI" : "in de beheeromgeving"} deze connector opslaan en er een koppeling mee maken. Na bevestigen krijgt de aanvrager een invulpagina. De connector en de koppeling ontstaan samen als de aanvrager die pagina afmaakt.`,
+          }
         : endsWithLink(data.kind, data.via)
         ? {
             en: `${requester.name} wants to make this connection in the admin environment. Once confirmed, the requester finishes it on a setup page and fills in the address and the other values there.`,
@@ -416,10 +509,34 @@ export function register(api: PluginApi) {
     await api.sendMail(data.requesterEmail, subject, text).catch((e) => api.log.warn("email to the requester failed:", e));
   }
 
+  /** De connector zoals Tailr Core hem nu heeft; lukt opzoeken niet, dan staat alleen het id in het verzoek */
+  async function fromCatalog(kind: Kind, userId: string, body: Obj): Promise<Obj | undefined> {
+    if ((kind !== "connection" && kind !== "setup") || body.adapter || typeof body.adapterId !== "string") return undefined;
+    const found = await api.adminFetch(userId, "GET", `/api/admin/adapters/${encodeURIComponent(body.adapterId)}`);
+    return found.status < 400 && obj(found.data).id === body.adapterId ? obj(found.data) : undefined;
+  }
+
+  /** De bestaande koppelingen, alleen als het verzoek er een gebruikt: de goedkeurder ziet dan de naam in plaats van het id */
+  async function connectionsFor(userId: string, body: Obj): Promise<Obj[]> {
+    if (![body.bindings, obj(body.connect).bindings].some((b) => Object.keys(obj(b)).length)) return [];
+    return objects((await api.adminFetch(userId, "GET", "/api/admin/connections")).data);
+  }
+
+  /** Welke koppeling wordt bijgewerkt, van welke naar welke versie, en wat er verandert */
+  async function updateOf(userId: string, connectionId: string): Promise<Obj> {
+    const found = await api.adminFetch(userId, "GET", "/api/admin/catalog/updates");
+    const update = objects(obj(found.data).connectors).find((u) => u.id === connectionId);
+    if (!update) return {};
+    const changes = Array.isArray(update.changes) ? update.changes.map((c) => (typeof c === "string" ? c : [...new Set([obj(c).en, obj(c).nl].filter(Boolean))].join(" / ") || JSON.stringify(c))) : [];
+    return { adapterId: update.moduleId, name: update.name, from: update.from, to: update.to, ...(changes.length ? { changes } : {}) };
+  }
+
   api.guard("admin.before", async (ctx) => {
-    const kind = classify(ctx.method, ctx.path);
-    if (!kind) return;
     const p: PluginPrincipal = ctx.principal;
+    const guide = ctx.method === "POST" ? GUIDE_STEP.exec(ctx.path)?.[1] : undefined;
+    const upload = ctx.method === "POST" && ctx.path === UPLOAD;
+    const kind = guide ? "setup" : classify(ctx.method, ctx.path, ctx.body);
+    if (!kind && !upload) return;
     // Een goedgekeurd verzoek dat de plugin nu zelf uitvoert
     const replay = replayKey(p.id, ctx.method, ctx.path, ctx.body);
     if (replaying.has(replay)) {
@@ -428,7 +545,16 @@ export function register(api: PluginApi) {
     }
     const cfg = config();
     if (cfg.scope === "ai" && !isAi(p.via)) return;
-    const body = (ctx.body && typeof ctx.body === "object" ? ctx.body : {}) as Record<string, unknown>;
+    // Een zip is hier niet te lezen: de goedkeurder zou niet weten wat hij goedkeurt
+    if (!kind) return { deny: "A connector in a zip file cannot be approved, because the approver cannot see what is in it. Save the connector itself instead (with files); that request goes to an administrator for approval.", code: "approval_required" };
+    let body = obj(ctx.body);
+    if (guide) {
+      // Verder met een stappenplan mag zolang de toestemming voor die connector geldt; daarna eerst opnieuw vragen
+      const current = await api.adminFetch(p.id, "GET", `/api/admin/setup-guides/${encodeURIComponent(guide)}`);
+      const connection = obj(obj(current.data).connection);
+      if (current.status >= 400 || !connection.adapterId || connection.id) return;
+      body = { adapterId: connection.adapterId };
+    }
     const grantMode = isGrant(kind, p.via);
 
     if (grantMode) {
@@ -442,13 +568,16 @@ export function register(api: PluginApi) {
 
     // Hetzelfde verzoek staat al open: niet nog een keer (vooraf goedkeuren: dezelfde connector)
     const key = grantMode ? `${p.id}|grant:${adapterIdOf(body)}` : `${p.id}|${ctx.method} ${ctx.path}|${hash(ctx.body)}`;
-    const summary = summarize(kind, body, ctx.path);
+    const summary = summarize(kind, body, ctx.path, await fromCatalog(kind, p.id, body), await connectionsFor(p.id, body));
+    if (kind === "connector-update") Object.assign(summary, await updateOf(p.id, String(summary.connectionId)));
     // De volledige body (met eventuele tokens) staat alleen versleuteld bij het item, en is weg na de beslissing
-    const { id, fresh } = addRequest({ id: p.id, name: p.name, email: p.email ?? null }, { kind, method: ctx.method, path: ctx.path, via: p.via, body: ctx.body ?? null, requesterEmail: p.email ?? null }, key, summary);
+    const { id, fresh } = addRequest({ id: p.id, name: p.name, email: p.email ?? null }, { kind, method: ctx.method, path: ctx.path, via: p.via, body: guide ? body : ctx.body ?? null, requesterEmail: p.email ?? null }, key, summary);
     if (fresh) api.log.info(`request ${id}: ${LABEL_EN[kind]} by ${p.name} (${p.via})`);
     return {
       deny: grantMode
         ? `Setting up this connection needs approval by an administrator first. It is waiting as request ${id} in Tailr Core under "To confirm" (${link(id)}). Tell the user; once it is approved, they can ask you again.`
+        : kind === "connector-connect"
+        ? `This connector and its connection need approval by an administrator first. They are waiting as request ${id} in Tailr Core under "To confirm" (${link(id)}). Once approved, the user finishes the connection with the button on the admin overview; do not retry.`
         : endsWithLink(kind, p.via)
         ? `This connection needs approval by an administrator first. It is waiting as request ${id} in Tailr Core under "To confirm" (${link(id)}). Once approved, you finish it yourself with the button on the admin overview.`
         : `This change needs approval by an administrator first. It is waiting as request ${id} in Tailr Core under "To confirm" (${link(id)}). Once approved, Tailr Core carries it out; do not retry.`,
@@ -475,7 +604,7 @@ export function register(api: PluginApi) {
     }
     // Uitvoeren namens de aanvrager, met dezelfde controles als altijd
     const requester = item.requester;
-    const body = endsWithLink(data.kind, data.via) ? await withoutSecrets(requester.id, data.body) : data.body;
+    const body = data.kind === "connection" ? await withoutSecrets(requester.id, data.body) : data.body;
     const result = await carryOut(requester.id, data.method, data.path, body);
     if (result.status >= 400) {
       const message = errorOf(result.data);
