@@ -87,6 +87,17 @@ Gebruik je beide voor dezelfde betalingen, dan krijg je twee gebeurtenissen per 
 - **`reference`:** je eigen ordernummer, als dat in `metadata` staat onder `order_id`, `orderId`, `order_number`, `orderNumber` of `reference`.
 - **Niet:** naam, e-mail, adres, rekening- en kaartnummer, de omschrijving, de rest van `metadata` en alle webadressen. Omschrijving en `metadata` zijn vrije tekst, dus daar kan een naam in staan. Heb je meer nodig, haal het object dan op met het id.
 
+## Overstappen naar 4.4.0
+
+- **`create_payment` en `create_capture`** vragen bevestiging als de AI ze aanroept. Een app met een eigen sleutel heeft per functie een uitdrukkelijk *Toestaan* nodig; alleen een niveau is niet genoeg. Regel dat vóór het bijwerken.
+- **`metadata` staat niet meer in lijsten** van betalingen per uitbetaling, betaallink, klant of abonnement, van abonnementen, van verkoopfacturen en van saldo-overboekingen. Ook niet in het antwoord van `update_payment`, `cancel_payment`, `update_subscription`, `cancel_subscription` en `update_sales_invoice`, en niet bij `get_webhook_event`. Een app leest het per stuk met `get_payment`, `get_subscription`, `get_sales_invoice`, `get_transfer` of `get_connect_balance_transfer`.
+- **`list_payments` houdt het ordernummer.** Van `metadata` blijven alleen de velden `bestelling`, `order`, `order_id`, `orderId`, `order_number`, `orderNumber` en `reference` over, als er een nummer of een korte code met een cijfer in staat. De andere velden lees je met `get_payment`.
+- **Omschrijvingen van overboekingen en banktransacties** staan niet meer in `list_unmatched_credit_transfers` (alleen `remittanceInformation.unstructured`), `list_business_account_transactions`, `list_draft_transfers`, `list_connect_balance_transfers`, `cancel_draft_transfer` en `get_webhook_event`. Per stuk krijgt een app ze gewoon en de AI een schuilnaam.
+- **`list_sales_invoices` is nu een code-functie** en geeft een vaste set velden: nummer, status, bedragen, data en id's. Lees in apps de facturen uit `data._embedded.invoices`; naast `data` staat `meta`. Regels, betaalgegevens, korting en `metadata` staan bij `get_sales_invoice`.
+- **`list_clients`** geeft geen e-mail, adres, KvK- en btw-nummer meer. `get_client` geeft ze aan een app, en aan de AI als schuilnaam.
+- **`get_client`, `get_subscription` en `get_connect_balance_transfer`** hebben een privacy-markering: de AI kan per functie hooguit 500 verschillende objecten per gebruiker per dag opvragen. Voor een app geldt dat maximum niet; elke inzage staat wel in het inzagelog.
+- **Niet meer in het Log:** `voucherPin`, en de invoer van `create_checkout_session` (alleen de namen van de velden). Het antwoord van die functie is gelijk gebleven. Elke aanroep staat in het inzagelog.
+
 ## Overstappen naar 4.3.0
 
 - **`create_checkout_session` is alleen voor apps (API).** Het antwoord bevat `clientAccessToken`, waarmee de browser van de klant de sessie start. `get_checkout_session` geeft dat token niet meer: bewaar het bij het aanmaken. `shipping.callbackUrl` staat in geen van beide antwoorden.
@@ -126,16 +137,16 @@ Geef bij beide functies `testmode: true` mee voor testbetalingen. Zonder die opt
 | `write` (21) | Aanmaken en wijzigen: betalingen, betaallinks, klanten, machtigingen, verkoopfacturen, captures, profielen. De meeste vragen bevestiging als de AI ze aanroept. |
 | `admin` (30) | Verwijderen en annuleren (`DELETE`), en alles waarbij geld weggaat zonder dat de klant zelf betaalt: `create_refund`, `create_customer_payment`, `create_subscription`, `update_subscription`, `create_transfer`, `create_draft_transfer`, `create_payout`, `create_connect_balance_transfer`, `create_payment_route`, `return_unmatched_credit_transfer`, `release_authorization`. Ook webhooks maken en wijzigen, en koppelcodes van terminals. |
 
-Let op: `create_payment` met `sequenceType: recurring` en een machtiging schrijft meteen af. Wil je dat niet op niveau `write`, zet de functie dan met een uitzondering op beheer, of uit.
+Let op: `create_payment` met `sequenceType: recurring` en een machtiging schrijft meteen af. Voor de AI vraagt de functie altijd bevestiging. Wil je dat ook voor apps, of wil je de functie niet op niveau `write`, stel dat dan per functie in.
 
 ## Persoonsgegevens
 
 De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens: de beheerder kan per installatie alleen strenger maken.
 
-- **Lijsten geven geen persoonsgegevens.** In lijsten van betalingen, klanten, machtigingen, verkoopfacturen, betaallinks, niet-gekoppelde overboekingen, transacties en conceptoverboekingen zijn naam, e-mail, rekeningnummer (IBAN), kaarthouder en adressen weggelaten (`transform.exclude`). Dat geldt ook voor betalingen die met `embed=payment` meekomen bij captures, terugbetalingen en chargebacks, en voor het object bij een webhookgebeurtenis.
-- **Opzoeken gaat één tegelijk**, met `privacy`: `get_payment`, `get_customer`, `get_mandate`, `get_sales_invoice`, `get_unmatched_credit_transfer`, `get_business_account_transaction`, `get_transfer`, `get_draft_transfer`, `get_payment_refund`, `get_capture`, `get_payment_chargeback` en `get_checkout_session`. Bij de laatste vier gaat het om het vrije veld `metadata`. De AI krijgt alleen de velden in `sensitivity`, met schuilnamen en een plafond per dag. Een app krijgt het hele antwoord. Elke inzage staat in het inzagelog.
+- **Lijsten geven geen persoonsgegevens.** In lijsten van betalingen, klanten, machtigingen, verkoopfacturen, betaallinks, niet-gekoppelde overboekingen, transacties en conceptoverboekingen zijn naam, e-mail, rekeningnummer (IBAN), kaarthouder en adressen weggelaten (`transform.exclude`). Dat geldt ook voor betalingen die met `embed=payment` meekomen bij captures, terugbetalingen en chargebacks, en voor het object bij een webhookgebeurtenis. Ook vrije tekst ontbreekt daar: `metadata` (bij `list_payments` blijft het ordernummer over) en de omschrijving van overboekingen en banktransacties.
+- **Opzoeken gaat één tegelijk**, met `privacy`: `get_payment`, `get_customer`, `get_mandate`, `get_sales_invoice`, `get_unmatched_credit_transfer`, `get_business_account_transaction`, `get_transfer`, `get_draft_transfer`, `get_payment_refund`, `get_capture`, `get_payment_chargeback`, `get_checkout_session`, `get_subscription`, `get_connect_balance_transfer` en `get_client`. Bij de meeste van de laatste zeven gaat het om vrije tekst zoals `metadata`, bij `get_client` om contactgegevens. De AI krijgt alleen de velden in `sensitivity`, met schuilnamen en een plafond per dag. Een app krijgt het hele antwoord. Elke inzage staat in het inzagelog.
 - **Een overzicht met namen** is er alleen voor *Apps (API)*, zoals dashboards en tools: `list_customers_with_names` (`audience: "api"`). De AI ziet die functie niet: in *AI-tools (MCP)* bestaat hij niet.
-- **Schrijffuncties** houden hun eigen niveau (`write` of `admin`) en geen privacy-markering: wijzigen en annuleren geeft geen naam, e-mail, rekeningnummer, kaarthouder of adres terug dat al bij Mollie stond. Maakt een functie iets nieuws, dan kan er in staan wat de aanroeper zelf meegaf.
+- **Schrijffuncties** houden hun eigen niveau (`write` of `admin`) en geen privacy-markering, behalve `create_checkout_session` (alleen voor apps; het verplichte `amount` is daar het zoekveld): wijzigen en annuleren geeft geen naam, e-mail, rekeningnummer, kaarthouder of adres terug dat al bij Mollie stond. Maakt een functie iets nieuws, dan kan er in staan wat de aanroeper zelf meegaf.
 - `list_business_accounts` heeft de parameter `account` (in de API `iban`): dat is het IBAN van je eigen zakelijke rekening, geen persoonsgegeven.
 
 ## Functienamen
@@ -157,7 +168,8 @@ In lijsten laat Tailr Core per element de `_links` weg, zodat antwoorden klein b
 | Functie | Wat |
 | --- | --- |
 | `settlement_breakdown` | Splitst een uitbetaling uit in betalingen, Klarna-captures, terugbetalingen, chargebacks en kosten, en controleert of de som klopt. Rekent met exacte decimalen. |
-| `list_payments` | Controleert de modus en laat persoonsgegevens, de webhook-URL en de terugkeeradressen weg. |
+| `list_payments` | Controleert de modus en laat persoonsgegevens, de webhook-URL en de terugkeeradressen weg. Van `metadata` blijft het ordernummer over. |
+| `list_sales_invoices` | Geeft per verkoopfactuur alleen een vaste set velden. |
 | `find_payments` | Zoekt de betalingen bij een ordernummer in de omschrijving (in de 1000 nieuwste betalingen). Geeft geen gegevens van de betaler. |
 
 De code ziet het token en het webhookgeheim niet: Tailr Core voegt de login toe en controleert de handtekening. De code mag alleen `GET` op `api.mollie.com`.
@@ -178,6 +190,6 @@ Mollie publiceert de API als OpenAPI-specificatie ([github.com/mollie/openapi](h
 
 ## Gerichte gegevensverstrekking en bevestiging
 
-Individuele detailfuncties markeren de naamvelden die met `privacy.chat.allowReal` expliciet voor *AI-tools (MCP)* aangevraagd mogen worden. Gewone opvragen blijven schuilnamen geven. In Tailr Core kiest de beheerder per functie **Altijd toestaan**, **Elke keer vragen** of **Blokkeren**, en kan de toegestane velden beperken. E-mailadressen, rekeningnummers, adressen en metadata vallen buiten deze uitzondering. Lijsten en functies die alleen voor *Apps (API)* zijn, blijven afgeschermd.
+Individuele detailfuncties markeren de naamvelden die met `privacy.chat.allowReal` expliciet voor *AI-tools (MCP)* aangevraagd mogen worden. Gewone opvragen blijven schuilnamen geven. In Tailr Core kiest de beheerder per functie **Altijd toestaan**, **Elke keer vragen** of **Blokkeren**, en kan de toegestane velden beperken. E-mailadressen, rekeningnummers, adressen, omschrijvingen van overboekingen en metadata vallen buiten deze uitzondering. Lijsten en functies die alleen voor *Apps (API)* zijn, blijven afgeschermd.
 
 Alle functies op niveau `admin` stellen met `confirmationRequired: true` bevestiging van elke concrete aanroep verplicht. Uitvoerschema's bewaken de basisvorm van de individuele privacygevoelige detailantwoorden; een onjuist antwoord wordt niet verstrekt.

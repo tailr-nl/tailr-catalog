@@ -26,14 +26,14 @@
       }
     ],
     "whatsNew": {
-      "en": "More changes ask for confirmation when the AI makes them: sales invoices, payments, payment links, customers, payment methods, mandates, profiles and matched transfers. Webhooks and pairing codes for terminals are only for administrators, and checkout sessions are only created by apps. Functions that write no longer return names, addresses and account numbers. Your own metadata is no longer in lists of refunds, captures and chargebacks; apps read it per item.",
-      "nl": "Meer wijzigingen vragen bevestiging als de AI ze doet: verkoopfacturen, betalingen, betaallinks, klanten, betaalmethoden, machtigingen, profielen en gekoppelde overboekingen. Webhooks en koppelcodes van terminals zijn alleen voor beheerders, en checkoutsessies maken kan alleen een app. Functies die schrijven geven geen namen, adressen en rekeningnummers meer terug. Je eigen metadata staat niet meer in lijsten van terugbetalingen, captures en chargebacks; apps lezen die per stuk."
+      "en": "Creating a payment and capturing a reserved payment now ask for confirmation when the AI does it. Lists return less free text: your own metadata and the descriptions of transfers and bank transactions are looked up per item. The list of payments keeps the order number from the metadata. The list of sales invoices returns a fixed set of fields.",
+      "nl": "Een betaling aanmaken en een gereserveerde betaling innen vragen nu bevestiging als de AI het doet. Lijsten geven minder vrije tekst: je eigen metadata en de omschrijvingen van overboekingen en banktransacties vraag je per stuk op. De lijst van betalingen houdt het ordernummer uit de metadata. De lijst van verkoopfacturen geeft een vaste set velden."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "mollie",
   "name": "Mollie",
-  "version": "4.3.0",
+  "version": "4.4.0",
   "description": {
     "en": "Payments, refunds, customers, mandates, subscriptions, payment links, invoices, settlements and balances from Mollie. Personal data uses pseudonyms by default; selected names can be shared under your administrator policy.",
     "nl": "Betalingen, terugbetalingen, klanten, machtigingen, abonnementen, betaallinks, facturen, uitbetalingen en saldi uit Mollie. Persoonsgegevens krijgen standaard schuilnamen; bepaalde namen kunnen volgens het beheerbeleid gedeeld worden."
@@ -220,9 +220,9 @@
         "nl": "Betalingen, nieuwste eerst, zonder gegevens van de betaler.",
         "en": "Payments, newest first, without payer details."
       },
-      "description": "Betalingen (tr_…), nieuwste eerst, met bedrag, status, methode, omschrijving en data. Naam, rekeningnummer, kaarthouder en adressen van de betaler zijn weggelaten; die zie je bij één betaling met get_payment. Zoeken op ordernummer: find_payments. Resultaat in data._embedded.payments. Gebruik testmode: true voor testbetalingen.",
+      "description": "Betalingen (tr_…), nieuwste eerst, met bedrag, status, methode, omschrijving en data. Naam, rekeningnummer, kaarthouder en adressen van de betaler zijn weggelaten; die zie je bij één betaling met get_payment. Uit metadata blijft alleen het ordernummer over. Zoeken op ordernummer: find_payments. Resultaat in data._embedded.payments. Gebruik testmode: true voor testbetalingen.",
       "level": "read",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "file": "tools/list_payments.ts",
       "uses": [],
       "requests": [
@@ -265,6 +265,57 @@
           "type": "boolean",
           "required": false,
           "description": "true voor testbetalingen, false of weggelaten voor live. Bij een afwijkende modus wordt de hele pagina geweigerd."
+        },
+        "idempotency_key": {
+          "in": "body",
+          "type": "string",
+          "required": false,
+          "description": "Eigen unieke sleutel (UUID v4). Geef bij een nieuwe poging dezelfde sleutel mee: Mollie voert het verzoek dan maar één keer uit."
+        }
+      },
+      "limits": {
+        "maxCalls": 1
+      }
+    },
+    {
+      "name": "list_sales_invoices",
+      "title": {
+        "nl": "Verkoopfacturen",
+        "en": "Sales invoices"
+      },
+      "summary": {
+        "nl": "De facturen die je via Mollie aan je klanten stuurt, zonder ontvanger.",
+        "en": "The invoices you send to customers through Mollie, without recipient."
+      },
+      "description": "Verkoopfacturen, nieuwste eerst, met nummer, status, bedragen en data. Ontvanger, regels, e-mailtekst, notitie en metadata zijn weggelaten; zie get_sales_invoice. Resultaat in data._embedded.invoices.",
+      "level": "read",
+      "version": "1.0.0",
+      "file": "tools/list_sales_invoices.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/sales-invoices"
+        }
+      ],
+      "params": {
+        "from": {
+          "in": "body",
+          "type": "string",
+          "required": false,
+          "description": "Begin de lijst bij dit id. Voor de volgende pagina: het id uit _links.next."
+        },
+        "limit": {
+          "in": "body",
+          "type": "integer",
+          "required": false,
+          "description": "Aantal per pagina, 1 tot 250 (standaard 50)."
+        },
+        "testmode": {
+          "in": "body",
+          "type": "boolean",
+          "required": false,
+          "description": "true = testgegevens in plaats van live. Werkt alleen als het token ook test mag."
         },
         "idempotency_key": {
           "in": "body",
@@ -903,7 +954,8 @@
           "_embedded.payments.billingAddress",
           "_embedded.payments.shippingAddress",
           "_embedded.payments.redirectUrl",
-          "_embedded.payments.cancelUrl"
+          "_embedded.payments.cancelUrl",
+          "_embedded.payments.metadata"
         ],
         "onError": "fail"
       }
@@ -1863,7 +1915,7 @@
         "nl": "Voor partners: de organisaties die je beheert.",
         "en": "For partners: the organizations you manage."
       },
-      "description": "Alleen voor partners: de verbonden organisaties (org_…). Met embed=organization,onboarding komen hun gegevens en aanmeldstatus erbij.",
+      "description": "Alleen voor partners: de verbonden organisaties (org_…). Met embed=organization,onboarding komen hun naam en aanmeldstatus erbij, zonder e-mail, adres, KvK- en btw-nummer; zie get_client.",
       "level": "read",
       "method": "GET",
       "path": "/clients",
@@ -1899,7 +1951,11 @@
       },
       "transform": {
         "exclude": [
-          "_embedded.clients._links"
+          "_embedded.clients._links",
+          "_embedded.clients._embedded.organization.email",
+          "_embedded.clients._embedded.organization.address",
+          "_embedded.clients._embedded.organization.registrationNumber",
+          "_embedded.clients._embedded.organization.vatNumber"
         ],
         "onError": "fail"
       }
@@ -1914,7 +1970,7 @@
         "nl": "Voor partners: één verbonden organisatie.",
         "en": "For partners: one connected organization."
       },
-      "description": "Alleen voor partners: één verbonden organisatie, met commissie en eventueel gegevens en aanmeldstatus (embed).",
+      "description": "Alleen voor partners: één verbonden organisatie, met commissie en eventueel gegevens en aanmeldstatus (embed). E-mail, adres, KvK- en btw-nummer komen als schuilnaam.",
       "level": "read",
       "method": "GET",
       "path": "/clients/{organizationId}",
@@ -1940,6 +1996,49 @@
           "description": "Eigen unieke sleutel (UUID v4). Geef bij een nieuwe poging dezelfde sleutel mee: Mollie voert het verzoek dan maar één keer uit.",
           "apiName": "idempotency-key"
         }
+      },
+      "privacy": {
+        "sensitivity": {
+          "resource": "none",
+          "id": "none",
+          "commission": "none",
+          "organizationCreatedAt": "none",
+          "_links": "none",
+          "_embedded.onboarding": "none",
+          "_embedded.capabilities": "none",
+          "_embedded.organization.resource": "none",
+          "_embedded.organization.id": "none",
+          "_embedded.organization.name": "none",
+          "_embedded.organization.locale": "none",
+          "_embedded.organization.address.country": "none",
+          "_embedded.organization.vatRegulation": "none",
+          "_embedded.organization._links": "none",
+          "_embedded.organization.email": "personal",
+          "_embedded.organization.address.streetAndNumber": "personal",
+          "_embedded.organization.address.postalCode": "personal",
+          "_embedded.organization.address.city": "personal",
+          "_embedded.organization.registrationNumber": "personal",
+          "_embedded.organization.vatNumber": "personal"
+        },
+        "lookup": [
+          "organizationId"
+        ],
+        "subject": "id",
+        "maxRecords": 1,
+        "dailyLimit": 500,
+        "label": "Organisatie"
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
       }
     },
     {
@@ -2596,7 +2695,7 @@
         "nl": "Eén gebeurtenis die naar een webhook is gestuurd, met het object erbij.",
         "en": "One event sent to a webhook, with the object it is about."
       },
-      "description": "Eén gebeurtenis (event_…): soort, tijd en het object waar het over gaat. Namen, rekeningnummers en adressen in dat object zijn weggelaten.",
+      "description": "Eén gebeurtenis (event_…): soort, tijd en het object waar het over gaat. Namen, rekeningnummers, adressen, omschrijving, notitie en metadata van dat object zijn weggelaten; vraag het object zelf op met het id.",
       "level": "read",
       "method": "GET",
       "path": "/events/{webhookEventId}",
@@ -2652,7 +2751,13 @@
           "_embedded.entity.source.iban",
           "_embedded.entity.counterparty",
           "_embedded.entity.redirectUrl",
-          "_embedded.entity.cancelUrl"
+          "_embedded.entity.cancelUrl",
+          "_embedded.entity.memo",
+          "_embedded.entity.metadata",
+          "_embedded.entity.description",
+          "_embedded.entity.source.description",
+          "_embedded.entity.destination.description",
+          "_embedded.entity.remittanceInformation.unstructured"
         ],
         "onError": "fail"
       }
@@ -2667,7 +2772,7 @@
         "nl": "Voor platforms: overboekingen tussen saldi van verbonden organisaties.",
         "en": "For platforms: transfers between balances of connected organizations."
       },
-      "description": "Alleen voor platforms (Connect): overboekingen tussen het eigen saldo en dat van verbonden organisaties, met bedrag, richting en status.",
+      "description": "Alleen voor platforms (Connect): overboekingen tussen het eigen saldo en dat van verbonden organisaties, met bedrag, richting en status. Omschrijvingen en metadata zijn weggelaten; zie get_connect_balance_transfer.",
       "level": "read",
       "method": "GET",
       "path": "/connect/balance-transfers",
@@ -2714,7 +2819,11 @@
       },
       "transform": {
         "exclude": [
-          "_embedded.connect_balance_transfers._links"
+          "_embedded.connect_balance_transfers._links",
+          "_embedded.connect_balance_transfers.metadata",
+          "_embedded.connect_balance_transfers.description",
+          "_embedded.connect_balance_transfers.source.description",
+          "_embedded.connect_balance_transfers.destination.description"
         ],
         "onError": "fail"
       }
@@ -2877,7 +2986,7 @@
         "nl": "Voor platforms: één overboeking tussen saldi.",
         "en": "For platforms: one transfer between balances."
       },
-      "description": "Alleen voor platforms (Connect): één saldo-overboeking met bedrag, van en naar, en status.",
+      "description": "Alleen voor platforms (Connect): één saldo-overboeking met bedrag, van en naar, en status. Omschrijvingen en metadata komen als schuilnaam.",
       "level": "read",
       "method": "GET",
       "path": "/connect/balance-transfers/{balanceTransferId}",
@@ -2903,6 +3012,48 @@
           "description": "Eigen unieke sleutel (UUID v4). Geef bij een nieuwe poging dezelfde sleutel mee: Mollie voert het verzoek dan maar één keer uit.",
           "apiName": "idempotency-key"
         }
+      },
+      "privacy": {
+        "sensitivity": {
+          "resource": "none",
+          "id": "none",
+          "mode": "none",
+          "testmode": "none",
+          "amount": "none",
+          "source.type": "none",
+          "source.id": "none",
+          "destination.type": "none",
+          "destination.id": "none",
+          "status": "none",
+          "statusReason": "none",
+          "category": "none",
+          "createdAt": "none",
+          "executedAt": "none",
+          "_links": "none",
+          "description": "personal",
+          "metadata": "personal",
+          "source.description": "personal",
+          "destination.description": "personal"
+        },
+        "lookup": [
+          "balanceTransferId"
+        ],
+        "subject": "id",
+        "maxRecords": 1,
+        "dailyLimit": 500,
+        "label": "Overboeking"
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
       }
     },
     {
@@ -2915,8 +3066,9 @@
         "nl": "Maakt een betaling aan en geeft de link naar de betaalpagina.",
         "en": "Creates a payment and returns the link to the payment page."
       },
-      "description": "Maakt een betaling. Stuur de klant naar _links.checkout.href. Met sequenceType recurring en een machtiging schrijft Mollie direct af, zonder de klant: vraag dan altijd eerst bevestiging met bedrag en klant. Geef idempotency_key mee.",
+      "description": "Maakt een betaling. Stuur de klant naar _links.checkout.href. Met sequenceType recurring en een machtiging schrijft Mollie direct af, zonder de klant: noem dan altijd eerst bedrag en klant. Geef idempotency_key mee.",
       "level": "write",
+      "confirmationRequired": "ai",
       "method": "POST",
       "path": "/payments",
       "params": {
@@ -3579,7 +3731,8 @@
           "type": "string",
           "required": false,
           "description": "Pincode van de cadeaukaart.",
-          "apiName": "voucherPin"
+          "apiName": "voucherPin",
+          "secret": true
         },
         "consumerDateOfBirth": {
           "in": "body",
@@ -4161,7 +4314,8 @@
           "details.shippingAddress",
           "details.remainderDetails",
           "billingAddress",
-          "shippingAddress"
+          "shippingAddress",
+          "metadata"
         ],
         "onError": "fail"
       }
@@ -4218,7 +4372,8 @@
           "details.shippingAddress",
           "details.remainderDetails",
           "billingAddress",
-          "shippingAddress"
+          "shippingAddress",
+          "metadata"
         ],
         "onError": "fail"
       }
@@ -4280,7 +4435,7 @@
         "nl": "Overboekingen die Mollie niet aan een betaling kon koppelen.",
         "en": "Bank transfers Mollie could not match to a payment."
       },
-      "description": "Binnengekomen overboekingen zonder bijbehorende betaling, met bedrag, omschrijving en tot wanneer ze bewaard worden. Naam en rekeningnummer van de afzender zijn weggelaten; zie get_unmatched_credit_transfer.",
+      "description": "Binnengekomen overboekingen zonder bijbehorende betaling, met bedrag, kenmerken en tot wanneer ze bewaard worden. Naam, rekeningnummer en vrije omschrijving van de afzender zijn weggelaten; zie get_unmatched_credit_transfer.",
       "level": "read",
       "method": "GET",
       "path": "/unmatched-credit-transfers",
@@ -4311,7 +4466,8 @@
         "exclude": [
           "_embedded.unmatched-credit-transfers._links",
           "_embedded.unmatched-credit-transfers.source.accountHolderName",
-          "_embedded.unmatched-credit-transfers.source.iban"
+          "_embedded.unmatched-credit-transfers.source.iban",
+          "_embedded.unmatched-credit-transfers.remittanceInformation.unstructured"
         ],
         "onError": "fail"
       }
@@ -4326,7 +4482,7 @@
         "nl": "Eén overboeking die nog aan een betaling gekoppeld moet worden.",
         "en": "One bank transfer that still needs to be matched to a payment."
       },
-      "description": "Eén niet-gekoppelde overboeking: bedrag, omschrijving, kenmerk en afzender. Naam en rekeningnummer van de afzender komen als schuilnaam.",
+      "description": "Eén niet-gekoppelde overboeking: bedrag, kenmerken en afzender. Naam, rekeningnummer en vrije omschrijving van de afzender komen als schuilnaam.",
       "level": "read",
       "method": "GET",
       "path": "/unmatched-credit-transfers/{unmatchedCreditTransferId}",
@@ -4356,7 +4512,8 @@
           "paymentIds": "none",
           "createdAt": "none",
           "expiresAt": "none",
-          "remittanceInformation": "none",
+          "remittanceInformation.references": "none",
+          "remittanceInformation.unstructured": "personal",
           "source.bic": "none",
           "source.format": "none",
           "_links": "none",
@@ -4837,7 +4994,8 @@
                 "type": "string"
               }
             }
-          }
+          },
+          "secret": true
         },
         "profileId": {
           "in": "body",
@@ -4863,6 +5021,39 @@
           "shipping.callbackUrl"
         ],
         "onError": "fail"
+      },
+      "privacy": {
+        "sensitivity": {
+          "resource": "none",
+          "id": "none",
+          "mode": "none",
+          "testmode": "none",
+          "status": "none",
+          "amount": "none",
+          "description": "none",
+          "lines": "none",
+          "requiredCustomerDetails": "none",
+          "shipping.options": "none",
+          "customerId": "none",
+          "sequenceType": "none",
+          "metadata": "personal",
+          "payment": "none",
+          "profileId": "none",
+          "createdAt": "none",
+          "expiredAt": "none",
+          "completedAt": "none",
+          "_links": "none",
+          "billingAddress": "personal",
+          "shippingAddress": "personal",
+          "clientAccessToken": "special"
+        },
+        "lookup": [
+          "amount"
+        ],
+        "subject": "id",
+        "maxRecords": 1,
+        "dailyLimit": 500,
+        "label": "Checkoutsessie"
       }
     },
     {
@@ -6569,6 +6760,7 @@
       },
       "description": "Int geld van een betaling die alleen gereserveerd is (status authorized). Zonder amount het hele bedrag. Bij Klarna: doe dit bij verzending.",
       "level": "write",
+      "confirmationRequired": "ai",
       "method": "POST",
       "path": "/payments/{paymentId}/captures",
       "params": {
@@ -7939,7 +8131,8 @@
           "_embedded.payments.billingAddress",
           "_embedded.payments.shippingAddress",
           "_embedded.payments.redirectUrl",
-          "_embedded.payments.cancelUrl"
+          "_embedded.payments.cancelUrl",
+          "_embedded.payments.metadata"
         ],
         "onError": "fail"
       }
@@ -8918,7 +9111,8 @@
           "_embedded.payments.billingAddress",
           "_embedded.payments.shippingAddress",
           "_embedded.payments.redirectUrl",
-          "_embedded.payments.cancelUrl"
+          "_embedded.payments.cancelUrl",
+          "_embedded.payments.metadata"
         ],
         "onError": "fail"
       }
@@ -9590,7 +9784,8 @@
           "type": "string",
           "required": false,
           "description": "Pincode van de cadeaukaart.",
-          "apiName": "voucherPin"
+          "apiName": "voucherPin",
+          "secret": true
         },
         "consumerDateOfBirth": {
           "in": "body",
@@ -10072,7 +10267,8 @@
       "transform": {
         "exclude": [
           "_embedded.subscriptions._links",
-          "_embedded.subscriptions.webhookUrl"
+          "_embedded.subscriptions.webhookUrl",
+          "_embedded.subscriptions.metadata"
         ],
         "onError": "fail"
       }
@@ -10262,7 +10458,7 @@
         "nl": "Eén abonnement met bedrag, interval en status.",
         "en": "One subscription with amount, interval and status."
       },
-      "description": "Eén abonnement: bedrag, interval, status, startdatum, volgende betaling en hoe vaak nog.",
+      "description": "Eén abonnement: bedrag, interval, status, startdatum, volgende betaling en hoe vaak nog. Metadata komt als schuilnaam.",
       "level": "read",
       "method": "GET",
       "path": "/customers/{customerId}/subscriptions/{subscriptionId}",
@@ -10301,6 +10497,50 @@
           "webhookUrl"
         ],
         "onError": "fail"
+      },
+      "privacy": {
+        "sensitivity": {
+          "resource": "none",
+          "id": "none",
+          "mode": "none",
+          "testmode": "none",
+          "status": "none",
+          "amount": "none",
+          "times": "none",
+          "timesRemaining": "none",
+          "interval": "none",
+          "startDate": "none",
+          "nextPaymentDate": "none",
+          "description": "none",
+          "method": "none",
+          "applicationFee": "none",
+          "customerId": "none",
+          "mandateId": "none",
+          "profileId": "none",
+          "createdAt": "none",
+          "canceledAt": "none",
+          "_links": "none",
+          "metadata": "personal"
+        },
+        "lookup": [
+          "subscriptionId"
+        ],
+        "subject": "id",
+        "maxRecords": 1,
+        "dailyLimit": 500,
+        "label": "Abonnement"
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
       }
     },
     {
@@ -10423,7 +10663,8 @@
       "confirmationRequired": true,
       "transform": {
         "exclude": [
-          "webhookUrl"
+          "webhookUrl",
+          "metadata"
         ],
         "onError": "fail"
       }
@@ -10475,7 +10716,8 @@
       "confirmationRequired": true,
       "transform": {
         "exclude": [
-          "webhookUrl"
+          "webhookUrl",
+          "metadata"
         ],
         "onError": "fail"
       }
@@ -10535,7 +10777,8 @@
       "transform": {
         "exclude": [
           "_embedded.subscriptions._links",
-          "_embedded.subscriptions.webhookUrl"
+          "_embedded.subscriptions.webhookUrl",
+          "_embedded.subscriptions.metadata"
         ],
         "onError": "fail"
       }
@@ -10631,72 +10874,8 @@
           "_embedded.payments.billingAddress",
           "_embedded.payments.shippingAddress",
           "_embedded.payments.redirectUrl",
-          "_embedded.payments.cancelUrl"
-        ],
-        "onError": "fail"
-      }
-    },
-    {
-      "name": "list_sales_invoices",
-      "title": {
-        "nl": "Verkoopfacturen",
-        "en": "Sales invoices"
-      },
-      "summary": {
-        "nl": "De facturen die je via Mollie aan je klanten stuurt, zonder ontvanger.",
-        "en": "The invoices you send to customers through Mollie, without recipient."
-      },
-      "description": "Verkoopfacturen, nieuwste eerst, met nummer, status, bedragen en data. Ontvanger, e-mailtekst en notitie zijn weggelaten; zie get_sales_invoice.",
-      "level": "read",
-      "method": "GET",
-      "path": "/sales-invoices",
-      "params": {
-        "from": {
-          "in": "query",
-          "type": "string",
-          "required": false,
-          "description": "Begin de lijst bij dit id. Voor de volgende pagina: het id uit _links.next.",
-          "apiName": "from"
-        },
-        "limit": {
-          "in": "query",
-          "type": "integer",
-          "required": false,
-          "description": "Aantal per pagina, 1 tot 250 (standaard 50).",
-          "apiName": "limit"
-        },
-        "testmode": {
-          "in": "query",
-          "type": "boolean",
-          "required": false,
-          "description": "true = testgegevens in plaats van live. Werkt alleen als het token ook test mag.",
-          "apiName": "testmode"
-        },
-        "idempotency_key": {
-          "in": "header",
-          "type": "string",
-          "required": false,
-          "description": "Eigen unieke sleutel (UUID v4). Geef bij een nieuwe poging dezelfde sleutel mee: Mollie voert het verzoek dan maar één keer uit.",
-          "apiName": "idempotency-key"
-        }
-      },
-      "transform": {
-        "exclude": [
-          "_embedded.invoices._links",
-          "_embedded.invoices.recipient",
-          "_embedded.invoices.recipientIdentifier",
-          "_embedded.invoices.emailDetails",
-          "_embedded.invoices.memo",
-          "_embedded.sales_invoices._links",
-          "_embedded.sales_invoices.recipient",
-          "_embedded.sales_invoices.recipientIdentifier",
-          "_embedded.sales_invoices.emailDetails",
-          "_embedded.sales_invoices.memo",
-          "_embedded.sales-invoices._links",
-          "_embedded.sales-invoices.recipient",
-          "_embedded.sales-invoices.recipientIdentifier",
-          "_embedded.sales-invoices.emailDetails",
-          "_embedded.sales-invoices.memo"
+          "_embedded.payments.cancelUrl",
+          "_embedded.payments.metadata"
         ],
         "onError": "fail"
       }
@@ -11553,7 +11732,8 @@
           "emailDetails",
           "memo",
           "_links.pdfLink",
-          "_links.invoicePayment"
+          "_links.invoicePayment",
+          "metadata"
         ],
         "onError": "fail"
       }
@@ -11714,7 +11894,7 @@
         "nl": "Bij- en afschrijvingen op een zakelijke rekening, zonder tegenpartij.",
         "en": "Credits and debits on a business account, without counterparty."
       },
-      "description": "Transacties op één zakelijke rekening, nieuwste eerst, met bedrag, soort, omschrijving en saldo erna. Naam en rekening van de tegenpartij zijn weggelaten; zie get_business_account_transaction.",
+      "description": "Transacties op één zakelijke rekening, nieuwste eerst, met bedrag, soort en saldo erna. Omschrijving en naam en rekening van de tegenpartij zijn weggelaten; zie get_business_account_transaction.",
       "level": "read",
       "method": "GET",
       "path": "/business-accounts/accounts/{businessAccountId}/transactions",
@@ -11794,7 +11974,8 @@
       "transform": {
         "exclude": [
           "_embedded.transactions._links",
-          "_embedded.transactions.counterparty"
+          "_embedded.transactions.counterparty",
+          "_embedded.transactions.description"
         ],
         "onError": "fail"
       }
@@ -11809,7 +11990,7 @@
         "nl": "Eén bij- of afschrijving, met tegenpartij.",
         "en": "One credit or debit, with counterparty."
       },
-      "description": "Eén transactie op een zakelijke rekening. Naam en rekening van de tegenpartij komen als schuilnaam.",
+      "description": "Eén transactie op een zakelijke rekening. Omschrijving en naam en rekening van de tegenpartij komen als schuilnaam.",
       "level": "read",
       "method": "GET",
       "path": "/business-accounts/accounts/{businessAccountId}/transactions/{transactionId}",
@@ -11853,7 +12034,7 @@
           "creditDebitIndicator": "none",
           "amount": "none",
           "afterBalance": "none",
-          "description": "none",
+          "description": "personal",
           "createdAt": "none",
           "processedAt": "none",
           "_links": "none",
@@ -12045,7 +12226,7 @@
         "nl": "Eén overboeking vanaf je zakelijke rekening, met status.",
         "en": "One transfer from your business account, with status."
       },
-      "description": "Eén overboeking: bedrag, status en geschiedenis, omschrijving en ontvanger. Naam en IBAN van de ontvanger komen als schuilnaam.",
+      "description": "Eén overboeking: bedrag, status en geschiedenis, en ontvanger. Omschrijving, metadata en naam en IBAN van de ontvanger komen als schuilnaam.",
       "level": "read",
       "method": "GET",
       "path": "/business-accounts/transfers/{businessAccountsTransferId}",
@@ -12082,8 +12263,8 @@
           "statusReason": "none",
           "statusHistory": "none",
           "amount": "none",
-          "description": "none",
-          "metadata": "none",
+          "description": "personal",
+          "metadata": "personal",
           "transferScheme": "none",
           "creditDebitIndicator": "none",
           "debtorIban": "none",
@@ -12188,7 +12369,7 @@
         "nl": "Overboekingen die wachten op goedkeuring, zonder ontvanger.",
         "en": "Transfers waiting for approval, without payee."
       },
-      "description": "Conceptoverboekingen met bedrag, status, omschrijving en datum. Naam en IBAN van de ontvanger zijn weggelaten; zie get_draft_transfer.",
+      "description": "Conceptoverboekingen met bedrag, status en datum. Omschrijving en naam en IBAN van de ontvanger zijn weggelaten; zie get_draft_transfer.",
       "level": "read",
       "method": "GET",
       "path": "/business-accounts/draft-transfers",
@@ -12238,7 +12419,8 @@
         "exclude": [
           "_embedded.draft_transfers._links",
           "_embedded.draft_transfers.creditor.fullName",
-          "_embedded.draft_transfers.creditor.account"
+          "_embedded.draft_transfers.creditor.account",
+          "_embedded.draft_transfers.description"
         ],
         "onError": "fail"
       }
@@ -12360,7 +12542,7 @@
         "nl": "Eén conceptoverboeking met status.",
         "en": "One draft transfer with status."
       },
-      "description": "Eén conceptoverboeking: bedrag, status, omschrijving, data en ontvanger. Naam en IBAN van de ontvanger komen als schuilnaam.",
+      "description": "Eén conceptoverboeking: bedrag, status, data en ontvanger. Omschrijving en naam en IBAN van de ontvanger komen als schuilnaam.",
       "level": "read",
       "method": "GET",
       "path": "/business-accounts/draft-transfers/{draftTransferId}",
@@ -12396,7 +12578,7 @@
           "status": "none",
           "statusReason": "none",
           "amount": "none",
-          "description": "none",
+          "description": "personal",
           "scheduledExecutionDate": "none",
           "debtorIban": "none",
           "debtor": "none",
@@ -12474,7 +12656,8 @@
         "exclude": [
           "creditor.fullName",
           "creditor.account",
-          "_links"
+          "_links",
+          "description"
         ],
         "onError": "fail"
       },
