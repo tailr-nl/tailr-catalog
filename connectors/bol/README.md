@@ -99,7 +99,7 @@ bol kan zelf melden dat er iets gebeurt. Tailr Core ontvangt de melding, maakt e
 
 ### Inrichten
 
-Inrichten is **één bevestiging in Tailr Core**. Je neemt geen adres over en maakt zelf niets aan bij bol. Hiervoor is **Tailr Core 0.3.0 of nieuwer** nodig.
+Inrichten is **één bevestiging in Tailr Core**. Je neemt geen adres over en maakt zelf niets aan bij bol. Hiervoor is **Tailr Core 0.4.13 of nieuwer** nodig.
 
 1. **Stel de bestemming in** bij *Webhooks* op de pagina van de koppeling in Tailr Core: je eigen app of automatisering. Doe dit eerst: wat zonder bestemming binnenkomt, wordt niet bewaard.
 2. **Zet webhooks aan** en bevestig. Tailr Core maakt dan zelf het abonnement bij bol (`create_subscription`) voor `ORDER`, `SHIPMENT` en `PROCESS_STATUS`, en bewaart het id.
@@ -117,8 +117,6 @@ bol noemt bij abonnementen een wachttijd tot ongeveer 15 minuten voordat een wij
 - **Geen toegang:** controleer de API-gegevens van de koppeling.
 - **Conflict:** kijk met `list_subscriptions` wat er al staat. De documentatie van bol noemt geen maximum en geen verbod op meer abonnementen naast elkaar, maar bevestigt het ook niet. Weigert bol een tweede abonnement bij het vervangen, zet webhooks dan uit en weer aan: dan gaat het oude eerst weg.
 - **Onduidelijk of het gelukt is:** kijk met `list_subscriptions` of er een abonnement is bijgekomen, en verwijder het met `delete_subscription` voordat je het opnieuw probeert.
-
-**Uitwijk: met de hand.** Alleen op een Tailr Core ouder dan 0.3.0. Die negeert het automatische aanmelden en toont het adres één keer. Voer dan op de pagina van de koppeling `create_subscription` uit met *Test* en vul het adres zelf in, nooit via de AI. Het adres staat daar dan wel in het Log.
 
 ### Wat aanmelden precies doet
 
@@ -169,9 +167,9 @@ Altijd de stand op het moment van ophalen, met de veldnamen van bol:
 
 ### Waar het adres blijft
 
-- `create_subscription` is alleen voor de API (`audience: "api"`): de AI ziet de functie niet en kan hem niet uitvoeren. Hij neemt alleen een adres van Tailr Core aan dat bij deze koppeling hoort.
+- `create_subscription` is alleen voor de API (`audience: "api"`): de AI ziet de functie niet en kan hem niet uitvoeren. Hij neemt alleen het adres aan dat Tailr Core op dat moment aanmeldt. Roep je hem zelf aan, dan krijg je `invalid_input`.
 - Geen enkele functie geeft het adres terug, en fouten van bol krijgen een eigen tekst omdat bol het adres erin kan herhalen. Ook het `removalToken` van bol blijft weg: daarmee kan iedereen het abonnement verwijderen.
-- Tailr Core 0.3.0 houdt het adres uit het Log (`"secret": true`). Een oudere versie negeert dat: het adres staat dan bij de aanroep van `create_subscription` in het Log, zichtbaar voor beheerders.
+- Tailr Core houdt het adres uit het Log (`"secret": true`).
 
 ## Productcontent
 

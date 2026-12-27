@@ -94,3 +94,16 @@ for (const answer of [{ data: {} }, { data: { ids: [{ id: "9" }] } }, { __status
   for (const id of ["", "0", "9;8", "../shipments/1"]) await fails(deleteSubscription({ subscription_id: id }, ctx), "invalid_input");
   assert.equal(requests.length, 2);
 }
+
+// Alleen het adres dat Tailr Core met deze aanroep aanmeldt; een eigen aanroep heeft er geen
+for (const [address, expectedAddress, ok] of [
+  [ADDRESS, ADDRESS, true], [ADDRESS, null, false], [ADDRESS.replace(TOKEN, "e".repeat(32)), ADDRESS, false], [ADDRESS.replace("core.", "elsewhere."), ADDRESS, false],
+] as const) {
+  const { ctx, requests } = setup({ [LIST]: listed(), [POST]: { data: { ids: [{ id: 9 }] } } });
+  const run = createSubscription({ address }, { ...ctx, webhook: { expectedAddress } });
+  if (ok) assert.equal((await run).subscription_id, "9");
+  else {
+    await fails(run, "invalid_input");
+    assert.equal(requests.length, 0);
+  }
+}

@@ -2,7 +2,14 @@
   "$schema": "../../schemas/connector.json",
   "id": "ga4-purchase",
   "name": "GA4 Purchase",
-  "version": "1.0.0",
+  "version": "1.0.1",
+  "minCore": "0.4.13",
+  "presentation": {
+    "whatsNew": {
+      "en": "The names of the settings are now available in English and Dutch.",
+      "nl": "De namen van de instellingen zijn er nu in het Nederlands en het Engels."
+    }
+  },
   "type": "rest",
   "category": "Analytics",
   "description": "Send a consented, paid EUR order to one GA4 stream using Measurement Protocol.",
@@ -18,13 +25,19 @@
   "vars": [
     {
       "name": "API_SECRET",
-      "label": "Measurement Protocol API secret",
+      "label": {
+        "en": "Measurement Protocol API secret",
+        "nl": "API-geheim van het Measurement Protocol"
+      },
       "secret": true,
       "required": true
     },
     {
       "name": "MEASUREMENT_ID",
-      "label": "GA4 measurement ID",
+      "label": {
+        "en": "GA4 measurement ID",
+        "nl": "GA4-metings-id"
+      },
       "secret": false,
       "required": true,
       "pattern": "^G-[A-Z0-9]{6,20}$"

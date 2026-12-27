@@ -37,14 +37,15 @@
       }
     ],
     "whatsNew": {
-      "nl": "Wijzigingen in bestellingen, de maker, de verzenddag, een bericht publiceren, de levertijd en de verzendtarieven vragen nu bevestiging als de AI ze doet. get_order geeft de eigen velden van de shop per regel niet meer; get_order_line_fields wel, via de nieuwe functie get_order_line_values. Mag een rol of app alleen losse functies, geef dan bij get_order_line_fields en get_order_fields ook get_order_line_values. Teksten van berichten accepteren alleen gewone opmaak, afbeeldingen en links. De AI ziet maatwerkaanvragen via list_custom_requests_overview, zonder de vrije tekst van de klant; list_custom_requests blijft hetzelfde voor apps, die ze allebei nodig hebben. Een notitie bij een bestelling is gewone tekst. create_order houdt het e-mailadres van een bestaande klant aan.",
-      "en": "Order changes, the maker, the dispatch date, publishing a post, the lead time and shipping rates now ask for confirmation when the AI changes them. get_order no longer returns the shop's own fields per line; get_order_line_fields does, through the new function get_order_line_values. If a role or app may only use separate functions, also allow get_order_line_values next to get_order_line_fields and get_order_fields. Texts for posts accept normal formatting, images and links only. The AI sees custom requests through list_custom_requests_overview, without the customer's free text; list_custom_requests stays the same for apps, which need both. An order note is plain text. create_order keeps the email address of an existing customer."
+      "nl": "De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels.",
+      "en": "The steps for setting up the connection are now available in English and Dutch."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "woocommerce",
   "name": "WooCommerce",
-  "version": "0.33.0",
+  "version": "0.33.1",
+  "minCore": "0.4.13",
   "description": {
     "en": "Orders, products, stock and revenue from your WooCommerce shop. Prepare orders as a draft, with your own prices, a discount and a shipping method. Works with the shop's own statuses and fields.",
     "nl": "Bestellingen, producten, voorraad en omzet van je WooCommerce-webshop. Zet bestellingen klaar als concept, met eigen prijzen, korting en verzendmethode. Werkt met eigen statussen en eigen velden van de shop."
@@ -71,7 +72,10 @@
       },
       "secret": false,
       "pattern": "^https://[^/]+(/[^?#]*[^/?#])?$",
-      "patternHint": "Een https-adres zonder / aan het eind, bijv. https://www.mijnwinkel.nl",
+      "patternHint": {
+        "en": "An https address without a trailing slash, e.g. https://shop.example.com",
+        "nl": "Een https-adres zonder / aan het eind, bijv. https://www.mijnwinkel.nl"
+      },
       "required": true
     },
     {
@@ -113,7 +117,10 @@
       "secret": false,
       "required": false,
       "pattern": "^\\s*([a-zA-Z0-9][a-zA-Z0-9_-]{0,42}\\s*(,\\s*[a-zA-Z0-9][a-zA-Z0-9_-]{0,42}\\s*){0,9})?$",
-      "patternHint": "Statusnamen (slugs) gescheiden door komma's, bijv. offerte"
+      "patternHint": {
+        "en": "Status names (slugs) separated by commas, e.g. quote",
+        "nl": "Statusnamen (slugs) gescheiden door komma's, bijv. offerte"
+      }
     },
     {
       "name": "EXTRA_FIELDS",
@@ -140,14 +147,26 @@
   "setup": {
     "minutes": 5,
     "prerequisites": [
-      "Een WordPress-account met de rol Beheerder of Winkelmanager in de webshop"
+      {
+        "en": "A WordPress account with the role Administrator or Shop manager in the shop",
+        "nl": "Een WordPress-account met de rol Beheerder of Winkelmanager in de webshop"
+      }
     ],
     "steps": [
       {
         "id": "rest-key",
-        "title": "REST-sleutel maken in WooCommerce",
-        "instruction": "Ga in WordPress naar WooCommerce → Instellingen → Geavanceerd → REST API en klik op Sleutel toevoegen. Geef een omschrijving (bijv. Tailr Core) en kies bij Rechten 'Lezen', of 'Lezen/Schrijven' als de AI ook bestellingen mag aanmaken of bestellingen en producten mag wijzigen. Klik op API-sleutel genereren. Laat de pagina open: de Consumer key en het Consumer secret plak je straks op de invulpagina.",
-        "note": "Het Consumer secret zie je maar één keer."
+        "title": {
+          "en": "Create a REST key in WooCommerce",
+          "nl": "REST-sleutel maken in WooCommerce"
+        },
+        "instruction": {
+          "en": "In WordPress, go to WooCommerce → Settings → Advanced → REST API and click Add key. Enter a description (e.g. Tailr Core) and under Permissions choose 'Read', or 'Read/Write' if the AI may also create orders or change orders and products. Click Generate API key. Keep the page open: you paste the Consumer key and the Consumer secret on the setup page later.",
+          "nl": "Ga in WordPress naar WooCommerce → Instellingen → Geavanceerd → REST API en klik op Sleutel toevoegen. Geef een omschrijving (bijv. Tailr Core) en kies bij Rechten 'Lezen', of 'Lezen/Schrijven' als de AI ook bestellingen mag aanmaken of bestellingen en producten mag wijzigen. Klik op API-sleutel genereren. Laat de pagina open: de Consumer key en het Consumer secret plak je straks op de invulpagina."
+        },
+        "note": {
+          "en": "You see the Consumer secret only once.",
+          "nl": "Het Consumer secret zie je maar één keer."
+        }
       }
     ],
     "testWith": "list_products"

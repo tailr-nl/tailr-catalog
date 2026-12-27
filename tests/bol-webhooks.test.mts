@@ -368,3 +368,16 @@ for (const tool of [...connector.tools, ...connector.scripts] as any[]) {
   assert.ok(!(tool.uses ?? []).includes("create_subscription"), tool.name);
 }
 assert.ok(!/removalToken|eventDestination/.test(readFileSync(new URL("../connectors/bol/context.md", import.meta.url), "utf8")));
+
+// Alleen het adres dat Tailr Core met deze aanroep aanmeldt; een eigen aanroep heeft er geen
+for (const [address, expectedAddress, ok] of [
+  [ADDRESS, ADDRESS, true], [ADDRESS, null, false], [ADDRESS.replace(TOKEN, `${TOKEN}-x`), ADDRESS, false], [ADDRESS.replace("core.", "elsewhere."), ADDRESS, false],
+] as const) {
+  const { ctx, requests } = makeCtx({ routes: { [CREATE]: stored() } });
+  const run = createSubscription({ address }, { ...ctx, connection: { slug: "bol" }, webhook: { expectedAddress } });
+  if (ok) assert.equal((await run).subscription_id, "1234");
+  else {
+    await assert.rejects(run, (e: any) => e.code === "invalid_input" && !e.message.includes(TOKEN));
+    assert.equal(requests.length, 0);
+  }
+}

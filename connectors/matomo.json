@@ -27,14 +27,15 @@
       }
     ],
     "whatsNew": {
-      "en": "Latest visits now returns a fixed set of fields, and at most 100 visits per call. The pages of a visit come as lists: actionUrl, actionPageTitle and so on, where position n in every list is the same action.",
-      "nl": "Laatste bezoeken geeft nu een vaste set velden, en hooguit 100 bezoeken per aanroep. De pagina’s van een bezoek komen als lijsten: actionUrl, actionPageTitle enzovoort, waarbij plaats n in elke lijst dezelfde actie is."
+      "en": "The token now goes in the request body instead of the URL, so “Only allow secure requests” can be on in Matomo. Errors from Matomo now show up as errors. Needs the final address of your Matomo: an address that redirects no longer works. The steps for setting up the connection are now available in English and Dutch.",
+      "nl": "Het token gaat nu mee in de inhoud van het verzoek in plaats van in het adres, dus 'Alleen beveiligde verzoeken toestaan' mag in Matomo aan. Een fout van Matomo is nu ook als fout te zien. Vul het uiteindelijke adres van je Matomo in: een adres dat doorstuurt werkt niet meer. De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels."
     }
   },
   "$schema": "../schemas/connector.json",
   "id": "matomo",
   "name": "Matomo",
-  "version": "0.4.0",
+  "version": "0.5.0",
+  "minCore": "0.4.13",
   "description": {
     "en": "Website statistics from Matomo: visits, sources, pages, goals, e-commerce and live visitors.",
     "nl": "Websitestatistieken uit Matomo: bezoeken, bronnen, pagina’s, doelen, e-commerce en live bezoekers."
@@ -49,12 +50,15 @@
         "nl": "Adres van Matomo"
       },
       "description": {
-        "en": "E.g. https://analytics.example.com or https://example.matomo.cloud, without a trailing slash or index.php. HTTPS is required.",
-        "nl": "Bijv. https://statistieken.mijnbedrijf.nl of https://mijnbedrijf.matomo.cloud (zonder / aan het eind, zonder index.php). Moet https zijn."
+        "en": "E.g. https://analytics.example.com or https://example.matomo.cloud, without a trailing slash or index.php. HTTPS is required. Enter the final address: an address that redirects to another one does not work.",
+        "nl": "Bijv. https://statistieken.mijnbedrijf.nl of https://mijnbedrijf.matomo.cloud (zonder / aan het eind, zonder index.php). Moet https zijn. Vul het uiteindelijke adres in: een adres dat doorstuurt naar een ander adres werkt niet."
       },
       "secret": false,
       "pattern": "^https://[^/]+(/[^?#]*[^/?#])?$",
-      "patternHint": "Een https-adres zonder / aan het eind, bijv. https://mijnbedrijf.matomo.cloud"
+      "patternHint": {
+        "en": "An https address without a trailing slash, e.g. https://example.matomo.cloud",
+        "nl": "Een https-adres zonder / aan het eind, bijv. https://mijnbedrijf.matomo.cloud"
+      }
     },
     {
       "name": "TOKEN",
@@ -63,8 +67,8 @@
         "nl": "Authenticatietoken"
       },
       "description": {
-        "en": "In Matomo, open Administration → Personal → Security → Authentication tokens. Create a token for a user with view access. Turn off “Only allow secure requests”: this connector sends the token in the request URL.",
-        "nl": "Matomo → Beheer → Persoonlijk → Beveiliging → Authenticatietokens → Nieuw token. Maak het token bij een gebruiker met alleen 'Bekijken'-rechten en zet 'Alleen beveiligde verzoeken toestaan' uit (Tailr Core stuurt het token mee in het adres)."
+        "en": "In Matomo, open Administration → Personal → Security → Authentication tokens. Create a token for a user with view access. “Only allow secure requests” can stay on: this connector sends the token in the request body, not in the URL.",
+        "nl": "Matomo → Beheer → Persoonlijk → Beveiliging → Authenticatietokens → Nieuw token. Maak het token bij een gebruiker met alleen 'Bekijken'-rechten. 'Alleen beveiligde verzoeken toestaan' mag aan blijven: Tailr Core stuurt het token mee in de inhoud van het verzoek, niet in het adres."
       }
     },
     {
@@ -86,7 +90,10 @@
         "label": "name"
       },
       "pattern": "^[0-9]*$",
-      "patternHint": "Alleen cijfers"
+      "patternHint": {
+        "en": "Digits only",
+        "nl": "Alleen cijfers"
+      }
     }
   ],
   "limits": {
@@ -100,21 +107,54 @@
   "baseUrl": "{{MATOMO_URL}}",
   "auth": {
     "type": "query",
+    "in": "body",
     "name": "token_auth",
     "value": "{{TOKEN}}"
+  },
+  "errorWhen": {
+    "path": "result",
+    "equals": "error",
+    "message": "message",
+    "codes": {
+      "source_auth_failed": [
+        "Unable to authenticate with the provided token",
+        "You must be logged in",
+        "U moet ingelogd zijn"
+      ],
+      "source_scope_missing": [
+        "You can't access this resource",
+        "geen toegang tot deze bron"
+      ]
+    },
+    "code": "invalid_input"
   },
   "setup": {
     "minutes": 5,
     "prerequisites": [
-      "Het adres van je Matomo",
-      "Een Matomo-gebruiker met alleen 'Bekijken'-rechten op de website(s); maak er zo nodig een aan"
+      {
+        "en": "The final address of your Matomo, without a redirect: open Matomo in your browser and copy the address you see there, without index.php",
+        "nl": "Het uiteindelijke adres van je Matomo, zonder omleiding: open Matomo in je browser en neem het adres over dat er dan staat, zonder index.php"
+      },
+      {
+        "en": "A Matomo user with only 'View' access to the website(s); create one if needed",
+        "nl": "Een Matomo-gebruiker met alleen 'Bekijken'-rechten op de website(s); maak er zo nodig een aan"
+      }
     ],
     "steps": [
       {
         "id": "token",
-        "title": "Token maken in Matomo",
-        "instruction": "Log in in Matomo als de gebruiker met alleen Bekijken-rechten. Ga naar Beheer (tandwiel) → Persoonlijk → Beveiliging → Authenticatietokens en klik op Nieuw token aanmaken. Zet 'Alleen beveiligde verzoeken toestaan' uit en kopieer het token. Je plakt het straks op de invulpagina, niet in de chat.",
-        "note": "Tailr Core stuurt het token mee in het adres van elk verzoek; daarom moet die optie uit."
+        "title": {
+          "en": "Create a token in Matomo",
+          "nl": "Token maken in Matomo"
+        },
+        "instruction": {
+          "en": "Sign in to Matomo as the user with only View access. Go to Administration (gear icon) → Personal → Security → Auth tokens and click Create new token. 'Only allow secure requests' can stay on. Copy the token. You paste it on the setup page later, not in the chat.",
+          "nl": "Log in in Matomo als de gebruiker met alleen Bekijken-rechten. Ga naar Beheer (tandwiel) → Persoonlijk → Beveiliging → Authenticatietokens en klik op Nieuw token aanmaken. 'Alleen beveiligde verzoeken toestaan' mag aan blijven. Kopieer het token. Je plakt het straks op de invulpagina, niet in de chat."
+        },
+        "note": {
+          "en": "Tailr Core sends the token in the body of each request, not in the address.",
+          "nl": "Tailr Core stuurt het token mee in de inhoud van elk verzoek, niet in het adres."
+        }
       }
     ]
   },
@@ -131,7 +171,7 @@
       },
       "description": "Alle websites waar het token bij kan, met website-id (idsite), naam, adres, tijdzone en valuta.",
       "level": "read",
-      "method": "GET",
+      "method": "POST",
       "path": "/index.php?module=API&method=SitesManager.getSitesWithAtLeastViewAccess&format=JSON",
       "params": {},
       "cacheTtlSeconds": 3600,
@@ -144,7 +184,8 @@
           "currency": "currency",
           "ecommerce": "ecommerce"
         }
-      }
+      },
+      "readsWithPost": true
     },
     {
       "name": "visits_summary",
@@ -158,7 +199,7 @@
       },
       "description": "Kerncijfers: bezoeken (nb_visits), unieke bezoekers, acties, bouncepercentage, gemiddelde bezoekduur en acties per bezoek. Met date=last30 en period=day krijg je een rij per dag.",
       "level": "read",
-      "method": "GET",
+      "method": "POST",
       "path": "/index.php?module=API&method=VisitsSummary.get&format=JSON",
       "params": {
         "idSite": {
@@ -197,7 +238,8 @@
             "pattern": "^(?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*(?:[;,](?:deviceType|deviceBrand|deviceModel|browserCode|browserName|operatingSystemCode|operatingSystemName|resolution|referrerType|referrerName|referrerKeyword|campaignName|campaignSource|campaignMedium|campaignKeyword|campaignContent|campaignId|countryCode|countryName|continentCode|languageCode|visitorType|visitConverted|visitConvertedGoalId|visitEcommerceStatus|visitDuration|actions|visitCount|daysSinceLastVisit|pageUrl|pageTitle|entryPageUrl|entryPageTitle|exitPageUrl|exitPageTitle|siteSearchKeyword|siteSearchCategory|eventCategory|eventAction|eventName|productName|productSku|productCategory)(?:==|!=|<=|>=|=@|!@|=\\^|=\\$|<|>)(?:[^;,%]|%(?!2[cC5]|3[bB]))*)*$"
           }
         }
-      }
+      },
+      "readsWithPost": true
     },
     {
       "name": "channels",
@@ -211,7 +253,7 @@
       },
       "description": "Bezoeken per kanaal: direct, zoekmachines, websites, campagnes, social.",
       "level": "read",
-      "method": "GET",
+      "method": "POST",
       "path": "/index.php?module=API&method=Referrers.getReferrerType&format=JSON",
       "params": {
         "idSite": {
@@ -262,7 +304,8 @@
           "apiName": "filter_sort_column",
           "description": "Sorteren op deze metric, bijv. nb_visits of nb_hits"
         }
-      }
+      },
+      "readsWithPost": true
     },
     {
       "name": "referrers",
@@ -276,7 +319,7 @@
       },
       "description": "Alle verwijzers samen: zoekmachines, websites, social netwerken en campagnes, met bezoeken per verwijzer.",
       "level": "read",
-      "method": "GET",
+      "method": "POST",
       "path": "/index.php?module=API&method=Referrers.getAll&format=JSON",
       "params": {
         "idSite": {
@@ -327,7 +370,8 @@
           "apiName": "filter_sort_column",
           "description": "Sorteren op deze metric, bijv. nb_visits of nb_hits"
         }
-      }
+      },
+      "readsWithPost": true
     },
     {
       "name": "campaigns",
@@ -341,7 +385,7 @@
       },
       "description": "Bezoeken en conversies per campagne (utm_campaign / mtm_campaign).",
       "level": "read",
-      "method": "GET",
+      "method": "POST",
       "path": "/index.php?module=API&method=Referrers.getCampaigns&format=JSON",
       "params": {
         "idSite": {
@@ -392,7 +436,8 @@
           "apiName": "filter_sort_column",
           "description": "Sorteren op deze metric, bijv. nb_visits of nb_hits"
         }
-      }
+      },
+      "readsWithPost": true
     },
     {
       "name": "pages",
@@ -406,7 +451,7 @@
       },
       "description": "Paginaweergaven per URL (plat, zonder mappen): weergaven (nb_hits), bezoeken, tijd op pagina, bounces en uitstappen.",
       "level": "read",
-      "method": "GET",
+      "method": "POST",
       "path": "/index.php?module=API&method=Actions.getPageUrls&format=JSON&flat=1",
       "params": {
         "idSite": {
@@ -462,7 +507,8 @@
           "apiName": "filter_pattern",
           "description": "Alleen URL's die hierop passen (reguliere expressie), bijv. ^/blog/"
         }
-      }
+      },
+      "readsWithPost": true
     },
     {
       "name": "entry_pages",
@@ -476,7 +522,7 @@
       },
       "description": "Pagina's waarop bezoeken beginnen, met bouncepercentage.",
       "level": "read",
-      "method": "GET",
+      "method": "POST",
       "path": "/index.php?module=API&method=Actions.getEntryPageUrls&format=JSON&flat=1",
       "params": {
         "idSite": {
@@ -527,7 +573,8 @@
           "apiName": "filter_sort_column",
           "description": "Sorteren op deze metric, bijv. nb_visits of nb_hits"
         }
-      }
+      },
+      "readsWithPost": true
     },
     {
       "name": "site_search",
@@ -541,7 +588,7 @@
       },
       "description": "Waar bezoekers op de eigen website naar zochten (interne zoekfunctie).",
       "level": "read",
-      "method": "GET",
+      "method": "POST",
       "path": "/index.php?module=API&method=Actions.getSiteSearchKeywords&format=JSON",
       "params": {
         "idSite": {
@@ -592,7 +639,8 @@
           "apiName": "filter_sort_column",
           "description": "Sorteren op deze metric, bijv. nb_visits of nb_hits"
         }
-      }
+      },
+      "readsWithPost": true
     },
     {
       "name": "countries",
@@ -606,7 +654,7 @@
       },
       "description": "Bezoeken per land.",
       "level": "read",
-      "method": "GET",
+      "method": "POST",
       "path": "/index.php?module=API&method=UserCountry.getCountry&format=JSON",
       "params": {
         "idSite": {
@@ -657,7 +705,8 @@
           "apiName": "filter_sort_column",
           "description": "Sorteren op deze metric, bijv. nb_visits of nb_hits"
         }
-      }
+      },
+      "readsWithPost": true
     },
     {
       "name": "devices",
@@ -671,7 +720,7 @@
       },
       "description": "Bezoeken per apparaattype: desktop, smartphone, tablet.",
       "level": "read",
-      "method": "GET",
+      "method": "POST",
       "path": "/index.php?module=API&method=DevicesDetection.getType&format=JSON",
       "params": {
         "idSite": {
@@ -722,7 +771,8 @@
           "apiName": "filter_sort_column",
           "description": "Sorteren op deze metric, bijv. nb_visits of nb_hits"
         }
-      }
+      },
+      "readsWithPost": true
     },
     {
       "name": "events",
@@ -736,7 +786,7 @@
       },
       "description": "Gebeurtenissen (events) per categorie, bijv. downloads, klikken of formulieren.",
       "level": "read",
-      "method": "GET",
+      "method": "POST",
       "path": "/index.php?module=API&method=Events.getCategory&format=JSON",
       "params": {
         "idSite": {
@@ -787,7 +837,8 @@
           "apiName": "filter_sort_column",
           "description": "Sorteren op deze metric, bijv. nb_visits of nb_hits"
         }
-      }
+      },
+      "readsWithPost": true
     },
     {
       "name": "list_goals",
@@ -801,7 +852,7 @@
       },
       "description": "De doelen (goals) die voor de website zijn ingesteld, met id en naam.",
       "level": "read",
-      "method": "GET",
+      "method": "POST",
       "path": "/index.php?module=API&method=Goals.getGoals&format=JSON",
       "params": {
         "idSite": {
@@ -822,7 +873,8 @@
           "match_attribute": "match_attribute",
           "revenue": "revenue"
         }
-      }
+      },
+      "readsWithPost": true
     },
     {
       "name": "goals",
@@ -836,7 +888,7 @@
       },
       "description": "Conversies, conversiepercentage en opbrengst, voor alle doelen samen of één doel. Gebruik idGoal=ecommerceOrder voor webwinkelbestellingen.",
       "level": "read",
-      "method": "GET",
+      "method": "POST",
       "path": "/index.php?module=API&method=Goals.get&format=JSON",
       "params": {
         "idSite": {
@@ -879,7 +931,8 @@
           "in": "query",
           "description": "Optioneel: id van een doel (zie 'Doelen') of ecommerceOrder"
         }
-      }
+      },
+      "readsWithPost": true
     },
     {
       "name": "ecommerce_products",
@@ -893,7 +946,7 @@
       },
       "description": "Verkochte producten met aantal, omzet en conversiepercentage.",
       "level": "read",
-      "method": "GET",
+      "method": "POST",
       "path": "/index.php?module=API&method=Goals.getItemsName&format=JSON",
       "params": {
         "idSite": {
@@ -944,7 +997,8 @@
           "apiName": "filter_sort_column",
           "description": "Sorteren op deze metric, bijv. nb_visits of nb_hits"
         }
-      }
+      },
+      "readsWithPost": true
     },
     {
       "name": "live_counter",
@@ -958,7 +1012,7 @@
       },
       "description": "Bezoeken, acties en bezoekers in de laatste minuten (standaard 30).",
       "level": "read",
-      "method": "GET",
+      "method": "POST",
       "path": "/index.php?module=API&method=Live.getCounters&format=JSON",
       "params": {
         "idSite": {
@@ -985,7 +1039,8 @@
           }
         }
       },
-      "cacheTtlSeconds": 0
+      "cacheTtlSeconds": 0,
+      "readsWithPost": true
     },
     {
       "name": "last_visits",
@@ -999,7 +1054,7 @@
       },
       "description": "De laatste bezoeken, hooguit 100 per aanroep, met een vaste set velden: tijd en duur, soort bezoeker, herkomst (referrer…, campaign…), apparaat, browser, taal, land en conversies. De acties van een bezoek staan per veld in een lijst: plaats n in actionType, actionUrl, actionPageTitle, actionTimeSpent enzovoort hoort bij dezelfde actie (null = niet van toepassing). Een antwoord met result \"error\" is een foutmelding van Matomo. IP-adres, bezoekers-id, gebruikers-id, plaats, eigen dimensies en advertentie-klik-id worden niet getoond.",
       "level": "read",
-      "method": "GET",
+      "method": "POST",
       "path": "/index.php?module=API&method=Live.getLastVisitsDetails&format=JSON&doNotFetchActions=0",
       "params": {
         "idSite": {
@@ -1110,7 +1165,8 @@
           "actionRevenue": "actionDetails.revenue"
         },
         "onError": "fail"
-      }
+      },
+      "readsWithPost": true
     }
   ]
 }

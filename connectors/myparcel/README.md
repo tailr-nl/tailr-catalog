@@ -22,11 +22,12 @@ Pakketfuncties, palletfuncties, create_return en get_label_a6 vereisen afzonderl
 
 ## Webhook: status van een zending
 
-Met webhooks aan meldt MyParcel elke statuswijziging aan Tailr Core. Die stuurt `shipment.status_changed` door naar de gekozen bestemming, met alleen `shipment_id` en `status`. Zet het aan op de pagina van de koppeling, onder *Webhooks*. Tailr Core meldt zich dan zelf aan.
+Met webhooks aan meldt MyParcel elke statuswijziging aan Tailr Core. Die stuurt `shipment.status_changed` door naar de gekozen bestemming, met alleen `shipment_id` en `status`. Zet het aan op de pagina van de koppeling, onder *Webhooks*. Tailr Core meldt zich dan zelf aan. Hiervoor is Tailr Core 0.4.13 of nieuwer nodig.
 
 - MyParcel ondertekent niet. De connector gebruikt alleen het zendingsnummer uit het bericht en vraagt de status zelf op. Een onbekend nummer valt na twee minuten weg.
+- `create_subscription` neemt alleen het adres aan dat Tailr Core op dat moment aanmeldt. Een app of beheerder die de functie zelf aanroept, krijgt `invalid_input`.
 - MyParcel kent per winkel één webhook per soort en overschrijft een bestaande. Heeft een ander systeem `shipment_status_change` al in gebruik, dan weigert het aanmelden. Bekijk `list_subscriptions` en verwijder die webhook met `delete_subscription` als hij niet meer nodig is.
-- MyParcel eist een adres in kleine letters. Daarvoor is een Tailr Core nodig die zulke adressen maakt; een oudere geeft een duidelijke weigering.
+- MyParcel eist een adres in kleine letters. Zo maakt Tailr Core ze ook.
 - Of MyParcel een gemist bericht opnieuw stuurt, staat niet in de documentatie. Laat de app de status daarnaast af en toe zelf opvragen met `get_shipment`.
 
 ## Zending voorbereiden

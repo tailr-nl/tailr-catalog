@@ -36,7 +36,10 @@ const GOOGLE_CLIENT_VARS = [
     },
     secret: false,
     pattern: "\\.apps\\.googleusercontent\\.com$",
-    patternHint: "Een Client-id van Google eindigt op .apps.googleusercontent.com",
+    patternHint: {
+      en: "A Google Client ID ends with .apps.googleusercontent.com",
+      nl: "Een Client-id van Google eindigt op .apps.googleusercontent.com",
+    },
   },
   {
     name: "CLIENT_SECRET",
@@ -48,7 +51,10 @@ const GOOGLE_CLIENT_VARS = [
   },
 ];
 const GOOGLE_SIGNIN_TITLE = { en: "Sign in with your own Google account", nl: "Inloggen met je eigen Google-account" };
-const GOOGLE_LOGIN_NOTE = "Google toont dan mogelijk 'Google heeft deze app niet geverifieerd'. Dat is normaal voor je eigen app: klik op Geavanceerd en daarna op Ga naar Tailr Core.";
+const GOOGLE_LOGIN_NOTE = {
+  en: "Google may then show 'Google hasn't verified this app'. That is normal for your own app: click Advanced and then Go to Tailr Core.",
+  nl: "Google toont dan mogelijk 'Google heeft deze app niet geverifieerd'. Dat is normaal voor je eigen app: klik op Geavanceerd en daarna op Ga naar Tailr Core.",
+};
 const googleAuth = (scopes) => ({
   type: "oauth2",
   authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
@@ -58,19 +64,32 @@ const googleAuth = (scopes) => ({
 });
 const googleConsentStep = {
   id: "consent",
-  title: "Toestemmingsscherm instellen",
-  instruction:
-    "Al gedaan voor een andere Google-koppeling in hetzelfde project? Dan kun je deze stap overslaan. Anders: open de link en vul een app-naam (bijv. Tailr Core) en je e-mailadres in. Kies bij Doelgroep: Extern, en zet de publicatiestatus op In productie.",
+  title: {
+    en: "Set up the consent screen",
+    nl: "Toestemmingsscherm instellen",
+  },
+  instruction: {
+    en: "Already done for another Google connection in the same project? Then you can skip this step. Otherwise: open the link and enter an app name (e.g. Tailr Core) and your email address. Under Audience, choose External, and set the publishing status to In production.",
+    nl: "Al gedaan voor een andere Google-koppeling in hetzelfde project? Dan kun je deze stap overslaan. Anders: open de link en vul een app-naam (bijv. Tailr Core) en je e-mailadres in. Kies bij Doelgroep: Extern, en zet de publicatiestatus op In productie.",
+  },
   url: "https://console.cloud.google.com/auth/branding",
-  note: "Laat je het op Testen staan, dan verloopt de login na 7 dagen.",
+  note: {
+    en: "If you leave it on Testing, the sign-in expires after 7 days.",
+    nl: "Laat je het op Testen staan, dan verloopt de login na 7 dagen.",
+  },
 };
 const googleClientStep = {
   id: "client",
-  title: "OAuth-client aanmaken",
-  instruction:
-    "Open de link, klik op Client maken en kies Webapplicatie. Voeg het adres hieronder toe bij Geautoriseerde omleidings-URI's en klik op Maken. Heb je al een client voor Tailr Core in dit project, dan kun je die gebruiken.",
+  title: {
+    en: "Create an OAuth client",
+    nl: "OAuth-client aanmaken",
+  },
+  instruction: {
+    en: "Open the link, click Create client and choose Web application. Add the address below under Authorized redirect URIs and click Create. If you already have a client for Tailr Core in this project, you can use that one.",
+    nl: "Open de link, klik op Client maken en kies Webapplicatie. Voeg het adres hieronder toe bij Geautoriseerde omleidings-URI's en klik op Maken. Heb je al een client voor Tailr Core in dit project, dan kun je die gebruiken.",
+  },
   url: "https://console.cloud.google.com/auth/clients",
-  copy: { "Geautoriseerde omleidings-URI": "{{redirectUri}}" },
+  copy: { en: { "Authorized redirect URI": "{{redirectUri}}" }, nl: { "Geautoriseerde omleidings-URI": "{{redirectUri}}" } },
 };
 
 /** README van een Google-variant: korte verwijzing naar de hoofdconnector. */
@@ -106,20 +125,38 @@ export const VARIANTS = {
       setup: {
         minutes: 12,
         prerequisites: [
-          "Een Google-account met leestoegang tot de GA4-property",
-          "Toegang tot Google Cloud Console (een nieuw project mag; gebruik je al een client voor Search Console, dan kun je die hergebruiken)",
+          {
+            en: "A Google account with read access to the GA4 property",
+            nl: "Een Google-account met leestoegang tot de GA4-property",
+          },
+          {
+            en: "Access to Google Cloud Console (a new project is fine; you can reuse a client you already have for Search Console)",
+            nl: "Toegang tot Google Cloud Console (een nieuw project mag; gebruik je al een client voor Search Console, dan kun je die hergebruiken)",
+          },
         ],
         steps: [
           {
             id: "enable-data-api",
-            title: "Google Analytics Data API inschakelen",
-            instruction: "Open de link, kies bovenaan je project (of maak er een) en klik op Inschakelen.",
+            title: {
+              en: "Enable the Google Analytics Data API",
+              nl: "Google Analytics Data API inschakelen",
+            },
+            instruction: {
+              en: "Open the link, choose your project at the top (or create one) and click Enable.",
+              nl: "Open de link, kies bovenaan je project (of maak er een) en klik op Inschakelen.",
+            },
             url: "https://console.cloud.google.com/apis/library/analyticsdata.googleapis.com",
           },
           {
             id: "enable-admin-api",
-            title: "Google Analytics Admin API inschakelen",
-            instruction: "Open de link en klik op Inschakelen, in hetzelfde project. Hiermee kan Tailr Core je properties opzoeken.",
+            title: {
+              en: "Enable the Google Analytics Admin API",
+              nl: "Google Analytics Admin API inschakelen",
+            },
+            instruction: {
+              en: "Open the link and click Enable, in the same project. This lets Tailr Core find your properties.",
+              nl: "Open de link en klik op Inschakelen, in hetzelfde project. Hiermee kan Tailr Core je properties opzoeken.",
+            },
             url: "https://console.cloud.google.com/apis/library/analyticsadmin.googleapis.com",
           },
           googleConsentStep,
@@ -159,14 +196,26 @@ export const VARIANTS = {
       setup: {
         minutes: 10,
         prerequisites: [
-          "Een Google-account dat de website in Search Console kan zien",
-          "Toegang tot Google Cloud Console (een nieuw project mag; gebruik je al een client voor Google Analytics, dan kun je die hergebruiken)",
+          {
+            en: "A Google account that can see the website in Search Console",
+            nl: "Een Google-account dat de website in Search Console kan zien",
+          },
+          {
+            en: "Access to Google Cloud Console (a new project is fine; you can reuse a client you already have for Google Analytics)",
+            nl: "Toegang tot Google Cloud Console (een nieuw project mag; gebruik je al een client voor Google Analytics, dan kun je die hergebruiken)",
+          },
         ],
         steps: [
           {
             id: "enable-api",
-            title: "Search Console API inschakelen",
-            instruction: "Open de link, kies bovenaan je project (of maak er een) en klik op Inschakelen.",
+            title: {
+              en: "Enable the Search Console API",
+              nl: "Search Console API inschakelen",
+            },
+            instruction: {
+              en: "Open the link, choose your project at the top (or create one) and click Enable.",
+              nl: "Open de link, kies bovenaan je project (of maak er een) en klik op Inschakelen.",
+            },
             url: "https://console.cloud.google.com/apis/library/searchconsole.googleapis.com",
           },
           googleConsentStep,

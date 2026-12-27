@@ -65,14 +65,15 @@
       }
     ],
     "whatsNew": {
-      "en": "Reports can no longer be split by a custom dimension whose name points at one person, such as a customer number or email address; an app can use the new function run_report_with_identifiers for that. The data access report now needs admin level and confirmation. The connection makes at most 1,400 requests per hour and 20,000 per day.",
-      "nl": "Rapporten zijn niet meer uit te splitsen naar een eigen dimensie die naar haar naam één persoon aanwijst, zoals een klantnummer of e-mailadres; een app kan daarvoor de nieuwe functie run_report_with_identifiers gebruiken. Het toegangsrapport vraagt nu beheerniveau en bevestiging. De koppeling doet hooguit 1.400 verzoeken per uur en 20.000 per dag."
+      "en": "The steps for setting up the connection are now available in English and Dutch.",
+      "nl": "De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "google-analytics",
   "name": "Google Analytics 4",
-  "version": "0.9.0",
+  "version": "0.9.1",
+  "minCore": "0.4.13",
   "description": {
     "en": "Reports from Google Analytics 4: visitors, sessions, sources, pages, key events and revenue over any period, realtime visitors, pivot tables, a search through all dimensions and metrics, the setup of the property: key events, custom dimensions, data streams and data retention, and Google's alpha APIs: funnels, annotations, audiences, channel groups and quota.",
     "nl": "Rapporten uit Google Analytics 4: bezoekers, sessies, bronnen, pagina’s, key events en omzet over elke periode, realtime bezoekers, draaitabellen, zoeken in alle dimensies en metrics, de inrichting van de property: key events, eigen dimensies, gegevensstromen en bewaartermijn, en de alpha-API’s van Google: trechters, annotaties, doelgroepen, kanaalgroepen en quota."
@@ -94,7 +95,10 @@
       "required": true,
       "multiline": true,
       "pattern": "\"type\"\\s*:\\s*\"service_account\"",
-      "patternHint": "Plak het complete JSON-sleutelbestand van een serviceaccount (het bevat \"type\": \"service_account\"). Een OAuth-clientbestand (client_secret_….json) is iets anders."
+      "patternHint": {
+        "en": "Paste the complete JSON key file of a service account (it contains \"type\": \"service_account\"). An OAuth client file (client_secret_….json) is something else.",
+        "nl": "Plak het complete JSON-sleutelbestand van een serviceaccount (het bevat \"type\": \"service_account\"). Een OAuth-clientbestand (client_secret_….json) is iets anders."
+      }
     },
     {
       "name": "PROPERTY_ID",
@@ -109,7 +113,10 @@
       "secret": false,
       "required": false,
       "pattern": "^[0-9]+$",
-      "patternHint": "Alleen het nummer van de property, zonder properties/",
+      "patternHint": {
+        "en": "Only the number of the property, without properties/",
+        "nl": "Alleen het nummer van de property, zonder properties/"
+      },
       "chooseWith": "list_properties",
       "chooseFrom": {
         "items": "accountSummaries[].propertySummaries[]",
@@ -123,23 +130,49 @@
     "minutes": 8,
     "testWith": "list_properties",
     "prerequisites": [
-      "Toegang tot Google Cloud Console (een nieuw project mag; gebruik je al een serviceaccount voor Search Console, dan kun je dat hergebruiken)",
-      "De rol Beheerder op de GA4-property, om het serviceaccount toegang te geven"
+      {
+        "en": "Access to Google Cloud Console (a new project is fine; you can reuse a service account you already have for Search Console)",
+        "nl": "Toegang tot Google Cloud Console (een nieuw project mag; gebruik je al een serviceaccount voor Search Console, dan kun je dat hergebruiken)"
+      },
+      {
+        "en": "The Administrator role on the GA4 property, to give the service account access",
+        "nl": "De rol Beheerder op de GA4-property, om het serviceaccount toegang te geven"
+      }
     ],
     "steps": [
       {
         "id": "enable-apis",
-        "title": "Google Analytics API's inschakelen",
-        "instruction": "Open de link, kies je project (of maak er een) en klik op Inschakelen. Dit schakelt de Google Analytics Data API (rapporten) en de Admin API (properties opzoeken) in één keer in.",
+        "title": {
+          "en": "Enable the Google Analytics APIs",
+          "nl": "Google Analytics API's inschakelen"
+        },
+        "instruction": {
+          "en": "Open the link, choose your project (or create one) and click Enable. This enables the Google Analytics Data API (reports) and the Admin API (finding properties) at once.",
+          "nl": "Open de link, kies je project (of maak er een) en klik op Inschakelen. Dit schakelt de Google Analytics Data API (rapporten) en de Admin API (properties opzoeken) in één keer in."
+        },
         "url": "https://console.cloud.google.com/flows/enableapi?apiid=analyticsdata.googleapis.com,analyticsadmin.googleapis.com",
         "shortcut": {
-          "title": "Sneller: alles in één keer in Cloud Shell",
-          "instruction": "Open de link, kies bovenaan je project (of maak er een) en klik rechtsboven op Cloud Shell activeren (het pictogram >_). Plak het commando in Cloud Shell en druk op Enter. Het schakelt de Data API en de Admin API in, maakt het serviceaccount Tailr Core (of gebruikt het als het er al is), maakt een JSON-sleutel en downloadt het sleutelbestand tailr-core-key.json naar je computer. Bevestig de download als je browser erom vraagt. Hiermee is ook de stap voor het serviceaccount klaar.",
+          "title": {
+            "en": "Faster: everything at once in Cloud Shell",
+            "nl": "Sneller: alles in één keer in Cloud Shell"
+          },
+          "instruction": {
+            "en": "Open the link, choose your project at the top (or create one) and click Activate Cloud Shell at the top right (the >_ icon). Paste the command in Cloud Shell and press Enter. It enables the Data API and the Admin API, creates the service account Tailr Core (or uses it if it already exists), creates a JSON key and downloads the key file tailr-core-key.json to your computer. Confirm the download if your browser asks. This also completes the service account step.",
+            "nl": "Open de link, kies bovenaan je project (of maak er een) en klik rechtsboven op Cloud Shell activeren (het pictogram >_). Plak het commando in Cloud Shell en druk op Enter. Het schakelt de Data API en de Admin API in, maakt het serviceaccount Tailr Core (of gebruikt het als het er al is), maakt een JSON-sleutel en downloadt het sleutelbestand tailr-core-key.json naar je computer. Bevestig de download als je browser erom vraagt. Hiermee is ook de stap voor het serviceaccount klaar."
+          },
           "url": "https://console.cloud.google.com/?cloudshell=true",
           "copy": {
-            "Commando voor Cloud Shell": "P=$(gcloud config get-value project) && gcloud services enable analyticsdata.googleapis.com analyticsadmin.googleapis.com && (gcloud iam service-accounts describe tailr-core@$P.iam.gserviceaccount.com >/dev/null 2>&1 || gcloud iam service-accounts create tailr-core --display-name=\"Tailr Core\") && gcloud iam service-accounts keys create tailr-core-key.json --iam-account=tailr-core@$P.iam.gserviceaccount.com && cloudshell download tailr-core-key.json"
+            "en": {
+              "Command for Cloud Shell": "P=$(gcloud config get-value project) && gcloud services enable analyticsdata.googleapis.com analyticsadmin.googleapis.com && (gcloud iam service-accounts describe tailr-core@$P.iam.gserviceaccount.com >/dev/null 2>&1 || gcloud iam service-accounts create tailr-core --display-name=\"Tailr Core\") && gcloud iam service-accounts keys create tailr-core-key.json --iam-account=tailr-core@$P.iam.gserviceaccount.com && cloudshell download tailr-core-key.json"
+            },
+            "nl": {
+              "Commando voor Cloud Shell": "P=$(gcloud config get-value project) && gcloud services enable analyticsdata.googleapis.com analyticsadmin.googleapis.com && (gcloud iam service-accounts describe tailr-core@$P.iam.gserviceaccount.com >/dev/null 2>&1 || gcloud iam service-accounts create tailr-core --display-name=\"Tailr Core\") && gcloud iam service-accounts keys create tailr-core-key.json --iam-account=tailr-core@$P.iam.gserviceaccount.com && cloudshell download tailr-core-key.json"
+            }
           },
-          "note": "Verwijder het sleutelbestand daarna ook in Cloud Shell met rm tailr-core-key.json. Meldt Google dat sleutels maken niet mag (iam.disableServiceAccountKeyCreation), dan blokkeert een organisatiebeleid het; dat geldt ook voor de stap met de hand.",
+          "note": {
+            "en": "Afterwards, also delete the key file in Cloud Shell with rm tailr-core-key.json. If Google says that creating keys is not allowed (iam.disableServiceAccountKeyCreation), an organization policy blocks it; that also applies to the manual step.",
+            "nl": "Verwijder het sleutelbestand daarna ook in Cloud Shell met rm tailr-core-key.json. Meldt Google dat sleutels maken niet mag (iam.disableServiceAccountKeyCreation), dan blokkeert een organisatiebeleid het; dat geldt ook voor de stap met de hand."
+          },
           "skips": [
             "service-account"
           ]
@@ -147,18 +180,38 @@
       },
       {
         "id": "service-account",
-        "title": "Serviceaccount maken en JSON-sleutel downloaden",
-        "instruction": "Open de link in hetzelfde project (IAM en beheer → Serviceaccounts → Serviceaccount maken). Geef het serviceaccount een naam (bijv. Tailr Core) en klik op Gereed; rollen in het project zijn niet nodig. Open daarna het account, kies het tabblad Sleutels → Sleutel toevoegen → Nieuwe sleutel maken, kies JSON en klik op Maken. Het sleutelbestand wordt maar één keer gegeven: na het downloaden kun je het niet opnieuw ophalen. Bewaar het tot je het op de invulpagina plakt.",
+        "title": {
+          "en": "Create a service account and download a JSON key",
+          "nl": "Serviceaccount maken en JSON-sleutel downloaden"
+        },
+        "instruction": {
+          "en": "Open the link in the same project (IAM & Admin → Service Accounts → Create service account). Give the service account a name (e.g. Tailr Core) and click Done; it needs no roles in the project. Then open the account, choose the Keys tab → Add key → Create new key, choose JSON and click Create. You get the key file only once: after downloading it, you cannot get it again. Keep it until you paste it on the setup page.",
+          "nl": "Open de link in hetzelfde project (IAM en beheer → Serviceaccounts → Serviceaccount maken). Geef het serviceaccount een naam (bijv. Tailr Core) en klik op Gereed; rollen in het project zijn niet nodig. Open daarna het account, kies het tabblad Sleutels → Sleutel toevoegen → Nieuwe sleutel maken, kies JSON en klik op Maken. Het sleutelbestand wordt maar één keer gegeven: na het downloaden kun je het niet opnieuw ophalen. Bewaar het tot je het op de invulpagina plakt."
+        },
         "url": "https://console.cloud.google.com/iam-admin/serviceaccounts/create",
-        "note": "Het sleutelbestand bevat de privésleutel van het serviceaccount: behandel het als een wachtwoord en verwijder het na het plakken. Gebruik je al een serviceaccount voor Search Console in dit project, dan kun je hetzelfde account en dezelfde sleutel gebruiken."
+        "note": {
+          "en": "The key file contains the private key of the service account: treat it like a password and delete it after pasting. If you already use a service account for Search Console in this project, you can use the same account and the same key.",
+          "nl": "Het sleutelbestand bevat de privésleutel van het serviceaccount: behandel het als een wachtwoord en verwijder het na het plakken. Gebruik je al een serviceaccount voor Search Console in dit project, dan kun je hetzelfde account en dezelfde sleutel gebruiken."
+        }
       },
       {
         "id": "grant-access",
-        "title": "Serviceaccount toegang geven in Google Analytics",
-        "instruction": "Open Google Analytics, klik linksonder op Beheerder en kies onder Property: Toegangsbeheer voor property. Klik op + → Gebruikers toevoegen, plak het e-mailadres van het serviceaccount ({{serviceAccountEmail}}), kies de rol Kijker en klik op Toevoegen. Lezen is genoeg: Tailr Core wijzigt niets in Google Analytics. Daarna kan Tailr Core de property in de lijst vinden.",
+        "title": {
+          "en": "Give the service account access in Google Analytics",
+          "nl": "Serviceaccount toegang geven in Google Analytics"
+        },
+        "instruction": {
+          "en": "Open Google Analytics, click Admin at the bottom left and under Property choose Property access management. Click + → Add users, paste the email address of the service account ({{serviceAccountEmail}}), choose the role Viewer and click Add. Reading is enough: Tailr Core changes nothing in Google Analytics. After that, Tailr Core can find the property in the list.",
+          "nl": "Open Google Analytics, klik linksonder op Beheerder en kies onder Property: Toegangsbeheer voor property. Klik op + → Gebruikers toevoegen, plak het e-mailadres van het serviceaccount ({{serviceAccountEmail}}), kies de rol Kijker en klik op Toevoegen. Lezen is genoeg: Tailr Core wijzigt niets in Google Analytics. Daarna kan Tailr Core de property in de lijst vinden."
+        },
         "url": "https://analytics.google.com/",
         "copy": {
-          "E-mailadres van het serviceaccount": "{{serviceAccountEmail}}"
+          "en": {
+            "Email address of the service account": "{{serviceAccountEmail}}"
+          },
+          "nl": {
+            "E-mailadres van het serviceaccount": "{{serviceAccountEmail}}"
+          }
         },
         "afterConnect": true
       }

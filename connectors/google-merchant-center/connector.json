@@ -28,14 +28,15 @@
       }
     ],
     "whatsNew": {
-      "en": "Shipping settings now return a fixed set of fields for carrier rates: name, carrier, service and adjustments.",
-      "nl": "Verzendinstellingen geven nu een vaste set velden bij vervoerderstarieven: naam, vervoerder, dienst en aanpassingen."
+      "en": "The steps for setting up the connection are now available in English and Dutch.",
+      "nl": "De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "google-merchant-center",
   "name": "Google Merchant Center",
-  "version": "0.2.2",
+  "version": "0.2.3",
+  "minCore": "0.4.13",
   "maturity": "beta",
   "description": {
     "en": "Google Merchant Center (Merchant API v1), read only: products with their status per destination, disapprovals with the reason and fix, a summary per status and country, and clicks and impressions from the free listings per product or per day.",
@@ -55,7 +56,10 @@
       "required": true,
       "multiline": true,
       "pattern": "\"type\"\\s*:\\s*\"service_account\"",
-      "patternHint": "Plak het complete JSON-sleutelbestand van een serviceaccount (het bevat \"type\": \"service_account\"). Een OAuth-clientbestand (client_secret_….json) is iets anders."
+      "patternHint": {
+        "en": "Paste the complete JSON key file of a service account (it contains \"type\": \"service_account\"). An OAuth client file (client_secret_….json) is something else.",
+        "nl": "Plak het complete JSON-sleutelbestand van een serviceaccount (het bevat \"type\": \"service_account\"). Een OAuth-clientbestand (client_secret_….json) is iets anders."
+      }
     },
     {
       "name": "MERCHANT_ID",
@@ -67,7 +71,10 @@
       "secret": false,
       "required": false,
       "pattern": "^[0-9]+$",
-      "patternHint": "Alleen het nummer van het account, bijv. 123456789",
+      "patternHint": {
+        "en": "Only the number of the account, e.g. 123456789",
+        "nl": "Alleen het nummer van het account, bijv. 123456789"
+      },
       "chooseWith": "list_accounts",
       "chooseFrom": {
         "items": "accounts[]",
@@ -80,52 +87,115 @@
     "minutes": 12,
     "testWith": "list_accounts",
     "prerequisites": [
-      "Toegang tot Google Cloud Console (een nieuw project mag; gebruik je al een serviceaccount voor Google Analytics of Search Console, dan kun je dat hergebruiken)",
-      "Beheerder (Admin) van het Merchant Center-account, met een geverifieerde website"
+      {
+        "en": "Access to Google Cloud Console (a new project is fine; you can reuse a service account you already have for Google Analytics or Search Console)",
+        "nl": "Toegang tot Google Cloud Console (een nieuw project mag; gebruik je al een serviceaccount voor Google Analytics of Search Console, dan kun je dat hergebruiken)"
+      },
+      {
+        "en": "Admin of the Merchant Center account, with a verified website",
+        "nl": "Beheerder (Admin) van het Merchant Center-account, met een geverifieerde website"
+      }
     ],
     "steps": [
       {
         "id": "enable-apis",
-        "title": "Merchant API inschakelen",
-        "instruction": "Open de link, kies je project (of maak er een) en klik op Inschakelen.",
+        "title": {
+          "en": "Enable the Merchant API",
+          "nl": "Merchant API inschakelen"
+        },
+        "instruction": {
+          "en": "Open the link, choose your project (or create one) and click Enable.",
+          "nl": "Open de link, kies je project (of maak er een) en klik op Inschakelen."
+        },
         "url": "https://console.cloud.google.com/flows/enableapi?apiid=merchantapi.googleapis.com",
         "shortcut": {
-          "title": "Sneller: alles in één keer in Cloud Shell",
-          "instruction": "Open de link, kies bovenaan je project (of maak er een) en klik rechtsboven op Cloud Shell activeren (het pictogram >_). Plak het commando in Cloud Shell en druk op Enter. Het schakelt de Merchant API in, maakt het serviceaccount Tailr Core (of gebruikt het als het er al is), maakt een JSON-sleutel en downloadt het sleutelbestand tailr-core-key.json naar je computer. Bevestig de download als je browser erom vraagt. Hiermee is ook de stap voor het serviceaccount klaar.",
+          "title": {
+            "en": "Faster: everything at once in Cloud Shell",
+            "nl": "Sneller: alles in één keer in Cloud Shell"
+          },
+          "instruction": {
+            "en": "Open the link, choose your project at the top (or create one) and click Activate Cloud Shell at the top right (the >_ icon). Paste the command in Cloud Shell and press Enter. It enables the Merchant API, creates the service account Tailr Core (or uses it if it already exists), creates a JSON key and downloads the key file tailr-core-key.json to your computer. Confirm the download if your browser asks. This also completes the service account step.",
+            "nl": "Open de link, kies bovenaan je project (of maak er een) en klik rechtsboven op Cloud Shell activeren (het pictogram >_). Plak het commando in Cloud Shell en druk op Enter. Het schakelt de Merchant API in, maakt het serviceaccount Tailr Core (of gebruikt het als het er al is), maakt een JSON-sleutel en downloadt het sleutelbestand tailr-core-key.json naar je computer. Bevestig de download als je browser erom vraagt. Hiermee is ook de stap voor het serviceaccount klaar."
+          },
           "url": "https://console.cloud.google.com/?cloudshell=true",
           "copy": {
-            "Commando voor Cloud Shell": "P=$(gcloud config get-value project) && gcloud services enable merchantapi.googleapis.com && (gcloud iam service-accounts describe tailr-core@$P.iam.gserviceaccount.com >/dev/null 2>&1 || gcloud iam service-accounts create tailr-core --display-name=\"Tailr Core\") && gcloud iam service-accounts keys create tailr-core-key.json --iam-account=tailr-core@$P.iam.gserviceaccount.com && cloudshell download tailr-core-key.json"
+            "en": {
+              "Command for Cloud Shell": "P=$(gcloud config get-value project) && gcloud services enable merchantapi.googleapis.com && (gcloud iam service-accounts describe tailr-core@$P.iam.gserviceaccount.com >/dev/null 2>&1 || gcloud iam service-accounts create tailr-core --display-name=\"Tailr Core\") && gcloud iam service-accounts keys create tailr-core-key.json --iam-account=tailr-core@$P.iam.gserviceaccount.com && cloudshell download tailr-core-key.json"
+            },
+            "nl": {
+              "Commando voor Cloud Shell": "P=$(gcloud config get-value project) && gcloud services enable merchantapi.googleapis.com && (gcloud iam service-accounts describe tailr-core@$P.iam.gserviceaccount.com >/dev/null 2>&1 || gcloud iam service-accounts create tailr-core --display-name=\"Tailr Core\") && gcloud iam service-accounts keys create tailr-core-key.json --iam-account=tailr-core@$P.iam.gserviceaccount.com && cloudshell download tailr-core-key.json"
+            }
           },
-          "note": "Verwijder het sleutelbestand daarna ook in Cloud Shell met rm tailr-core-key.json. Meldt Google dat sleutels maken niet mag (iam.disableServiceAccountKeyCreation), dan blokkeert een organisatiebeleid het; dat geldt ook voor de stap met de hand.",
+          "note": {
+            "en": "Afterwards, also delete the key file in Cloud Shell with rm tailr-core-key.json. If Google says that creating keys is not allowed (iam.disableServiceAccountKeyCreation), an organization policy blocks it; that also applies to the manual step.",
+            "nl": "Verwijder het sleutelbestand daarna ook in Cloud Shell met rm tailr-core-key.json. Meldt Google dat sleutels maken niet mag (iam.disableServiceAccountKeyCreation), dan blokkeert een organisatiebeleid het; dat geldt ook voor de stap met de hand."
+          },
           "skips": ["service-account"]
         }
       },
       {
         "id": "service-account",
-        "title": "Serviceaccount maken en JSON-sleutel downloaden",
-        "instruction": "Open de link in hetzelfde project (IAM en beheer → Serviceaccounts → Serviceaccount maken). Geef het serviceaccount een naam (bijv. Tailr Core) en klik op Gereed; rollen in het project zijn niet nodig. Open daarna het account, kies het tabblad Sleutels → Sleutel toevoegen → Nieuwe sleutel maken, kies JSON en klik op Maken. Bewaar het bestand tot je het op de invulpagina plakt.",
+        "title": {
+          "en": "Create a service account and download a JSON key",
+          "nl": "Serviceaccount maken en JSON-sleutel downloaden"
+        },
+        "instruction": {
+          "en": "Open the link in the same project (IAM & Admin → Service Accounts → Create service account). Give the service account a name (e.g. Tailr Core) and click Done; it needs no roles in the project. Then open the account, choose the Keys tab → Add key → Create new key, choose JSON and click Create. Keep the file until you paste it on the setup page.",
+          "nl": "Open de link in hetzelfde project (IAM en beheer → Serviceaccounts → Serviceaccount maken). Geef het serviceaccount een naam (bijv. Tailr Core) en klik op Gereed; rollen in het project zijn niet nodig. Open daarna het account, kies het tabblad Sleutels → Sleutel toevoegen → Nieuwe sleutel maken, kies JSON en klik op Maken. Bewaar het bestand tot je het op de invulpagina plakt."
+        },
         "url": "https://console.cloud.google.com/iam-admin/serviceaccounts/create",
-        "note": "Het sleutelbestand bevat de privésleutel van het serviceaccount: behandel het als een wachtwoord en verwijder het na het plakken."
+        "note": {
+          "en": "The key file contains the private key of the service account: treat it like a password and delete it after pasting.",
+          "nl": "Het sleutelbestand bevat de privésleutel van het serviceaccount: behandel het als een wachtwoord en verwijder het na het plakken."
+        }
       },
       {
         "id": "grant-access",
-        "title": "Serviceaccount toegang geven in Merchant Center",
-        "instruction": "Open Merchant Center, ga naar Instellingen (tandwiel) → Mensen en toegang → Persoon toevoegen. Plak het e-mailadres van het serviceaccount ({{serviceAccountEmail}}) en geef het voorlopig de toegang Beheerder (Admin): die is nodig voor de eenmalige registratie in de volgende stap. Daarna zet je het terug naar Alleen lezen plus Prestaties en inzichten.",
+        "title": {
+          "en": "Give the service account access in Merchant Center",
+          "nl": "Serviceaccount toegang geven in Merchant Center"
+        },
+        "instruction": {
+          "en": "Open Merchant Center, go to Settings (gear icon) → People and access → Add person. Paste the email address of the service account ({{serviceAccountEmail}}) and give it Admin access for now: that is needed for the one-time registration in the next step. After that, you set it back to Read-only plus Performance and insights.",
+          "nl": "Open Merchant Center, ga naar Instellingen (tandwiel) → Mensen en toegang → Persoon toevoegen. Plak het e-mailadres van het serviceaccount ({{serviceAccountEmail}}) en geef het voorlopig de toegang Beheerder (Admin): die is nodig voor de eenmalige registratie in de volgende stap. Daarna zet je het terug naar Alleen lezen plus Prestaties en inzichten."
+        },
         "url": "https://merchants.google.com/mc/users",
-        "copy": { "E-mailadres van het serviceaccount": "{{serviceAccountEmail}}" },
+        "copy": {
+          "en": {
+            "Email address of the service account": "{{serviceAccountEmail}}"
+          },
+          "nl": {
+            "E-mailadres van het serviceaccount": "{{serviceAccountEmail}}"
+          }
+        },
         "afterConnect": true
       },
       {
         "id": "register-project",
-        "title": "Google Cloud-project eenmalig registreren",
-        "instruction": "Google laat de Merchant API pas toe als het Google Cloud-project eenmalig bij het Merchant Center-account is geregistreerd. Vul eerst bij de koppeling het Merchant Center-account in: kies het uit de lijst, of typ het nummer dat rechtsboven in Merchant Center staat als de lijst nog leeg is of de melding 'not registered' geeft. Open dan in Tailr Core de koppeling, ga naar de functie Project registreren (register_gcp_project) en voer die één keer uit met de testknop (vul eventueel je eigen Google-e-mailadres in als contactpersoon voor meldingen over de API). Tot die tijd geeft elke andere functie de melding dat het project niet geregistreerd is.",
-        "note": "Registreren kan alleen met de toegang Beheerder, bij een account met een geverifieerde website, en niet bij een testaccount. Het contactadres moet een gewoon Google-account zijn, geen serviceaccount.",
+        "title": {
+          "en": "Register the Google Cloud project once",
+          "nl": "Google Cloud-project eenmalig registreren"
+        },
+        "instruction": {
+          "en": "Google only allows the Merchant API after the Google Cloud project is registered once with the Merchant Center account. First fill in the Merchant Center account of the connection: choose it from the list, or type the number shown at the top right in Merchant Center if the list is still empty or says 'not registered'. Then open the connection in Tailr Core, go to the function Register project (register_gcp_project) and run it once with the test button (you can enter your own Google email address as the contact for messages about the API). Until then, every other function says that the project is not registered.",
+          "nl": "Google laat de Merchant API pas toe als het Google Cloud-project eenmalig bij het Merchant Center-account is geregistreerd. Vul eerst bij de koppeling het Merchant Center-account in: kies het uit de lijst, of typ het nummer dat rechtsboven in Merchant Center staat als de lijst nog leeg is of de melding 'not registered' geeft. Open dan in Tailr Core de koppeling, ga naar de functie Project registreren (register_gcp_project) en voer die één keer uit met de testknop (vul eventueel je eigen Google-e-mailadres in als contactpersoon voor meldingen over de API). Tot die tijd geeft elke andere functie de melding dat het project niet geregistreerd is."
+        },
+        "note": {
+          "en": "Registering only works with Admin access, for an account with a verified website, and not for a test account. The contact address must be a normal Google account, not a service account.",
+          "nl": "Registreren kan alleen met de toegang Beheerder, bij een account met een geverifieerde website, en niet bij een testaccount. Het contactadres moet een gewoon Google-account zijn, geen serviceaccount."
+        },
         "afterConnect": true
       },
       {
         "id": "reduce-access",
-        "title": "Toegang terugzetten naar alleen lezen",
-        "instruction": "Zet in Merchant Center (Instellingen → Mensen en toegang) de toegang van het serviceaccount terug: vink Alleen lezen en Prestaties en inzichten aan en haal Beheerder weg. Prestaties en inzichten is nodig voor de klikken en vertoningen (free_listing_performance). Zet daarna in Tailr Core de functie register_gcp_project uit; hij is niet meer nodig.",
+        "title": {
+          "en": "Set the access back to read-only",
+          "nl": "Toegang terugzetten naar alleen lezen"
+        },
+        "instruction": {
+          "en": "In Merchant Center (Settings → People and access), set the access of the service account back: tick Read-only and Performance and insights and remove Admin. Performance and insights is needed for the clicks and impressions (free_listing_performance). Then turn off the function register_gcp_project in Tailr Core; it is no longer needed.",
+          "nl": "Zet in Merchant Center (Instellingen → Mensen en toegang) de toegang van het serviceaccount terug: vink Alleen lezen en Prestaties en inzichten aan en haal Beheerder weg. Prestaties en inzichten is nodig voor de klikken en vertoningen (free_listing_performance). Zet daarna in Tailr Core de functie register_gcp_project uit; hij is niet meer nodig."
+        },
         "url": "https://merchants.google.com/mc/users",
         "afterConnect": true
       }

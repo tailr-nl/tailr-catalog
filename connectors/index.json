@@ -4,77 +4,77 @@
     {
       "id": "bol",
       "file": "bol/connector.json",
-      "version": "0.11.0"
+      "version": "0.12.0"
     },
     {
       "id": "dataforseo",
       "file": "dataforseo/connector.json",
-      "version": "0.1.3"
+      "version": "0.1.4"
     },
     {
       "id": "exact-online",
       "file": "exact-online/connector.json",
-      "version": "0.21.0"
+      "version": "0.21.1"
     },
     {
       "id": "github",
       "file": "github.json",
-      "version": "1.7.0"
+      "version": "1.7.1"
     },
     {
       "id": "google-ads",
       "file": "google-ads/connector.json",
-      "version": "0.3.0"
+      "version": "0.3.1"
     },
     {
       "id": "google-analytics",
       "file": "google-analytics/connector.json",
-      "version": "0.9.0"
+      "version": "0.9.1"
     },
     {
       "id": "google-analytics-signin",
       "file": "google-analytics-signin/connector.json",
-      "version": "0.9.0"
+      "version": "0.9.1"
     },
     {
       "id": "google-merchant-center",
       "file": "google-merchant-center/connector.json",
-      "version": "0.2.2"
+      "version": "0.2.3"
     },
     {
       "id": "google-search-console",
       "file": "google-search-console/connector.json",
-      "version": "0.5.5"
+      "version": "0.5.6"
     },
     {
       "id": "google-search-console-signin",
       "file": "google-search-console-signin/connector.json",
-      "version": "0.5.5"
+      "version": "0.5.6"
     },
     {
       "id": "matomo",
       "file": "matomo.json",
-      "version": "0.4.0"
+      "version": "0.5.0"
     },
     {
       "id": "mollie",
       "file": "mollie/connector.json",
-      "version": "4.4.0"
+      "version": "4.5.0"
     },
     {
       "id": "myparcel",
       "file": "myparcel/connector.json",
-      "version": "0.6.0"
+      "version": "0.7.0"
     },
     {
       "id": "pinterest",
       "file": "pinterest/connector.json",
-      "version": "0.3.3"
+      "version": "0.3.4"
     },
     {
       "id": "woocommerce",
       "file": "woocommerce/connector.json",
-      "version": "0.33.0"
+      "version": "0.33.1"
     }
   ]
 }

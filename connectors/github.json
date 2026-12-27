@@ -27,14 +27,15 @@
       }
     ],
     "whatsNew": {
-      "en": "Commits now show the GitHub username of the author instead of the name. Reading a file no longer returns a download address; the contents are in the answer for files up to 1 MB. A saved file is always committed as the account of the token.",
-      "nl": "Commits tonen nu de GitHub-gebruikersnaam van de maker in plaats van de naam. Een bestand lezen geeft geen downloadadres meer; de inhoud staat bij bestanden tot 1 MB in het antwoord. Een opgeslagen bestand komt altijd op naam van het account van het token."
+      "en": "The steps for setting up the connection are now available in English and Dutch.",
+      "nl": "De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels."
     }
   },
   "$schema": "../schemas/connector.json",
   "id": "github",
   "name": "GitHub",
-  "version": "1.7.0",
+  "version": "1.7.1",
+  "minCore": "0.4.13",
   "description": {
     "en": "Repositories, files, issues and pull requests on GitHub.",
     "nl": "Repositories, bestanden, issues en pull requests op GitHub."
@@ -53,7 +54,10 @@
         "nl": "Fine-grained personal access token met toegang tot de gewenste repo's (Contents, Issues en Pull requests)."
       },
       "pattern": "^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$",
-      "patternHint": "Een GitHub-token begint met github_pat_ (fine-grained) of ghp_ (classic)",
+      "patternHint": {
+        "en": "A GitHub token starts with github_pat_ (fine-grained) or ghp_ (classic)",
+        "nl": "Een GitHub-token begint met github_pat_ (fine-grained) of ghp_ (classic)"
+      },
       "secret": true,
       "required": true
     }
@@ -77,15 +81,27 @@
   "setup": {
     "minutes": 5,
     "prerequisites": [
-      "Een GitHub-account met toegang tot de repositories die je wilt koppelen"
+      {
+        "en": "A GitHub account with access to the repositories you want to connect",
+        "nl": "Een GitHub-account met toegang tot de repositories die je wilt koppelen"
+      }
     ],
     "steps": [
       {
         "id": "token",
-        "title": "Fine-grained token maken",
-        "instruction": "Open de link. Geef het token een naam (bijv. Tailr Core) en een vervaldatum, en kies bij Repository access alleen de repo's die nodig zijn. Zet bij Permissions Contents, Issues en Pull requests op Read, of Contents en Issues op Read and write als de AI ook mag schrijven. Klik op Generate token. Laat de pagina open: het token plak je straks op de invulpagina.",
+        "title": {
+          "en": "Create a fine-grained token",
+          "nl": "Fine-grained token maken"
+        },
+        "instruction": {
+          "en": "Open the link. Give the token a name (e.g. Tailr Core) and an expiration date, and under Repository access choose only the repositories you need. Under Permissions, set Contents, Issues and Pull requests to Read, or Contents and Issues to Read and write if the AI may also write. Click Generate token. Keep the page open: you paste the token on the setup page later.",
+          "nl": "Open de link. Geef het token een naam (bijv. Tailr Core) en een vervaldatum, en kies bij Repository access alleen de repo's die nodig zijn. Zet bij Permissions Contents, Issues en Pull requests op Read, of Contents en Issues op Read and write als de AI ook mag schrijven. Klik op Generate token. Laat de pagina open: het token plak je straks op de invulpagina."
+        },
         "url": "https://github.com/settings/personal-access-tokens/new",
-        "note": "Je ziet het token maar één keer."
+        "note": {
+          "en": "You see the token only once.",
+          "nl": "Je ziet het token maar één keer."
+        }
       }
     ],
     "testWith": "whoami"
