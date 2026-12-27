@@ -30,7 +30,6 @@ schemas/        JSON schemas for connector.json, plugin.json, translation files 
 | [Mollie](connectors/mollie) | Payments, refunds, customers, mandates, subscriptions, settlements and more: the full API v2 (126 functions, code functions for settlements), and incoming webhooks |
 | [MyParcel](connectors/myparcel/) (beta) | Dutch shipments: look up the status, prepare and book PostNL packages and CheapCargo pallets, create PostNL returns, fetch A6 labels, and incoming webhooks for status changes; mostly for an app of your own (code functions) |
 | [Pinterest](connectors/pinterest/) | Boards, your own pins, placing a pin after confirmation, and analytics per pin or account (API v5, OAuth2, code functions) |
-| [WooCommerce](connectors/woocommerce/) | Orders, products and customers (REST API v3) |
 
 | Plugin | What |
 | --- | --- |

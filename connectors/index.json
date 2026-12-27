@@ -14,7 +14,7 @@
     {
       "id": "exact-online",
       "file": "exact-online/connector.json",
-      "version": "0.21.1"
+      "version": "0.21.2"
     },
     {
       "id": "github",
@@ -70,11 +70,6 @@
       "id": "pinterest",
       "file": "pinterest/connector.json",
       "version": "0.3.4"
-    },
-    {
-      "id": "woocommerce",
-      "file": "woocommerce/connector.json",
-      "version": "0.33.1"
     }
   ]
 }
