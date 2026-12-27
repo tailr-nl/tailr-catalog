@@ -2,6 +2,7 @@ import { Decimal } from "@tailr/connector";
 import { collect, dayNumber, exactDate, money, salesInvoiceUrl, sum, type Row } from "./exact";
 import { dec, fraction, rejectUnknown, round2, text } from "./plan";
 import { INVOICE_FIELDS, readInvoice, STATUS } from "./sales";
+import { CREDIT_TYPES } from "./shop";
 
 /**
  * Het voorstel voor een creditnota bij een verwerkte verkoopfactuur. Alleen lezen; gedeeld door
@@ -13,7 +14,8 @@ import { INVOICE_FIELDS, readInvoice, STATUS } from "./sales";
  *   negatief aantal, zoals Exact zelf een creditnota toont. Bedragen sluiten zo aan op de factuur, ook
  *   als de webshop met meer decimalen rekende;
  * - Remarks krijgt "Credit bij factuur <nummer>": zo vinden we eerdere creditnota's bij deze factuur
- *   terug en wordt nooit meer gecrediteerd dan er gefactureerd is;
+ *   terug en wordt nooit meer gecrediteerd dan er gefactureerd is, in aantal en in bedrag. Ook directe
+ *   creditnota's (soort 8024) tellen mee, en een onvolledige lijst is een weigering;
  * - omschrijving, referentie, dagboek, betalingsconditie en valuta komen van de factuur.
  */
 
@@ -103,17 +105,32 @@ export async function planCredit(args: CreditArgs, ctx: any) {
   // --- eerdere creditnota's bij deze factuur
   const customerId = String(invoice.InvoiceTo).toLowerCase();
   const invoiceRef = typeof invoice.YourRef === "string" && invoice.YourRef.trim() ? invoice.YourRef.trim() : null;
-  const credits = await collect(ctx, "salesinvoice/SalesInvoices", INVOICE_FIELDS, `InvoiceTo eq guid'${customerId}' and Type eq 8021`, { maxRows: 2000, maxPages: 40 });
-  const earlier = credits.items.filter((h) => refersTo(h, n, invoiceRef));
+  const credits = await collect(ctx, "salesinvoice/SalesInvoices", INVOICE_FIELDS, `InvoiceTo eq guid'${customerId}' and (${CREDIT_TYPES.map((t) => `Type eq ${t}`).join(" or ")})`, { maxRows: 2000, maxPages: 40 });
+  // Zonder de hele lijst is niet te zien wat er al is gecrediteerd
+  if (!credits.complete) ctx.fail("conflict", `The list of earlier credit notes of this customer could not be read completely (${credits.incompleteReason}), so what is left to credit on invoice ${n} is unknown; nothing was created. Make this credit note in Exact`);
+  const creditNotes = credits.items.filter((h) => CREDIT_TYPES.includes(h.Type));
+  const earlier = creditNotes.filter((h) => refersTo(h, n, invoiceRef));
   if (earlier.length > MAX_EARLIER) ctx.fail("invalid_input", `Invoice ${n} already has more than ${MAX_EARLIER} credit notes; check them in Exact`);
   const creditedByItem = new Map<string, Decimal>();
+  const creditedNet = new Map<string, Decimal>();
+  let creditedTotal = new Decimal(0);
+  let creditedLines = 0;
   const earlierOut = [];
   for (const h of earlier) {
     const c = await readInvoice(ctx, String(h.InvoiceID).toLowerCase());
     if (!c || !c.complete) ctx.fail("source_error", `Credit note ${h.InvoiceNumber ?? h.InvoiceID} could not be read completely`);
+    if (h.Currency && invoice.Currency && h.Currency !== invoice.Currency) ctx.fail("conflict", `An earlier credit note for invoice ${n} is in another currency, so what is left to credit cannot be compared; make this credit note in Exact`);
     for (const l of c!.lines) {
+      if (l.AmountFC === null || l.AmountFC === undefined || l.AmountFC === "") ctx.fail("source_error", `An earlier credit note for invoice ${n} has a line without an amount; make this credit note in Exact`);
       const k = itemKey(l);
-      creditedByItem.set(k, (creditedByItem.get(k) ?? new Decimal(0)).plus(new Decimal(String(l.Quantity ?? 0)).neg()));
+      const net = new Decimal(String(l.AmountFC)).neg();
+      const quantity = new Decimal(String(l.Quantity ?? 0));
+      // Een positief aantal met een negatieve prijs is ook gecrediteerd; een positieve regel geeft geen ruimte terug
+      const credited = quantity.lt(0) ? quantity.neg() : net.gt(0) ? quantity : new Decimal(0);
+      creditedByItem.set(k, (creditedByItem.get(k) ?? new Decimal(0)).plus(credited));
+      creditedNet.set(k, (creditedNet.get(k) ?? new Decimal(0)).plus(net));
+      creditedTotal = creditedTotal.plus(net);
+      creditedLines++;
     }
     earlierOut.push({
       invoice_id: String(h.InvoiceID).toLowerCase(),
@@ -208,6 +225,18 @@ export async function planCredit(args: CreditArgs, ctx: any) {
   });
 
   const totalNet = sum(planned.map((p) => p.net));
+
+  // Ook in bedrag nooit meer dan de factuur: per artikel (dezelfde artikelen kunnen op de factuur een
+  // andere prijs hebben) en in totaal (kortingsregels, en creditregels zonder artikel). Een deel van een
+  // regel is afgerond op de cent; daarvoor hoogstens een halve cent ruimte per creditregel.
+  const slack = new Decimal("0.005").times(creditedLines + planned.length);
+  for (const k of new Set(planned.map((p) => itemKey(p.line)))) {
+    const same = (l: Row) => itemKey(l) === k;
+    const invoiced = sum(invLines.filter(same).map((l) => new Decimal(String(l.AmountFC ?? 0))));
+    const asked = sum(planned.filter((p) => same(p.line)).map((p) => p.net)).neg();
+    if ((creditedNet.get(k) ?? new Decimal(0)).plus(asked).gt(invoiced.plus(slack))) ctx.fail("invalid_input", `Item ${planned.find((p) => same(p.line))!.code}: with the earlier credit notes this is a higher amount than invoice ${n} has for this item; nothing was created. Choose other lines or a lower quantity, or make this credit note in Exact`);
+  }
+  if (creditedTotal.minus(totalNet).gt(linesNet.plus(slack))) ctx.fail("invalid_input", `With the earlier credit notes this is a higher amount than the total of invoice ${n} (discount lines count); nothing was created. Make this credit note in Exact`);
   const totalVat = sum(planned.map((p) => p.vat));
   const totalIncl = money(totalNet.plus(totalVat));
 
@@ -216,7 +245,7 @@ export async function planCredit(args: CreditArgs, ctx: any) {
   const yourRef = yourRefIn ?? (typeof invoice.YourRef === "string" && invoice.YourRef.trim() ? invoice.YourRef.trim() : undefined);
 
   // Mogelijk dubbel: een niet-verwerkte creditnota bij deze factuur, of met hetzelfde totaal.
-  const possibleDuplicates = credits.items
+  const possibleDuplicates = creditNotes
     .filter((h) => h.Status !== 50)
     .map((h) => {
       const matched: string[] = [];

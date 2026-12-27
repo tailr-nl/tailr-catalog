@@ -24,7 +24,7 @@ function exact(shape: "list" | "results", over: Record<string, any[]> = {}) {
   const rows: Record<string, any[]> = {
     "salesinvoice/SalesInvoices": [invoice], "salesinvoice/SalesInvoiceLines": [{ ID: guid(3), InvoiceID: guid(1), LineNumber: 1, ItemCode: "ART", Description: "Uren week 44", Quantity: 1, AmountFC: 100, VATAmountFC: 21, VATCode: "2  " }],
     "crm/Accounts": [{ ID: guid(2), Code: "                 7", Name: P, Email: "a@example.invalid", Phone: P, BankAccounts: P, Division: 123 }],
-    "financialtransaction/TransactionLines": [line], "read/financial/ReceivablesList": [receivable], "read/financial/PayablesList": [],
+    "financialtransaction/TransactionLines": [line], "read/financial/ReceivablesList": [receivable], "read/financial/PayablesList": [{ ...receivable, AccountId: guid(2) }],
     "cashflow/Receivables": [open], "cashflow/Payments": [], "financialtransaction/BankEntryLines": [bank], "financial/GLAccounts": [],
     "documents/Documents": [{ ID: guid(7), HID: 55, Subject: "Factuur", Type: 20, Body: `${P} bestaande tekst` }], "documents/DocumentAttachments": [],
     "purchaseentry/PurchaseEntries": [{ EntryID: guid(4), Document: guid(7), Description: P }],
@@ -42,6 +42,7 @@ for (const shape of ["list", "results"] as const) {
   for (const [name, args, seen] of [
     ["search_sales_invoices", { your_ref: "456" }, "121.00"],
     ["list_receivables", {}, "121.00"],
+    ["search_payables", {}, "121.00"],
     ["list_transaction_lines", { gl_account_code: "1300" }, "121.00"],
     ["get_general_ledger_card", { gl_account_code: "1300", start_date: "2026-11-01", end_date: "2026-11-30" }, "121.00"],
     ["get_financial_entry", { entry_number: 900 }, "121.00"],
@@ -63,7 +64,7 @@ for (const shape of ["list", "results"] as const) {
   const find = await load("search_accounts");
   assert.deepEqual(await find({ filter: "substringof('jansen',tolower(Name)) and Status eq 'C'", orderby: "Name asc, Modified desc", top: 5 }, m.ctx), { accounts: [{ ID: guid(2), Code: "                 7", Name: P, City: null, Country: null, Status: null, IsSupplier: null }], complete: true });
   assert.deepEqual(m.requests, [{ method: "GET", path: "/123/crm/Accounts", query: { $filter: "substringof('jansen',tolower(Name)) and Status eq 'C'", $select: "ID,Code,Name,City,Country,Status,IsSupplier", $top: 5, $orderby: "Name asc, Modified desc" } }]);
-  assert.deepEqual(await find({ select: "ID, Division", top: 1 }, exact(shape).ctx), { accounts: [{ ID: guid(2), Division: 123 }], complete: false });
+  assert.deepEqual(await find({ select: "Division", top: 1 }, exact(shape).ctx), { accounts: [{ ID: guid(2), Division: 123 }], complete: false });
 
   // Voor apps: de vraag en het antwoord zoals Exact ze kent
   const app = exact(shape);
@@ -74,6 +75,29 @@ for (const shape of ["list", "results"] as const) {
   const accounts = await (await load("list_accounts"))({ select: "ID,Email,Division", filter: "Email eq 'a@example.invalid'", top: 2 }, app.ctx);
   assert.deepEqual(accounts, wrap({ ID: guid(2), Code: "                 7", Name: P, Email: "a@example.invalid", Division: 123 }));
   await fails((await load("list_sales_invoices"))({ division: "1/x" }, app.ctx), "invalid_input");
+}
+// Openstaande leveranciersposten: de app houdt naam en omschrijving, de AI vraagt ze niet op
+{
+  const app = await (await load("list_payables"))({ max_items: 200 }, exact("results").ctx);
+  assert.deepEqual([app.items[0].account_name, app.items[0].description, app.accounts[0].account_name], [P, P, P]);
+  assert.deepEqual([spec("list_payables").audience, spec("search_payables").audience], ["api", undefined]);
+  const m = exact("results");
+  const own = await (await load("search_payables"))({ max_items: 200 }, m.ctx);
+  assert.ok(!m.requests[0]!.query.$select.split(",").some((f: string) => ["AccountName", "Description"].includes(f)));
+  const strip = ({ account_name: _n, description: _d, ...rest }: any) => rest;
+  assert.deepEqual([own.items, own.accounts, own.totals], [app.items.map(strip), app.accounts.map(strip), app.totals]);
+}
+// search_accounts: elk veld heeft een gevoeligheid; naam, plaats en zoekcode zijn gemarkeerd
+{
+  const { privacy, params } = spec("search_accounts");
+  assert.deepEqual([params.filter.required, privacy.lookup, privacy.records, privacy.subject, privacy.maxRecords], [true, ["filter"], "accounts", "ID", 50]);
+  assert.deepEqual(Object.keys(privacy.sensitivity).filter((k) => privacy.sensitivity[k] !== "none"), ["Name", "City", "SearchCode"]);
+  const find = await load("search_accounts");
+  const all = await find({ filter: "Status eq 'C'", select: Object.keys(privacy.sensitivity).join(",") }, exact("results").ctx);
+  assert.deepEqual(Object.keys(all.accounts[0]), Object.keys(privacy.sensitivity));
+  const m = exact("results", { "crm/Accounts": Array.from({ length: 60 }, (_, i) => ({ ID: `${i}` })) });
+  const many = await find({ filter: "Status eq 'C'", top: 60 }, m.ctx);
+  assert.deepEqual([m.requests[0]!.query.$top, many.accounts.length, many.complete], [50, 50, false]);
 }
 for (const name of ["list_sales_invoices", "list_accounts"]) {
   assert.equal(spec(name).audience, "api");
@@ -132,7 +156,7 @@ for (const [name, args] of [
     else assert.fail(`${path} is not in sensitivity`);
   };
   check(r, "");
-  assert.deepEqual([r.invoice.customer, r.invoice.remarks], [{ id: guid(2), name: P }, P]);
+  assert.deepEqual([r.invoice.customer, r.invoice.remarks], [{ id: guid(2), code: "7", name: P }, P]);
   assert.deepEqual(privacy.lookup, ["invoice_number", "account_code", "account_id"]);
   await assert.rejects(get({ account_code: "7" }, exact("results", { "salesinvoice/SalesInvoices": [] }).ctx), (e: any) => e.code === "not_found" && e.message === "No sales invoices for customer 7");
 }
@@ -187,4 +211,83 @@ for (const [name, args] of [
   const { r, body } = await run("create_sales_invoice_draft", { account_code: "7", invoice_date: "2026-12-02", description: "Eigen tekst", allow_possible_duplicate: true, lines: [{ item_code: "ART", unit_price: 100 }] }, { InvoiceDate: day("2026-12-02") }, 1);
   assert.deepEqual([body.Description, r.verified, r.mismatches, r.preview.description], ["Eigen tekst", true, [], "Eigen tekst"]);
   assert.ok(!JSON.stringify(r).includes(P));
+}
+
+// Een creditnota: eerdere creditnota's tellen mee in aantal en bedrag, ook directe (8024), en alleen met de hele lijst
+{
+  const item = (n: number, code: string, price: number, over: any = {}) => ({ ID: `l${n}`, InvoiceID: guid(1), LineNumber: n, Item: guid(4), ItemCode: code, Description: "Uren", Quantity: 1, NetPrice: price, UnitPrice: price, AmountFC: price, VATAmountFC: 0, VATPercentage: 0, VATCode: "0", ...over });
+  const setup = (lines: any[], earlier: { type?: number; lines: any[]; currency?: string }[] = [], next?: string) => {
+    const net = lines.reduce((t, l) => t + l.AmountFC, 0);
+    const heads = [{ ...invoice, AmountFC: net, AmountFCExclVat: net, VATAmountFC: 0 }, ...earlier.map((e, i) => ({ ...invoice, InvoiceID: guid(5 + i), InvoiceNumber: 800 + i, Type: e.type ?? 8021, Currency: e.currency ?? "EUR", AmountFC: 0 }))];
+    const m = exact("results");
+    const request = m.ctx.request;
+    let posts = 0;
+    m.ctx.request = async (q: any) => {
+      if (q.method === "POST") posts++;
+      const f = String(q.query?.$filter);
+      const answer = (results: any[], more?: string) => ({ status: 200, headers: {}, data: { d: { results, ...(more ? { __next: more } : {}) } } });
+      if (q.path.endsWith("/SalesInvoices")) {
+        if (f.startsWith("InvoiceNumber")) return answer([heads[0]]);
+        if (f.startsWith("InvoiceTo")) {
+          // Zoals Exact: alleen de gevraagde soorten, zonder volgorde
+          return answer(heads.filter((h) => f.includes(`Type eq ${h.Type}`)), next);
+        }
+        return answer(heads.filter((h) => f.includes(h.InvoiceID)));
+      }
+      if (q.path.endsWith("/SalesInvoiceLines")) return answer(f.includes(guid(1)) ? lines : earlier.find((_, i) => f.includes(guid(5 + i)))!.lines);
+      return request(q);
+    };
+    return { ctx: m.ctx, posts: () => posts };
+  };
+  const preview = await load("preview_sales_credit_note"), create = await load("create_sales_credit_note_draft");
+  const ask = { invoice_number: 700, credit_date: "2026-12-01" };
+  const refused = async (args: any, s: () => ReturnType<typeof setup>, code: string, re: RegExp) => {
+    for (const tool of [preview, create]) { const m = s(); await fails(tool({ ...ask, allow_possible_duplicate: true, ...args }, m.ctx), code, re); assert.equal(m.posts(), 0); }
+  };
+  const back = (price: number, over: any = {}) => item(1, "ART", price, { Quantity: -1, AmountFC: -price, ...over });
+  const one = [item(1, "ART", 100)], two = [item(1, "ART", 100), item(2, "ART", 10)];
+
+  assert.equal((await preview({ ...ask, whole_invoice: true }, setup(one).ctx)).preview.total_incl_vat, "-100.00");
+  // Een directe creditnota telt mee, ook met een positief aantal en een negatieve prijs
+  await refused({ whole_invoice: true }, () => setup(one, [{ type: 8024, lines: [back(100)] }]), "invalid_input", /already been credited in full/);
+  await refused({ whole_invoice: true }, () => setup(one, [{ type: 8024, lines: [back(100, { Quantity: 1, UnitPrice: -100 })] }]), "invalid_input", /already been credited in full/);
+  // Hetzelfde artikel met twee prijzen: na de regel van 100 is alleen die van 10 nog over
+  await refused({ lines: [{ line_number: 1 }] }, () => setup(two, [{ lines: [back(100)] }]), "invalid_input", /higher amount than invoice 700 has for this item/);
+  assert.equal((await preview({ ...ask, lines: [{ line_number: 2 }] }, setup(two, [{ lines: [back(100)] }]).ctx)).preview.total_incl_vat, "-10.00");
+  // Een creditregel zonder artikel, en een korting op de factuur, tellen mee in het totaal
+  await refused({ whole_invoice: true }, () => setup(one, [{ lines: [back(40, { Item: null, ItemCode: null })] }]), "invalid_input", /higher amount than the total/);
+  await refused({ whole_invoice: true }, () => setup([...one, item(2, "", -10, { Item: null })]), "invalid_input", /higher amount than the total/);
+  // Afronden op de cent bij delen van een regel mag: 3 x 1.665 = 5.00 (afgerond), in drie keer 1.67
+  const parts = [item(1, "ART", 1.665, { Quantity: 3, AmountFC: 5 })], part = { lines: [back(1.665, { AmountFC: -1.67 })] };
+  assert.equal((await preview({ ...ask, lines: [{ line_number: 1, quantity: 1 }] }, setup(parts, [part, part]).ctx)).preview.total_incl_vat, "-1.67");
+  await refused({ whole_invoice: true }, () => setup(one, [{ lines: [back(10)], currency: "USD" }]), "conflict", /another currency/);
+  await refused({ whole_invoice: true }, () => setup(one, [{ lines: [back(10, { AmountFC: null })] }]), "source_error", /without an amount/);
+  // Zonder de hele lijst geen creditnota
+  await refused({ whole_invoice: true }, () => setup(one, [{ lines: [back(1)] }], "https://start.exactonline.nl/api/v1/123/salesinvoice/SalesInvoices?$skiptoken=1"), "conflict", /could not be read completely/);
+}
+
+// Een opmerking: is de tekst net gewijzigd, dan wordt er niets geschreven; daarna moet ook de oude tekst er nog staan
+{
+  const note = await load("add_document_note");
+  const run = async (bodies: (string | null)[]) => {
+    const writes: string[] = [];
+    let reads = 0;
+    const ctx = { ...exact("results").ctx, request: async (q: any) => {
+      if (q.method === "PUT") { writes.push(q.body.Body); return { data: {} }; }
+      if (q.path.endsWith("/Divisions")) return { data: { d: [] } };
+      const body = reads < bodies.length ? bodies[reads] : writes[0]!;
+      reads++;
+      return { data: { d: { results: [{ ID: guid(7), HID: 55, Type: 20, Body: body }] } } };
+    } };
+    return { writes, result: note({ document_number: 55, note: "Project X" }, ctx) };
+  };
+  const changed = await run(["Eerste", "Eerste<br>van een ander"]);
+  await fails(changed.result, "conflict", /changed by someone else/);
+  assert.equal(changed.writes.length, 0);
+  const long = "Lange tekst ".repeat(100);
+  const ok = await run([long, long]);
+  assert.equal((await ok.result).verified, true);
+  assert.ok(ok.writes[0]!.startsWith(long.trim()));
+  const lost = await run(["Eerste", "Eerste", "[2026-12-14 Tailr] Project X"]);
+  assert.equal((await lost.result).verified, false);
 }

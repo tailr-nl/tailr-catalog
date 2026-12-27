@@ -33,7 +33,7 @@
         },
         "requires": [
           "me",
-          "list_payables"
+          "search_payables"
         ]
       },
       {
@@ -70,14 +70,14 @@
       }
     ],
     "whatsNew": {
-      "en": "list_receivables, list_transaction_lines and the new search_sales_invoices search with fixed fields and show a customer by code or id, without names and free text. search_accounts replaces list_accounts in the chat; list_accounts and list_sales_invoices are for apps only, and over REST the answer from Exact is now in data.data ({data: {data, meta}}). The ledger card, entries, matching status, receipts check and invoice proposals leave out names and free text as well. list_bank_lines_by_period leaves out the name of the other party and the notes; ask for the bank description with include_description. shop_ensure_customer reports in differs what is different for an existing customer. A note on a document always needs confirmation. After creating an invoice or credit note, the answer no longer repeats the description stored in Exact. A new sales invoice stops when the customer's earlier invoices cannot be read completely.",
-      "nl": "list_receivables, list_transaction_lines en het nieuwe search_sales_invoices zoeken met vaste velden en tonen een klant als code of id, zonder namen en vrije tekst. In de chat vervangt search_accounts list_accounts; list_accounts en list_sales_invoices zijn alleen voor apps, en via REST staat het antwoord van Exact nu in data.data ({data: {data, meta}}). Ook de grootboekkaart, boekingen, afletterstatus, bonnetjescontrole en factuurvoorstellen laten namen en vrije tekst weg. list_bank_lines_by_period laat de naam van de tegenpartij en de notities weg; de omschrijving van de bank vraag je op met include_description. shop_ensure_customer noemt in differs wat er bij een bestaande klant afwijkt. Een opmerking bij een document vraagt altijd bevestiging. Na het klaarzetten van een factuur of creditnota staat de omschrijving uit Exact niet meer in het antwoord. Een nieuwe verkoopfactuur stopt als de eerdere facturen van de klant niet volledig te lezen zijn."
+      "en": "Lists show a customer or supplier by code or id, without names and free text. In the chat, search_accounts, search_sales_invoices and search_payables replace list_accounts, list_sales_invoices and list_payables, which are now for apps only; over REST the answer of the first two is in data.data. search_accounts needs a filter and shows names as pseudonyms. list_bank_lines_by_period gives the bank description only with include_description. process_sales_invoice also asks for the customer code, invoice date and lines you have seen: they are on the confirmation card, and it stops if the draft differs. Credit notes count earlier ones by quantity and amount, including direct credit notes. A sales invoice with a negative total is refused, and a new one stops when the customer's earlier invoices cannot be read completely. add_document_note always needs confirmation and stops if the text has just been changed. shop_ensure_customer reports in differs what is different for an existing customer.",
+      "nl": "Lijsten tonen een klant of leverancier als code of id, zonder namen en vrije tekst. In de chat vervangen search_accounts, search_sales_invoices en search_payables de functies list_accounts, list_sales_invoices en list_payables; die zijn nu alleen voor apps, en via REST staat het antwoord van de eerste twee in data.data. search_accounts vraagt een filter en toont namen als schuilnaam. list_bank_lines_by_period geeft de omschrijving van de bank alleen met include_description. process_sales_invoice vraagt ook de relatiecode, factuurdatum en regels die je hebt gezien: die staan op de bevestigingskaart, en bij een verschil met het concept stopt de functie. Een creditnota telt eerdere mee in aantal en bedrag, ook directe. Een verkoopfactuur met een negatief totaal wordt geweigerd, en een nieuwe stopt als de eerdere facturen van de klant niet volledig te lezen zijn. add_document_note vraagt altijd bevestiging en stopt als de tekst net is gewijzigd. shop_ensure_customer noemt in differs wat er bij een bestaande klant afwijkt."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "exact-online",
   "name": "Exact Online",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "description": {
     "en": "Invoices, contacts, items, general ledger entries, matching status and bank transactions from Exact Online, and sales invoices and credit notes prepared as drafts. A sales invoice can be processed after confirmation; nothing is ever sent.",
     "nl": "Facturen, relaties, artikelen, grootboekregels, afletterstatus en banktransacties uit Exact Online, en verkoopfacturen en creditnota's klaarzetten als concept. Een verkoopfactuur verwerken kan na bevestiging; versturen doet de koppeling nooit."
@@ -607,7 +607,7 @@
       }
     },
     {
-      "name": "list_payables",
+      "name": "search_payables",
       "title": {
         "nl": "Openstaande crediteuren",
         "en": "Outstanding payables"
@@ -616,8 +616,59 @@
         "nl": "Welke leveranciersposten nog openstaan: facturen en losse betalingen, met totalen per leverancier.",
         "en": "Which supplier items are still open: invoices and unmatched payments, with totals per supplier."
       },
-      "description": "Openstaande posten van leveranciers, zoals het scherm Openstaande posten | Te betalen: openstaande inkoopfacturen (open_invoice) en betalingen aan een leverancier zonder factuurnummer (unmatched_payment), met factuurnummer, datum, boekstuk, dagboek, omschrijving, ouderdom, vervaldatum, valuta en bedrag. Totalen per valuta en subtotalen per leverancier over alle regels; complete=false als niet alles is opgehaald. Bedrag zoals in Exact: factuur positief, losse betaling negatief. Stand van nu, geen peildatum. Geeft geen afletterstatus: gebruik get_matching_details.",
+      "description": "Openstaande posten van leveranciers, zoals het scherm Openstaande posten | Te betalen: openstaande inkoopfacturen (open_invoice) en betalingen aan een leverancier zonder factuurnummer (unmatched_payment), met factuurnummer, datum, boekstuk, dagboek, ouderdom, vervaldatum, valuta en bedrag. Totalen per valuta en subtotalen per leverancier over alle regels; complete=false als niet alles is opgehaald. Bedrag zoals in Exact: factuur positief, losse betaling negatief. Stand van nu, geen peildatum. Geeft geen afletterstatus: gebruik get_matching_details. De leverancier staat er als id en relatiecode, zonder naam en omschrijving.",
       "version": "0.1.0",
+      "level": "read",
+      "file": "tools/search_payables.ts",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/*/read/financial/PayablesList"
+        },
+        {
+          "method": "GET",
+          "path": "/*/financial/Journals"
+        },
+        {
+          "method": "GET",
+          "path": "/*/system/Divisions"
+        }
+      ],
+      "params": {
+        "account_id": {
+          "type": "string",
+          "description": "Alleen deze leverancier: ID (GUID) van de relatie uit search_accounts"
+        },
+        "account_code": {
+          "type": "string",
+          "description": "Alleen deze leverancier: relatiecode, bijv. 1005 (niet samen met account_id)"
+        },
+        "only_overdue": {
+          "type": "boolean",
+          "description": "Alleen posten met een vervaldatum vóór vandaag (standaard false)"
+        },
+        "max_items": {
+          "type": "integer",
+          "description": "Aantal regels in items, 1–1000, standaard 300. Totalen tellen altijd alle regels."
+        }
+      },
+      "limits": {
+        "maxCalls": 60,
+        "timeoutSeconds": 180
+      }
+    },
+    {
+      "name": "list_payables",
+      "title": {
+        "nl": "Openstaande crediteuren",
+        "en": "Outstanding payables"
+      },
+      "summary": {
+        "nl": "Openstaande leveranciersposten met naam en omschrijving, voor een app.",
+        "en": "Open supplier items with name and description, for an app."
+      },
+      "description": "Openstaande posten van leveranciers, zoals het scherm Openstaande posten | Te betalen: openstaande inkoopfacturen (open_invoice) en betalingen aan een leverancier zonder factuurnummer (unmatched_payment), met factuurnummer, datum, boekstuk, dagboek, omschrijving, ouderdom, vervaldatum, valuta en bedrag. Totalen per valuta en subtotalen per leverancier over alle regels; complete=false als niet alles is opgehaald. Bedrag zoals in Exact: factuur positief, losse betaling negatief. Stand van nu, geen peildatum. Geeft geen afletterstatus: gebruik get_matching_details. Met naam van de leverancier en omschrijving. Alleen voor apps, dashboards en tools; voor de AI is er search_payables.",
+      "version": "0.2.0",
       "level": "read",
       "file": "tools/list_payables.ts",
       "requests": [
@@ -655,7 +706,8 @@
       "limits": {
         "maxCalls": 60,
         "timeoutSeconds": 180
-      }
+      },
+      "audience": "api"
     },
     {
       "name": "review_receipt_evidence",
@@ -924,11 +976,11 @@
         "en": "Accounts"
       },
       "summary": {
-        "nl": "Klanten en leveranciers met naam, plaats en status.",
-        "en": "Customers and suppliers with name, city and status."
+        "nl": "Klanten en leveranciers zoeken, met relatiecode en status.",
+        "en": "Find customers and suppliers, with account code and status."
       },
-      "description": "Klanten en leveranciers (accounts) met naam, plaats en status. Zonder e-mail, telefoon, straat, postcode en bankgegevens. complete=false: er zijn meer relaties dan in dit antwoord; zoek gerichter.",
-      "version": "0.1.0",
+      "description": "Klanten en leveranciers (accounts) zoeken met een filter: relatiecode, status, land en instellingen, hoogstens 50 per keer. Naam, plaats en zoekcode krijg je als schuilnaam; op naam zoeken kan wel (filter), en de gebruiker kan de echte waarde vrijgeven. Zonder e-mail, telefoon, straat, postcode en bankgegevens. Krijg je precies top regels (standaard 50), dan zijn er waarschijnlijk meer: zoek gerichter.",
+      "version": "0.2.0",
       "level": "read",
       "file": "tools/search_accounts.ts",
       "requests": [
@@ -940,15 +992,16 @@
       "params": {
         "filter": {
           "type": "string",
-          "description": "OData-filter, bijv. substringof('jansen',tolower(Name)) of Status eq 'C'. Niet op e-mail, telefoon, adres, bank, btw- of KvK-nummer"
+          "description": "OData-filter, bijv. substringof('jansen',tolower(Name)) of Status eq 'C'. Niet op e-mail, telefoon, adres, bank, btw- of KvK-nummer",
+          "required": true
         },
         "select": {
           "type": "string",
-          "description": "Velden, komma-gescheiden. Mag: ID, Code, Name, City, Country, Status, Type, IsSupplier, IsSales, IsPurchase, IsReseller, Blocked, Division, SearchCode, Classification1, Classification2, PaymentConditionSales, PaymentConditionPurchase, SalesCurrency, PurchaseCurrency, SalesVATCode, PurchaseVATCode, GLAccountSales, GLAccountPurchase, StartDate, EndDate, Created, Modified. Standaard ID, Code, Name, City, Country, Status, IsSupplier"
+          "description": "Velden, komma-gescheiden. Mag: ID, Code, Name, City, Country, Status, Type, IsSupplier, IsSales, IsPurchase, IsReseller, Blocked, Division, SearchCode, Classification1, Classification2, PaymentConditionSales, PaymentConditionPurchase, SalesCurrency, PurchaseCurrency, SalesVATCode, PurchaseVATCode, GLAccountSales, GLAccountPurchase, StartDate, EndDate, Created, Modified. Standaard ID, Code, Name, City, Country, Status, IsSupplier. ID komt altijd mee"
         },
         "top": {
           "type": "integer",
-          "description": "Maximaal aantal regels (Exact geeft er per keer hoogstens 60)"
+          "description": "Maximaal aantal regels, standaard en hoogstens 50"
         },
         "orderby": {
           "type": "string",
@@ -962,6 +1015,53 @@
       "limits": {
         "maxCalls": 2,
         "timeoutSeconds": 60
+      },
+      "privacy": {
+        "sensitivity": {
+          "ID": "none",
+          "Code": "none",
+          "Name": "personal",
+          "City": "personal",
+          "Country": "none",
+          "Status": "none",
+          "Type": "none",
+          "IsSupplier": "none",
+          "IsSales": "none",
+          "IsPurchase": "none",
+          "IsReseller": "none",
+          "Blocked": "none",
+          "Division": "none",
+          "SearchCode": "personal",
+          "Classification1": "none",
+          "Classification2": "none",
+          "PaymentConditionSales": "none",
+          "PaymentConditionPurchase": "none",
+          "SalesCurrency": "none",
+          "PurchaseCurrency": "none",
+          "SalesVATCode": "none",
+          "PurchaseVATCode": "none",
+          "GLAccountSales": "none",
+          "GLAccountPurchase": "none",
+          "StartDate": "none",
+          "EndDate": "none",
+          "Created": "none",
+          "Modified": "none"
+        },
+        "records": "accounts",
+        "lookup": [
+          "filter"
+        ],
+        "subject": "ID",
+        "maxRecords": 50,
+        "dailyLimit": 1000,
+        "label": "Relatie",
+        "chat": {
+          "allowReal": [
+            "Name",
+            "City",
+            "SearchCode"
+          ]
+        }
       }
     },
     {
@@ -1049,8 +1149,8 @@
         "nl": "Eén verkoopfactuur met al haar regels, of de laatste factuur van een klant.",
         "en": "One sales invoice with all its lines, or a customer's latest invoice."
       },
-      "description": "Eén verkoopfactuur met kop (nummer, datum, klant, dagboek, betalingsconditie, status, totalen) en al haar regels (artikel, omschrijving, aantal, prijs, btw-code, bedragen). Op invoice_number, of de laatste factuur (soort 8020) van een klant met account_code of account_id. Met weeks_for_month (YYYY-MM) ook de ISO-weken waarvan de maandag in die maand valt, om weekregels door te tellen. Alleen lezen. De naam van de klant, de omschrijving en de opmerkingen van de factuur krijg je als schuilnaam; de omschrijving van de regels gewoon.",
-      "version": "0.2.0",
+      "description": "Eén verkoopfactuur met kop (nummer, datum, klant, dagboek, betalingsconditie, status, totalen) en al haar regels (artikel, omschrijving, aantal, prijs, btw-code, bedragen). Op invoice_number, of de laatste factuur (soort 8020) van een klant met account_code of account_id. Met weeks_for_month (YYYY-MM) ook de ISO-weken waarvan de maandag in die maand valt, om weekregels door te tellen. Alleen lezen. De klant staat er met relatiecode; de naam van de klant, de omschrijving en de opmerkingen van de factuur krijg je als schuilnaam; de omschrijving van de regels gewoon.",
+      "version": "0.3.0",
       "level": "read",
       "file": "tools/sales_invoice.ts",
       "requests": [
@@ -1115,6 +1215,7 @@
           "invoice.payment_status": "none",
           "invoice.journal": "none",
           "invoice.customer.id": "none",
+          "invoice.customer.code": "none",
           "invoice.ordered_by.id": "none",
           "invoice.currency": "none",
           "invoice.payment_condition": "none",
@@ -1172,8 +1273,8 @@
         "nl": "Rekent een nieuwe verkoopfactuur uit zonder iets in Exact te schrijven.",
         "en": "Works out a new sales invoice without writing anything to Exact."
       },
-      "description": "Het voorstel voor een nieuwe verkoopfactuur, zonder iets in Exact te schrijven: klant op account_code of account_id, factuurdatum (verplicht, YYYY-MM-DD) en regels (per regel item_code, omschrijving, aantal en unit_price excl. btw, of amount_incl_vat als regeltotaal incl. btw met aantal 1). Dagboek, betalingsconditie, valuta en btw-code per artikel komen standaard uit de laatste factuur van de klant. Geeft regels, btw-code en -percentage, bedragen en totalen met exacte decimalen, per regel de omzetrekening (revenue_account: de opgegeven gl_account_code of de standaard van het artikel; null als die vooraf niet vaststaat), en possible_duplicate als die klant al een niet-verwerkte factuur heeft met hetzelfde totaal incl. btw, dezelfde referentie of dezelfde datum (possible_duplicates). De klant staat erin als relatiecode, zonder naam. Stopt als de eerdere facturen van de klant niet volledig te lezen zijn. Alleen lezen.",
-      "version": "0.3.0",
+      "description": "Het voorstel voor een nieuwe verkoopfactuur, zonder iets in Exact te schrijven: klant op account_code of account_id, factuurdatum (verplicht, YYYY-MM-DD) en regels (per regel item_code, omschrijving, aantal en unit_price excl. btw, of amount_incl_vat als regeltotaal incl. btw met aantal 1). Dagboek, betalingsconditie, valuta en btw-code per artikel komen standaard uit de laatste factuur van de klant. Geeft regels, btw-code en -percentage, bedragen en totalen met exacte decimalen, per regel de omzetrekening (revenue_account: de opgegeven gl_account_code of de standaard van het artikel; null als die vooraf niet vaststaat), en possible_duplicate als die klant al een niet-verwerkte factuur heeft met hetzelfde totaal incl. btw, dezelfde referentie of dezelfde datum (possible_duplicates). De klant staat erin als relatiecode, zonder naam. Stopt als de eerdere facturen van de klant niet volledig te lezen zijn. Alleen lezen. Weigert een negatief totaal.",
+      "version": "0.4.0",
       "level": "read",
       "file": "tools/preview_sales_invoice.ts",
       "requests": [
@@ -1292,8 +1393,8 @@
         "nl": "Zet een verkoopfactuur klaar in Exact, zonder haar te verwerken of te versturen.",
         "en": "Prepares a sales invoice in Exact without processing or sending it."
       },
-      "description": "Zet één verkoopfactuur klaar in Exact (status open, niet verwerkt, niet verstuurd). Zelfde invoer als preview_sales_invoice: roep die eerst aan, vat het voorstel (klant, factuurdatum, regels, btw, totalen) samen voor de gebruiker en maak de factuur pas na een ja, met precies dezelfde invoer. Weigert als de klant al een niet-verwerkte factuur heeft met hetzelfde totaal incl. btw, dezelfde referentie of dezelfde datum (fout conflict, possible_duplicate), tenzij allow_possible_duplicate. Stopt ook als de eerdere facturen van de klant niet volledig te lezen zijn. Neemt Exact de factuurdatum niet over, dan zet de functie die met één aanpassing alsnog (invoice_date_fix: fixed of failed). Leest de factuur terug en vergelijkt met het voorstel (verified, mismatches); verwijdert nooit iets: bij een verschil kijkt de gebruiker de factuur na in Exact. Met gl_account_code op een regel komt die regel op die omzetrekening (ook nagekeken bij het teruglezen); anders kiest Exact de rekening van het artikel. Verwerkt of verstuurt nooit: definitief verwerken kan de gebruiker in Exact doen, of na een uitdrukkelijk ja via process_sales_invoice; versturen en de layout alleen in Exact.",
-      "version": "0.4.0",
+      "description": "Zet één verkoopfactuur klaar in Exact (status open, niet verwerkt, niet verstuurd). Zelfde invoer als preview_sales_invoice: roep die eerst aan, vat het voorstel (klant, factuurdatum, regels, btw, totalen) samen voor de gebruiker en maak de factuur pas na een ja, met precies dezelfde invoer. Weigert als de klant al een niet-verwerkte factuur heeft met hetzelfde totaal incl. btw, dezelfde referentie of dezelfde datum (fout conflict, possible_duplicate), tenzij allow_possible_duplicate. Stopt ook als de eerdere facturen van de klant niet volledig te lezen zijn. Neemt Exact de factuurdatum niet over, dan zet de functie die met één aanpassing alsnog (invoice_date_fix: fixed of failed). Leest de factuur terug en vergelijkt met het voorstel (verified, mismatches); verwijdert nooit iets: bij een verschil kijkt de gebruiker de factuur na in Exact. Met gl_account_code op een regel komt die regel op die omzetrekening (ook nagekeken bij het teruglezen); anders kiest Exact de rekening van het artikel. Verwerkt of verstuurt nooit: definitief verwerken kan de gebruiker in Exact doen, of na een uitdrukkelijk ja via process_sales_invoice; versturen en de layout alleen in Exact. Weigert een negatief totaal.",
+      "version": "0.5.0",
       "level": "write",
       "file": "tools/create_sales_invoice_draft.ts",
       "requests": [
@@ -1428,8 +1529,8 @@
         "nl": "Verwerkt een klaargezette verkoopfactuur definitief in Exact, zonder haar te versturen, na bevestiging.",
         "en": "Processes a prepared sales invoice in Exact for good, without sending it, after confirmation."
       },
-      "description": "Verwerkt één klaargezette verkoopfactuur (status open) definitief in Exact. Dit is niet terug te draaien: een verwerkte factuur kan alleen met een creditnota terug. Laat de gebruiker eerst het concept zien met get_sales_invoice (klant, factuurdatum, regels, omzetrekening, btw, totaal) en roep deze functie pas aan na een uitdrukkelijk ja; elke aanroep van de AI bevestigt de gebruiker daarna zelf in Tailr Core. expected_total_incl_vat is het totaal dat de gebruiker heeft gezien. Weigert zonder iets te schrijven als de factuur niet bestaat, geen gewone verkoopfactuur is, niet open staat, geen regels heeft of een ander totaal heeft. Gebruikt de factuurdatum van het concept; klopt die niet, laat de gebruiker haar dan in Exact verwerken. Mailt of verstuurt nooit en verwijdert nooit iets. Antwoord: processed, verified, mismatches, invoice_number, datum, totalen, klant (id), document_id en exact_url. processed = null of verified = false: niet opnieuw aanroepen, de gebruiker kijkt de factuur na in Exact.",
-      "version": "0.2.0",
+      "description": "Verwerkt één klaargezette verkoopfactuur (status open) definitief in Exact. Dit is niet terug te draaien: een verwerkte factuur kan alleen met een creditnota terug. Laat de gebruiker eerst het concept zien met get_sales_invoice (klant, factuurdatum, regels, omzetrekening, btw, totaal) en roep deze functie pas aan na een uitdrukkelijk ja; elke aanroep van de AI bevestigt de gebruiker daarna zelf in Tailr Core. De expected_-velden zijn wat de gebruiker heeft gezien (klant, factuurdatum, elke regel en het totaal), ongewijzigd uit get_sales_invoice; ze staan op de bevestigingskaart. Weigert zonder iets te schrijven als de factuur niet bestaat, geen gewone verkoopfactuur is, niet open staat, geen regels heeft, een negatief totaal heeft, of als klant, datum, een regel of het totaal afwijkt. Gebruikt de factuurdatum van het concept; klopt die niet, laat de gebruiker haar dan in Exact verwerken. Mailt of verstuurt nooit en verwijdert nooit iets. Antwoord: processed, verified, mismatches, invoice_number, datum, totalen, klant (id), document_id en exact_url. processed = null of verified = false: niet opnieuw aanroepen, de gebruiker kijkt de factuur na in Exact.",
+      "version": "0.3.0",
       "level": "write",
       "confirmationRequired": "ai",
       "file": "tools/process_sales_invoice.ts",
@@ -1441,6 +1542,10 @@
         {
           "method": "GET",
           "path": "/*/salesinvoice/SalesInvoiceLines"
+        },
+        {
+          "method": "GET",
+          "path": "/*/crm/Accounts"
         },
         {
           "method": "GET",
@@ -1457,6 +1562,48 @@
           "required": true,
           "description": "ID (GUID) van het concept: invoice.invoice_id uit create_sales_invoice_draft of get_sales_invoice"
         },
+        "expected_account_code": {
+          "type": "string",
+          "required": true,
+          "description": "Relatiecode van de klant die de gebruiker heeft gezien: invoice.customer.code uit get_sales_invoice"
+        },
+        "expected_invoice_date": {
+          "type": "string",
+          "required": true,
+          "description": "Factuurdatum die de gebruiker heeft gezien (YYYY-MM-DD)"
+        },
+        "expected_lines": {
+          "type": "array",
+          "required": true,
+          "description": "Alle regels die de gebruiker heeft gezien, in volgorde, uit lines van get_sales_invoice: {item_code, description, quantity, amount_excl_vat}. Laat item_code of description alleen weg als die in het concept leeg is",
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "properties": {
+                "item_code": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "amount_excl_vat": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "quantity",
+                "amount_excl_vat"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
         "expected_total_incl_vat": {
           "type": "number",
           "required": true,
@@ -1464,7 +1611,7 @@
         }
       },
       "limits": {
-        "maxCalls": 15,
+        "maxCalls": 30,
         "timeoutSeconds": 120
       }
     },
@@ -1478,8 +1625,8 @@
         "nl": "Rekent een creditnota bij een verwerkte factuur uit zonder iets in Exact te schrijven.",
         "en": "Works out a credit note for a processed invoice without writing anything to Exact."
       },
-      "description": "Het voorstel voor een creditnota bij een verwerkte verkoopfactuur (invoice_number), zonder iets in Exact te schrijven. Regels komen uit de factuur zelf (artikel, nettoprijs, btw-code, grootboek) met een negatief aantal: kies ze met lines [{line_number, quantity?}] of crediteer alles met whole_invoice. Telt eerdere creditnota's bij die factuur mee: per artikel nooit meer dan er nog over is (earlier_credit_notes). Klant, dagboek, betalingsconditie, valuta, omschrijving en referentie komen van de factuur. Geeft regels, btw, totalen en possible_duplicate als er al een niet-verwerkte creditnota bij deze factuur of met hetzelfde totaal is. Alleen lezen.",
-      "version": "0.2.0",
+      "description": "Het voorstel voor een creditnota bij een verwerkte verkoopfactuur (invoice_number), zonder iets in Exact te schrijven. Regels komen uit de factuur zelf (artikel, nettoprijs, btw-code, grootboek) met een negatief aantal: kies ze met lines [{line_number, quantity?}] of crediteer alles met whole_invoice. Telt eerdere creditnota's bij die factuur mee: per artikel nooit meer dan er nog over is (earlier_credit_notes). Klant, dagboek, betalingsconditie, valuta, omschrijving en referentie komen van de factuur. Geeft regels, btw, totalen en possible_duplicate als er al een niet-verwerkte creditnota bij deze factuur of met hetzelfde totaal is. Alleen lezen. Telt eerdere creditnota's mee, ook directe (soort 8024), in aantal en in bedrag; stopt als die niet volledig te lezen zijn.",
+      "version": "0.3.0",
       "level": "read",
       "file": "tools/preview_sales_credit_note.ts",
       "requests": [
@@ -1559,8 +1706,8 @@
         "nl": "Zet een creditnota bij een verwerkte factuur klaar in Exact, zonder haar te verwerken of te versturen.",
         "en": "Prepares a credit note for a processed invoice in Exact without processing or sending it."
       },
-      "description": "Zet één creditnota (soort 8021) klaar in Exact bij een verwerkte verkoopfactuur (status open, niet verwerkt, niet verstuurd). Zelfde invoer als preview_sales_credit_note: roep die eerst aan, vat het voorstel samen voor de gebruiker en maak de creditnota pas na een ja, met precies dezelfde invoer. Opmerkingen krijgt 'Credit bij factuur <nummer>'. Weigert als er al een niet-verwerkte creditnota bij deze factuur of met hetzelfde totaal is (fout conflict, possible_duplicate), tenzij allow_possible_duplicate. Leest terug en vergelijkt met het voorstel (verified, mismatches); verwijdert nooit iets. Verwerkt, verstuurt en lettert nooit af: dat doet de gebruiker in Exact.",
-      "version": "0.2.0",
+      "description": "Zet één creditnota (soort 8021) klaar in Exact bij een verwerkte verkoopfactuur (status open, niet verwerkt, niet verstuurd). Zelfde invoer als preview_sales_credit_note: roep die eerst aan, vat het voorstel samen voor de gebruiker en maak de creditnota pas na een ja, met precies dezelfde invoer. Opmerkingen krijgt 'Credit bij factuur <nummer>'. Weigert als er al een niet-verwerkte creditnota bij deze factuur of met hetzelfde totaal is (fout conflict, possible_duplicate), tenzij allow_possible_duplicate. Leest terug en vergelijkt met het voorstel (verified, mismatches); verwijdert nooit iets. Verwerkt, verstuurt en lettert nooit af: dat doet de gebruiker in Exact. Telt eerdere creditnota's mee, ook directe (soort 8024), in aantal en in bedrag; stopt als die niet volledig te lezen zijn.",
+      "version": "0.3.0",
       "level": "write",
       "file": "tools/create_sales_credit_note_draft.ts",
       "requests": [
@@ -1652,8 +1799,8 @@
         "nl": "Zet een opmerking bij een bon of factuur in Exact, bijvoorbeeld voor de boekhouder.",
         "en": "Adds a note to a receipt or invoice in Exact, for example for the bookkeeper."
       },
-      "description": "Zet een opmerking van de gebruiker bij één document in Exact (tekstveld), achter wat er al staat, met datum en 'Tailr' ervoor. Document op document_id (GUID uit list_documents of check_uploads) of document_number. Bij een upload: zet de opmerking bij de herkende inkoopfactuur (type 20), die verwerkt de boekhouder. Alleen met een opmerking die de gebruiker zelf heeft gegeven; schrijf nooit zelf een opmerking zonder dat de gebruiker erom vraagt. Leest het document daarna terug (verified). Geeft de bestaande tekst niet terug, alleen of die er was (had_existing_text).",
-      "version": "0.2.0",
+      "description": "Zet een opmerking van de gebruiker bij één document in Exact (tekstveld), achter wat er al staat, met datum en 'Tailr' ervoor. Document op document_id (GUID uit list_documents of check_uploads) of document_number. Bij een upload: zet de opmerking bij de herkende inkoopfactuur (type 20), die verwerkt de boekhouder. Alleen met een opmerking die de gebruiker zelf heeft gegeven; schrijf nooit zelf een opmerking zonder dat de gebruiker erom vraagt. Leest het document daarna terug (verified). Geeft de bestaande tekst niet terug, alleen of die er was (had_existing_text). Is de tekst intussen door iemand anders gewijzigd, dan stopt de functie zonder te schrijven.",
+      "version": "0.3.0",
       "level": "write",
       "confirmationRequired": "ai",
       "file": "tools/add_document_note.ts",
@@ -2392,8 +2539,8 @@
         "nl": "Zoekt op e-mailadres en maakt alleen bij ontbreken een klant aan.",
         "en": "Finds a customer by email and creates one only if missing."
       },
-      "description": "Zoekt op e-mailadres en maakt alleen bij ontbreken een klant aan. Wijzigt bestaande gegevens niet. Controleer bij een onduidelijk antwoord eerst de administratie. Bestaat de klant al, dan noemt differs welke van naam, adres, plaats, postcode, land en btw-nummer afwijken van wat je meegaf. Is differs niet leeg, dan is niet zeker dat het dezelfde klant is: geef de factuur dan niet zonder controle aan de koper.",
-      "version": "0.2.0",
+      "description": "Zoekt op e-mailadres en maakt alleen bij ontbreken een klant aan. Wijzigt bestaande gegevens niet. Controleer bij een onduidelijk antwoord eerst de administratie. Bestaat de klant al, dan noemt differs welke van naam, adres, plaats, postcode, land en btw-nummer afwijken van wat je meegaf. Is differs niet leeg, dan is niet zeker dat het dezelfde klant is: geef de factuur dan niet zonder controle aan de koper. Maakt een andere aanroep op hetzelfde moment dezelfde klant aan, dan geeft de functie een fout: voeg de klanten samen in Exact en herhaal niet.",
+      "version": "0.3.0",
       "audience": "api",
       "level": "write",
       "file": "tools/shop_customer.ts",

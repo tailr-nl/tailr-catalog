@@ -28,6 +28,9 @@ export async function ensure(ctx: any, division: string, resource: "crm/Accounts
   const fields = ["ID","Division",key,...(key === "Code" ? ["IsSalesItem"] : ["Status","VATNumber",...COMPARE])];
   async function find(step: string) {
     const r = await collect(ctx, resource, fields, key + " eq '" + value.replace(/'/g,"''") + "'", {maxRows:2,maxPages:2});
+    // Exact does not refuse a second customer with the same email address. Two requests at the same moment can both find
+    // nothing and both write; the one that reads back last then sees two, and stops here.
+    if (step === "customer.created" && r.items.length > 1) ctx.fail("conflict", "The customer was created, but there is now more than one customer with this email address: another request created one at the same time. Do not create it again; merge them in Exact first. (check: customer.created.count)");
     checks(ctx, step, {complete: r.complete, count: r.items.length <= 1});
     const row = r.items[0];
     if (!row) return null;

@@ -43,12 +43,19 @@ export default async function getSalesInvoice(
   }
 
   const h = full!.header;
+  // De relatiecode: die herkent de gebruiker, en process_sales_invoice vraagt hem
+  let customerCode: string | null = null;
+  try {
+    customerCode = (await findAccount(ctx, { account_id: String(h.InvoiceTo) })).Code ?? null;
+  } catch {
+    customerCode = null;
+  }
   return {
     division: await divisionInfo(ctx),
     picked_by: picked!,
     invoice: {
       ...headerOut(h),
-      customer: { id: h.InvoiceTo ?? null, name: h.InvoiceToName ?? null },
+      customer: { id: h.InvoiceTo ?? null, code: customerCode, name: h.InvoiceToName ?? null },
       ordered_by: { id: h.OrderedBy ?? null, name: h.OrderedByName ?? null },
       description: h.Description ?? null,
       remarks: h.Remarks ?? null,

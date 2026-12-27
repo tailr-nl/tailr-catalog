@@ -19,7 +19,7 @@ De code-functies zijn gebaseerd op `exact-mcp` (Joep Herrmann, 2026) en draaien 
 | `get_general_ledger_card` (code) | Grootboekkaart tussen twee datums binnen één boekjaar: beginsaldo (saldibalans plus regels uit de startperiode), regels, eindsaldo, controle met de saldibalans. |
 | `get_financial_entry` (code) | Eén boeking met al haar regels, debet- en credittotaal en of ze in balans is. |
 | `get_matching_details` (code) | Afletterstatus van facturen, met openstaand bedrag en tegenboekingen, en een controle of factuur plus tegenregels gelijk is aan het openstaande bedrag. Met `entry_number` ook de openstaande post van de boeking zelf (`entry_outstanding_items`). |
-| `list_payables` (code) | Openstaande leveranciersposten zoals het scherm *Openstaande posten \| Te betalen*: inkoopfacturen en losse betalingen, met totalen per valuta en subtotalen per leverancier. |
+| `search_payables` (code) | Openstaande leveranciersposten zoals het scherm *Openstaande posten \| Te betalen*: inkoopfacturen en losse betalingen, met totalen per valuta en subtotalen per leverancier. De leverancier als id en relatiecode. |
 | `list_bank_lines_by_period` (code) | Bankregels in 1–31 dagen, optioneel per grootboekrekening. Zonder naam van de tegenpartij en notities; de omschrijving van de bank alleen met `include_description`, want daar kan een naam in staan. |
 | `review_receipt_evidence` (code) | Bij uitgaande bankregels: is er een document met bijlage, aan de bankregel zelf of aan de inkoopfactuur die ermee is betaald? Met het soort beweging per regel. Zie [Bonnetjescontrole](#bonnetjescontrole). |
 | `list_documents` (code) | Documenten in 1–31 dagen, op documentdatum of aanmaakdatum, optioneel per soort, relatie of onderwerp. Per document de bijlagen (bestandsnaam, grootte) en of het aan een boeking hangt, plus een link (`exact_url`) om het document in Exact te openen. Geen inhoud, geen downloads. |
@@ -37,9 +37,9 @@ De code-functies zijn gebaseerd op `exact-mcp` (Joep Herrmann, 2026) en draaien 
 | `list_receivables` (code) | Openstaande posten van klanten, met de klant als relatiecode. |
 | `list_transaction_lines` (code) | Losse boekingsregels op periode, grootboekrekening, dagboek, relatie, boekstuk of factuurnummer. |
 | `me`, `list_items` | Losse lijsten met OData-filters. |
-| `search_accounts` (code) | Klanten en leveranciers met een OData-filter en een vaste keuze aan velden. Geeft geen e-mail, telefoon, straat, postcode, bank-, btw- of KvK-gegevens, en filtert daar ook niet op. De naam en plaats van een relatie staan er wel in, ook als dat een persoon is. |
+| `search_accounts` (code) | Klanten en leveranciers met een OData-filter (verplicht) en een vaste keuze aan velden, hoogstens 50 per keer. Geeft geen e-mail, telefoon, straat, postcode, bank-, btw- of KvK-gegevens, en filtert daar ook niet op. Naam, plaats en zoekcode krijgt de AI als schuilnaam; op naam zoeken kan wel. |
 
-Alleen voor apps, dashboards en tools (`audience: "api"`): `list_sales_invoices` en `list_accounts`, met eigen velden en OData-filter, met het antwoord van Exact in `data`. Het zijn codefuncties: via REST is het hele antwoord dus `{"data": {"data": …, "meta": …}}`. `list_accounts` laat telefoon en bankrekeningen weg.
+Alleen voor apps, dashboards en tools (`audience: "api"`): `list_sales_invoices` en `list_accounts`, met eigen velden en OData-filter, met het antwoord van Exact in `data`. Het zijn codefuncties: via REST is het hele antwoord dus `{"data": {"data": …, "meta": …}}`. `list_accounts` laat telefoon en bankrekeningen weg. Ook `list_payables` is alleen voor apps: hetzelfde als `search_payables`, met de naam van de leverancier (`account_name`) en de omschrijving.
 
 ## Wat de code mag (manifest)
 
@@ -70,7 +70,7 @@ Bonnen aanleveren via de API kan niet: in proeven met versie 0.7 ging een docume
 
 ## Opmerking bij een document (`add_document_note`)
 
-Zet een opmerking die jij geeft in het tekstveld van één document, bijvoorbeeld "privé" of "hoort bij project X" voor je boekhouder. Bestaande tekst blijft staan; de opmerking komt erachter als `[datum Tailr] tekst`. Daarna leest de functie het document terug (`verified`). De bestaande tekst komt niet mee in het antwoord, alleen of die er was (`had_existing_text`). Bij een upload hoort de opmerking bij de herkende inkoopfactuur (soort 20), want die verwerkt de boekhouder. Teruglezen kan met `list_documents` en `include_body: true`.
+Zet een opmerking die jij geeft in het tekstveld van één document, bijvoorbeeld "privé" of "hoort bij project X" voor je boekhouder. Bestaande tekst blijft staan; de opmerking komt erachter als `[datum Tailr] tekst`. Daarna leest de functie het document terug (`verified`). De bestaande tekst komt niet mee in het antwoord, alleen of die er was (`had_existing_text`). Vlak voor het schrijven leest de functie de tekst nog eens; is die intussen veranderd, dan schrijft ze niets. Exact vervangt altijd het hele veld en kent geen voorwaarde of vergrendeling, dus een wijziging in het korte moment tussen dat lezen en het schrijven is niet uit te sluiten. Bij een upload hoort de opmerking bij de herkende inkoopfactuur (soort 20), want die verwerkt de boekhouder. Teruglezen kan met `list_documents` en `include_body: true`.
 
 Een opmerking in de mail waarmee je een bon instuurt, komt niet in Exact terecht: het tekstveld van gemailde uploads is leeg.
 
@@ -100,11 +100,11 @@ De bijlage is een stuk van een derde. Er kunnen namen en adressen in staan, bijv
 
 ## Persoonsgegevens
 
-Lijsten, grootboekkaart, boekingen, afletterstatus, bonnetjescontrole en factuurvoorstellen tonen een relatie als id of relatiecode, zonder naam, omschrijving of notities. `get_sales_invoice` geeft één factuur per keer; de naam van de klant, de omschrijving en de opmerkingen krijgt de AI als schuilnaam. De gebruiker kan de echte waarde vrijgeven. Uitzonderingen: `search_accounts` en `list_payables` geven de naam van een relatie wel.
+Lijsten, grootboekkaart, boekingen, afletterstatus, bonnetjescontrole en factuurvoorstellen tonen een relatie als id of relatiecode, zonder naam, omschrijving of notities. `get_sales_invoice` geeft één factuur per keer; de naam van de klant, de omschrijving en de opmerkingen krijgt de AI als schuilnaam. De gebruiker kan de echte waarde vrijgeven. Bij `search_accounts` geldt dat ook voor naam, plaats en zoekcode.
 
 `list_documents` volgt het patroon "een lijst zonder persoonsgegevens": de naam van de relatie, de contactpersoon en de maker van het document worden niet bij Exact opgevraagd. De relatie komt terug als id en relatiecode. De inhoud van bijlagen wordt niet gelezen. Het tekstveld van een document (bij een gemailde bon mogelijk de mailtekst, of een opmerking) komt alleen mee met `include_body: true`, als platte tekst van hoogstens 1000 tekens; daar kunnen namen en e-mailadressen in staan. `exact_url` (ook bij `purchase_invoice` in `review_receipt_evidence`) opent het document in Exact; dat werkt alleen in een browser waarin je bij Exact bent ingelogd. De AI kan de link niet openen. Onderwerp en bestandsnaam zijn vrije tekst en komen wel mee, omdat een document anders niet te herkennen is; daar kan een naam in staan als iemand die er zelf in heeft gezet of als Exact het onderwerp zo heeft opgebouwd. Wil je dat niet, geef een rol dan geen recht op deze functie.
 
-## Openstaande leveranciersposten (`list_payables`)
+## Openstaande leveranciersposten (`search_payables`, `list_payables`)
 
 Bron: `read/financial/PayablesList`, de tegenhanger van `ReceivablesList` achter `list_receivables`. Volgens de documentatie van Exact ontstaat daar een regel bij een inkoopfactuur én wanneer er geld aan een leverancier is betaald, en de velden zijn de kolommen van het scherm. `cashflow/Payments` is niet gekozen: die bron bevat ook afgeletterde posten, heeft een omgekeerd teken en geen dagboektype.
 
@@ -113,7 +113,7 @@ Bron: `read/financial/PayablesList`, de tegenhanger van `ReceivablesList` achter
 - **Filters:** `account_id` of `account_code` (één leverancier) en `only_overdue` (vervaldatum vóór vandaag). Ouderdom (`age_days`) is het aantal dagen sinds de datum van de post.
 - **Geen peildatum:** de lijst is de stand van nu. **Geen afletterstatus:** gebruik daarvoor `get_matching_details`.
 - **Volledigheid:** hoogstens 3.000 regels of 50 pagina's; daarboven `complete: false`. In het ergste geval 56 aanroepen (50 pagina's, 5 voor dagboeken, 1 voor de administratie).
-- De naam van de leverancier staat in de uitvoer (`account_name`), net als bij `search_accounts`.
+- De naam van de leverancier en de omschrijving staan alleen in `list_payables`, voor apps. `search_payables` vraagt ze niet bij Exact op.
 
 **Tegen een echte administratie gecontroleerd (november 2026):** aantal, bedragen en teken komen overeen met het scherm in Exact; niet-afgeletterde betalingen staan in de lijst met een leeg factuurnummer en het bankdagboek (`unmatched_payment`). Niet gecontroleerd: of `Amount` bij een deels betaalde factuur het restant is, het bedrag bij een post in vreemde valuta, en bladeren over meer dan één pagina.
 
@@ -134,7 +134,7 @@ Exact staat 60 aanroepen per minuut en 5.000 per dag per administratie toe. Een 
 
 Er wordt nooit gekoppeld op bedrag, datum, omschrijving of OffsetID. Geen factuurnummer op de tegenregel, of niet precies één inkoopboeking met één document: de regel houdt haar categorie en krijgt een reden (bijv. `no_invoice_number_on_bank_entry_counter_line`, `multiple_purchase_entries_for_invoice_number`). Het pad laat zien tegen welke factuur de betaling is geboekt. Bedragen, deelbetalingen en afletterstatus worden niet gecontroleerd (`purchase_payment_linkage_verified` blijft `false`); gebruik daarvoor `get_matching_details`.
 
-**Betaald aan een leverancier, geen factuur gekoppeld.** Staat de betaling op de crediteurenrekening zonder factuurnummer, dan krijgt de regel ook de reden `supplier_payment_not_linked_to_invoice` (geteld in `supplier_payments_not_linked_to_invoice`). Dat zijn dezelfde posten als `unmatched_payment` in `list_payables`. De factuur moet mogelijk nog geboekt of afgeletterd worden; het is geen bewijs dat een bon ontbreekt.
+**Betaald aan een leverancier, geen factuur gekoppeld.** Staat de betaling op de crediteurenrekening zonder factuurnummer, dan krijgt de regel ook de reden `supplier_payment_not_linked_to_invoice` (geteld in `supplier_payments_not_linked_to_invoice`). Dat zijn dezelfde posten als `unmatched_payment` in `search_payables`. De factuur moet mogelijk nog geboekt of afgeletterd worden; het is geen bewijs dat een bon ontbreekt.
 
 **Soort beweging** (`movement_kind`, met tellingen per soort in `movement_kinds`): `expense`, `transfer`, `private`, `payment_difference`, `clearing`, `bank_fee_or_interest`, `tax`, `payables_settlement` of `unknown`. Het komt van de tegenrekening van de bankregel: eerst het type grootboekrekening uit Exact (bijv. 22 crediteuren, 24 btw, 12 bank, 121 kosten), anders woorden in de naam (privé, betalingsverschil, kruispost en bankkosten hebben in Exact geen eigen type). `movement_kind_source` zegt welke van de twee het was. Het is een etiket om na te kijken, geen oordeel: kruisposten en overboekingen doorlopen dezelfde controle als elke andere regel.
 
@@ -157,6 +157,7 @@ Er wordt nooit gekoppeld op bedrag, datum, omschrijving of OffsetID. Geen factuu
 - **Eerst een voorstel:** `preview_sales_invoice` rekent regels en totalen uit zonder iets te schrijven. De AI vat dat samen en maakt de factuur pas na jouw ja, met dezelfde invoer. Kijk het concept daarna na, in Exact of in de chat.
 - **Factuurdatum en vervaldatum:** volgens de API-documentatie van Exact is de factuurdatum bij het invoeren gelijk aan de invoerdatum (vandaag) en vul je hem in bij het afdrukken of verwerken. De datum uit het aanmaken neemt Exact dus niet over; de vervaldatum rekent Exact ook vanaf de invoerdatum uit. De functie probeert de datum daarna nog met één aanpassing te zetten (`invoice_date_fix`), maar reken daar niet op: staat `invoice_date_fix` op `failed`, verwerk de factuur dan in Exact, vul daar de factuurdatum in en kijk de vervaldatum na.
 - **Links naar Exact:** `get_sales_invoice` en `create_sales_invoice_draft` geven `invoice.exact_url` (de factuur in Exact) en `invoices_to_process_url` (Verkoop → Facturen → Afdrukken: alle ingevoerde, niet-verwerkte facturen); het voorstel geeft een link bij elke mogelijk dubbele factuur. Ze werken in een browser waarin je bij Exact bent ingelogd.
+- **Negatief totaal:** wordt geweigerd; maak dan een creditnota.
 - **Onbekende velden:** beide functies weigeren een veld dat ze niet kennen (bijvoorbeeld `dry_run` uit een oude toollijst) en maken dan niets aan.
 - **Controle:** de factuur wordt teruggelezen en vergeleken met het voorstel (`verified`, `mismatches`). Rekent Exact anders, dan meldt de functie dat; ze verwijdert niets, je kijkt de factuur na in Exact.
 - **Bevestigen in Tailr:** `create_sales_invoice_draft` is een schrijffunctie en vraagt standaard geen bevestiging in Tailr. Wil je dat wel, zet het dan aan onder *Toegang*.
@@ -168,11 +169,11 @@ Voorbeeld: een maandfactuur met een regel per week. `get_sales_invoice` met de r
 
 `process_sales_invoice` verwerkt één klaargezette verkoopfactuur definitief. **Dat is niet terug te draaien:** een verwerkte factuur kan alleen met een creditnota terug. De functie mailt of verstuurt niets; dat doe je in Exact.
 
-- **Invoer:** `invoice_id` (het id van het concept) en `expected_total_incl_vat` (het totaal dat je hebt gezien). De administratie komt uit de koppeling.
+- **Invoer:** `invoice_id` (het id van het concept) en wat je hebt gezien: `expected_account_code` (relatiecode), `expected_invoice_date`, `expected_lines` (elke regel: `item_code`, `description`, `quantity`, `amount_excl_vat`) en `expected_total_incl_vat`. Alles is verplicht en staat op de bevestigingskaart. De administratie komt uit de koppeling.
 - **Bevestigen:** de AI laat eerst het concept zien en vraagt om een uitdrukkelijk ja. Daarna bevestig je de aanroep zelf in Tailr Core (`confirmationRequired: "ai"`). Alleen een app die de beheerder voor precies deze functie op *Toestaan* zet, verwerkt direct; die app zorgt dan zelf voor de menselijke stap.
-- **Controle vooraf:** de factuur bestaat in deze administratie, is een gewone verkoopfactuur (soort 8020), staat open (status 20), heeft regels, en het totaal incl. btw klopt op de cent. Anders weigert de functie en is er niets geschreven.
+- **Controle vooraf:** de factuur bestaat in deze administratie, is een gewone verkoopfactuur (soort 8020), staat open (status 20), heeft regels, het totaal is niet negatief, en klant, factuurdatum, alle regels en het totaal incl. btw kloppen met de invoer. Anders weigert de functie en is er niets geschreven.
 - **Factuurdatum:** die van het concept. Klopt die niet, verwerk de factuur dan in Exact.
-- **Controle achteraf:** status 50, een factuurnummer, en dezelfde datum en totalen. Is het verwerken gelukt maar klopt er iets niet, dan geeft de functie geen fout maar een antwoord met `processed: true`, `verified: false` en het verschil in `mismatches`. Kan ze niet vaststellen dat de factuur verwerkt is, dan is `processed` `null`: de uitkomst is onzeker. Verwerk in beide gevallen niet opnieuw, maar kijk de factuur na in Exact.
+- **Controle achteraf:** status 50, een factuurnummer, en dezelfde klant, datum, regels en totalen. Het concept wordt vlak voor het verwerken gelezen; wijzigt iemand het precies daartussen, dan meldt deze controle het achteraf. Is het verwerken gelukt maar klopt er iets niet, dan geeft de functie geen fout maar een antwoord met `processed: true`, `verified: false` en het verschil in `mismatches`. Kan ze niet vaststellen dat de factuur verwerkt is, dan is `processed` `null`: de uitkomst is onzeker. Verwerk in beide gevallen niet opnieuw, maar kijk de factuur na in Exact.
 - **Fout tijdens het verwerken** (bijvoorbeeld een time-out): Tailr Core meldt dat de schrijfstap onzeker is en houdt dezelfde aanroep tegen tot een beheerder het heeft nagekeken.
 - **Alleen verkoopfacturen:** een creditnota verwerk je in Exact.
 
@@ -181,11 +182,15 @@ Voorbeeld: een maandfactuur met een regel per week. `get_sales_invoice` met de r
 `create_sales_credit_note_draft` zet één creditnota in Exact bij een **verwerkte** verkoopfactuur, met status *open*: niet verwerkt en niet verstuurd. Volgens de API-documentatie van Exact is een creditnota een verkoopfactuur met soort 8021 (*Sales credit note*); er is geen veld dat naar de oorspronkelijke factuur wijst.
 
 - **Regels uit de factuur:** je kiest regels van de factuur (`lines: [{line_number, quantity?}]`, regelnummers zoals `get_sales_invoice` ze geeft) of de hele factuur (`whole_invoice: true`). Artikel, nettoprijs, btw-code en grootboekrekening komen van de factuurregel, met een negatief aantal, zoals Exact een creditnota zelf toont. Een hele regel krijgt precies de bedragen en btw van de factuurregel; een deel van een regel rekent met de nettoprijs.
-- **Nooit meer dan gefactureerd:** eerdere creditnota's bij dezelfde factuur tellen mee. Die herkent de functie aan *Opmerkingen* ("Credit bij factuur <nummer>", dat zet ze zelf), aan het factuurnummer in de omschrijving, of aan dezelfde referentie als de factuur (zoals het bestelnummer bij webshopfacturen). Per artikel kan niet meer worden gecrediteerd dan er nog over is (`earlier_credit_notes`).
+- **Nooit meer dan gefactureerd:** eerdere creditnota's bij dezelfde factuur tellen mee. Die herkent de functie aan *Opmerkingen* ("Credit bij factuur <nummer>", dat zet ze zelf), aan het factuurnummer in de omschrijving, of aan dezelfde referentie als de factuur (zoals het bestelnummer bij webshopfacturen). Directe creditnota's (soort 8024) tellen ook mee. Per artikel kan niet meer worden gecrediteerd dan er nog over is, in aantal én in bedrag, en samen nooit meer dan het totaal van de factuur (`earlier_credit_notes`). Zijn de eerdere creditnota's van de klant niet volledig te lezen, dan stopt de functie. Zetten twee mensen op hetzelfde moment een creditnota klaar, dan zien ze elkaars concept niet; kijk dat na vóór het verwerken.
 - **Kop van de factuur:** klant, dagboek, betalingsconditie, valuta, omschrijving en referentie komen van de factuur; omschrijving en referentie zijn te overschrijven.
 - **Weigert:** een factuur die nog niet verwerkt is (pas die dan zelf aan), een factuur met een korting of toeslag buiten de regels, en regels zonder artikel. Die maak je in Exact.
 - **Webshop:** bedragen komen uit Exact, niet uit de webshop. WooCommerce rekent met meer decimalen; de creditnota sluit aan op de factuur en kan een cent afwijken van de terugbetaling. `list_order_refunds` van de WooCommerce-koppeling toont wat er is terugbetaald.
 - **Datum, dubbel, controle en links:** als bij facturen. Een niet-verwerkte creditnota bij dezelfde factuur of met hetzelfde totaal geeft `possible_duplicate`. De functie leest terug (`verified`, `mismatches`), verwijdert niets, en geeft `credit_note.exact_url` en `invoices_to_process_url`. Verwerken, versturen en afletteren doe je in Exact.
+
+## Winkelklant aanmaken (alleen voor een app)
+
+`shop_ensure_customer` zoekt vlak voor het aanmaken op e-mailadres. Exact weigert een tweede klant met hetzelfde e-mailadres niet, dus twee aanroepen op precies hetzelfde moment kunnen er allebei een maken. De functie leest daarna terug: staan er dan twee, dan geeft ze een fout en wordt er niets op geboekt. Voeg de klanten dan samen in Exact. Voorkomen kan de app: laat aanroepen voor hetzelfde e-mailadres na elkaar lopen, of geef ze dezelfde `_tailr_operation`. Bij `shop_ensure_item` speelt dit niet als Exact de artikelcode uniek houdt.
 
 ## Creditfactuur van een webwinkel (alleen voor een app)
 

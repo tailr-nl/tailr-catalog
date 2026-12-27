@@ -15,7 +15,7 @@ const all = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, functio
 // Dit doet de AI niet zonder bevestiging in Tailr Core
 const CONFIRM: Record<string, string[]> = {
   github: ["put_file", "create_issue", "update_issue", "comment_on_issue"],
-  exact: ["add_document_note"],
+  exact: ["add_document_note", "process_sales_invoice"],
   mollie: ["create_sales_invoice", "update_sales_invoice", "update_payment", "update_payment_link", "create_mandate", "match_unmatched_credit_transfer", "update_profile", "update_customer", "enable_method", "enable_method_issuer"],
   woo: ["create_order", "update_order", "update_order_status", "set_order_fields", "set_order_maker", "set_dispatch_date", "add_order_note", "publish_post", "set_store_lead_time", "set_store_shipping_matrix"],
 };
