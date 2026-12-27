@@ -12,6 +12,8 @@ Decide per OAuth client (Claude, ChatGPT, Claude Code, an app of your own) wheth
 - **Your own apps** (under *Access → App permissions*) are always allowed, unless you block them.
 - **Roles the check does not apply to:** for example developers; they may connect any AI tool. Their permissions (*Access → Permissions*) still apply.
 - **Overview:** who uses which client, with the number of refused attempts. Waiting clients are listed first.
+- **Your choice applies to what you saw** (since 1.6.0): the name, the full redirect addresses and public or with a secret. If one of these changes after you allowed a client, it follows *approval needed* again: you get a new request, also with the default *block*. With the default *allow* it keeps working. Clients that were allowed before the update keep working as they are at that moment. Your own apps are not affected.
+- An AI tool that Tailr Core does not know gets no request; the employee is asked to connect again.
 
 **Where:** the default for new AI tools and the roles the check does not apply to are on the plugin page, *Settings* tab (`/plugins/ai-clients`, through *Plugins → Installed* → *Manage*). Tailr Core checks the values, asks for the sudo confirmation and records every change in the audit log (since 1.5.0, `api.settings.define`, plugin API 1.8). You make the choice per client (*Default*, *Allow*, *Block*) on the *Allow AI tools* tab of the same page; it applies immediately. When updating from 1.4.x, the old settings are moved once.
 

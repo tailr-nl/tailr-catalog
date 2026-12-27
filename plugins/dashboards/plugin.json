@@ -16,13 +16,13 @@
       }
     ],
     "whatsNew": {
-      "en": "You can now save and open your own dashboards.",
-      "nl": "Je kunt nu eigen dashboards opslaan en openen."
+      "en": "You can delete the old versions of a dashboard from its menu. There is now a maximum of 50 dashboards per person and 100 versions per dashboard; what you already have stays.",
+      "nl": "Je kunt de oude versies van een dashboard verwijderen via het menu ervan. Er geldt nu een maximum van 50 dashboards per persoon en 100 versies per dashboard; wat je al hebt, blijft staan."
     }
   },
   "$schema": "../../schemas/plugin.json",
   "id": "dashboards",
-  "version": "1.3.5",
+  "version": "1.4.0",
   "api": "1.9",
   "title": {
     "en": "My dashboards",

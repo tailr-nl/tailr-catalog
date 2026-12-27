@@ -23,9 +23,11 @@
 
   <h2 class="section-title" data-t="Reported answers">Reported answers</h2>
   <p class="hint" data-t="Reports that users send through their AI with the function extra-logging__feedback. Give roles access under Access → Permissions (row Extra logging, level Write).">Reports that users send through their AI with the function extra-logging__feedback. Give roles access under Access → Permissions (row Extra logging, level Write).</p>
+  <div id="full" hidden><div class="alert alert-warning" id="full-text"></div></div>
   <div class="card card-flush"><div class="table-wrap">
     <table class="data"><thead><tr><th data-t="When">When</th><th data-t="Who">Who</th><th data-t="Function">Function</th><th data-t="What is wrong">What is wrong</th></tr></thead><tbody id="feedback"></tbody></table>
   </div></div>
+  <div class="form-actions" id="clear-row" hidden><button class="btn-link danger" type="button" id="clear" data-t="Delete all">Delete all</button></div>
 
   <script>
     const tailr = window.parent.tailr;
@@ -54,6 +56,8 @@
           : t("Sends {what} to {where}.", { what: list(what), where: list(where) });
       document.getElementById("problems-text").textContent = st.problems.map((p) => t(p.en)).join(" ") + (st.problems.length ? ` ${t("That destination is skipped until you change it.")}` : "");
       document.getElementById("problems").hidden = !st.problems.length;
+      document.getElementById("full-text").textContent = t("The maximum of {n} reports has been reached. New reports are refused until you delete the current ones.", { n: st.feedback.max });
+      document.getElementById("full").hidden = !st.feedback.full;
       showStats(st.stats);
     }
     document.getElementById("test").addEventListener("click", async () => {
@@ -63,9 +67,18 @@
         showStats(r.stats);
       } catch (err) { toast("error", t(err.message)); }
     });
+    document.getElementById("clear").addEventListener("click", async () => {
+      try {
+        if (!(await tailr.confirm({ title: t("Delete all reported answers?"), text: t("All reports are deleted from Tailr Core, also the ones not shown here. This cannot be undone."), action: t("Delete all"), danger: true }))) return;
+        await call(`${base}/feedback`, { method: "DELETE" });
+        toast("success", t("Reports deleted"));
+        await Promise.all([load(), loadFeedback()]);
+      } catch (err) { toast("error", t(err.message)); }
+    });
     async function loadFeedback() {
       const rows = await call(`${base}/feedback`);
       const body = document.getElementById("feedback");
+      document.getElementById("clear-row").hidden = !rows.length;
       if (!rows.length) {
         body.innerHTML = `<tr class="no-hover"><td colspan="4"><div class="empty-row"><strong>${esc(t("No reports yet"))}</strong><span>${esc(t("What users report through their AI appears here."))}</span></div></td></tr>`;
         return;

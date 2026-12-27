@@ -10,6 +10,8 @@ Bepaal per OAuth-client (Claude, ChatGPT, Claude Code, een eigen app) of hij met
 - **Eigen apps** (onder *Toegang → Apprechten*) mogen altijd, tenzij je ze blokkeert.
 - **Rollen waarvoor de controle niet geldt:** bijvoorbeeld ontwikkelaars; zij mogen elke AI-tool verbinden. Hun rechten in de rechtenmatrix (*Toegang → Rechten*) blijven gewoon gelden.
 - **Overzicht:** wie welke client gebruikt, met het aantal geweigerde pogingen. Wachtende clients staan bovenaan.
+- **Je keuze geldt voor wat je zag** (sinds 1.6.0): de naam, de volledige redirects en publiek of met geheim. Verandert daar iets aan nadat je een client toestond, dan is weer goedkeuring nodig: je krijgt een nieuwe aanvraag, ook bij de standaard *blokkeren*. Bij de standaard *toestaan* blijft hij werken. Clients die vóór het bijwerken al waren toegestaan, blijven werken zoals ze op dat moment zijn. Voor eigen apps verandert er niets.
+- Voor een AI-tool die Tailr Core niet kent, komt er geen aanvraag; de medewerker leest dat hij opnieuw moet verbinden.
 
 **Waar:** de standaard voor nieuwe AI-tools en de rollen waarvoor de controle niet geldt, staan op de pluginpagina, tabblad *Instellingen* (`/plugins/ai-clients`, via *Plugins → Geïnstalleerd* → *Beheren*). De kern controleert de waarden, vraagt de sudo-bevestiging en zet elke wijziging in het auditlog (sinds 1.5.0, `api.settings.define`, plugin-API 1.8). De keuze per client (*Standaard*, *Toestaan*, *Blokkeren*) maak je op het tabblad *AI-tools toestaan* van dezelfde pagina; die geldt meteen. Bij het bijwerken van 1.4.x gaan de oude instellingen eenmalig mee.
 

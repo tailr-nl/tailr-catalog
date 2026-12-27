@@ -16,6 +16,7 @@
  *
  * Geldt alleen voor OAuth-tokens; sessies in de browser en API-sleutels gaan er niet langs.
  */
+import { createHash } from "node:crypto";
 import type { PluginApi } from "@tailr/plugin";
 
 type State = "allow" | "block";
@@ -95,6 +96,9 @@ const TEXTS_NL: Record<string, string> = {
   "Choice for {name}": "Keuze voor {name}",
   "client without a name": "client zonder naam",
   "Follows the default": "Volgt de standaard",
+  "The name, redirect or registration changed after you allowed this client. Check it and choose again.": "De naam, redirect of aanmelding is veranderd nadat je deze client toestond. Controleer hem en kies opnieuw.",
+  "This client is no longer known to Tailr Core. Connect the AI tool again.": "Deze client is niet meer bekend bij Tailr Core. Verbind de AI-tool opnieuw.",
+  "The details of this client have changed since you saw them. Check them and choose again.": "De gegevens van deze client zijn veranderd sinds je ze zag. Controleer ze en kies opnieuw.",
 };
 
 interface ClientRow {
@@ -135,6 +139,21 @@ function urisOf(redirectUris: string | null): string[] {
 function hostsOf(redirectUris: string | null): string[] {
   return [...new Set(urisOf(redirectUris).map((u) => { try { return new URL(u).host; } catch { return ""; } }).filter(Boolean))];
 }
+
+/** De gegevens waarop de beheerder beslist, als korte hash: verandert er één, dan is een nieuwe keuze nodig. */
+function revisionOf(row: ClientRow): string {
+  return createHash("sha256").update(JSON.stringify([row.name ?? "", urisOf(row.redirectUris).sort(), row.tokenEndpointAuthMethod ?? ""])).digest("hex").slice(0, 32);
+}
+
+/** Volledige redirects voor Te bevestigen; de kern neemt hooguit 50 regels van 300 tekens aan, dus een lange loopt door. */
+function redirectLines(row: ClientRow): string[] {
+  const lines = urisOf(row.redirectUris).flatMap((uri) => (uri.match(/.{1,290}/gsu) ?? []).map((part, i) => (i ? `… ${part}` : part)));
+  if (!lines.length) return [REGISTRATION_LABEL.unknown];
+  return lines.length <= 50 ? lines : [...lines.slice(0, 49), `+ ${lines.length - 49}: see / zie Allow AI tools / AI-tools toestaan`];
+}
+
+const CLIENT_GONE = "This client is no longer known to Tailr Core. Connect the AI tool again.";
+const CLIENT_CHANGED = "The details of this client have changed since you saw them. Check them and choose again.";
 
 export function register(api: PluginApi) {
   api.migrate([
@@ -210,19 +229,59 @@ export function register(api: PluginApi) {
 
   // Tabellen van Tailr Core en Better Auth, alleen lezen (een plugin is vertrouwde code)
   const appClients = () => new Map(api.db.all<{ oauth_client_id: string; name: string }>("SELECT oauth_client_id, name FROM tc_apps WHERE oauth_client_id IS NOT NULL").map((a) => [a.oauth_client_id, a.name]));
+  const CLIENT_SELECT = 'SELECT clientId, name, uri, redirectUris, createdAt, disabled, clientDiscoveryId, softwareId, softwareVersion, tokenEndpointAuthMethod FROM "oauthClient"';
   const clientRows = (): ClientRow[] => {
     try {
-      return api.db.all<ClientRow>('SELECT clientId, name, uri, redirectUris, createdAt, disabled, clientDiscoveryId, softwareId, softwareVersion, tokenEndpointAuthMethod FROM "oauthClient" ORDER BY createdAt DESC');
+      return api.db.all<ClientRow>(`${CLIENT_SELECT} ORDER BY createdAt DESC`);
     } catch {
       return [];
     }
   };
+  const clientRow = (clientId: string): ClientRow | undefined => {
+    try {
+      return api.db.get<ClientRow>(`${CLIENT_SELECT} WHERE clientId = ?`, clientId);
+    } catch {
+      return undefined;
+    }
+  };
+
+  /**
+   * Per toegestane client de gegevens (revisionOf) waarvoor dat geldt. Van vóór 1.6.0 is er nog niets: dan leggen
+   * we één keer vast hoe elke al toegestane client nu is, zodat die gewoon blijft werken. Is de tabel er (nog)
+   * niet, dan undefined: later opnieuw.
+   */
+  function approvedRevisions(): Record<string, string> | undefined {
+    const stored = api.settings.get<Record<string, string>>("approved");
+    if (stored) return stored;
+    let rows: ClientRow[];
+    try {
+      rows = api.db.all<ClientRow>(CLIENT_SELECT);
+    } catch {
+      return undefined;
+    }
+    const { clients } = config();
+    const baseline = Object.fromEntries(rows.filter((r) => clients[r.clientId] === "allow").map((r) => [r.clientId, revisionOf(r)]));
+    api.settings.set("approved", baseline);
+    return baseline;
+  }
+
+  // Meteen bij het laden, niet pas bij de eerste aanroep
+  approvedRevisions();
+
+  /** Toegestaan, maar daarna veranderd? Een eigen app beheert de beheerder zelf, die telt niet mee. */
+  function changedSinceAllowed(clientId: string): boolean {
+    const row = clientRow(clientId);
+    const approved = approvedRevisions();
+    return Boolean(row && approved && approved[clientId] !== revisionOf(row) && !appClients().has(clientId));
+  }
 
   /** Mag deze client? Eigen apps volgen de standaard niet: die staan toe tenzij je ze blokkeert. */
   function decide(cfg: Config, clientId: string | undefined, roleIds: string[]): { allowed: boolean; reason: "role" | "client" | "app" | "default" | "approval" } {
     if (roleIds.some((r) => cfg.exemptRoles.includes(r))) return { allowed: true, reason: "role" };
     const own = clientId ? cfg.clients[clientId] : undefined;
-    if (own) return { allowed: own === "allow", reason: "client" };
+    if (own === "block" || (own && !changedSinceAllowed(clientId!))) return { allowed: own === "allow", reason: "client" };
+    // Toegestaan, maar de gegevens zijn daarna veranderd: opnieuw vragen, tenzij elke nieuwe client mag
+    if (own && cfg.defaultAi !== "allow") return { allowed: false, reason: "approval" };
     if (clientId && appClients().has(clientId)) return { allowed: true, reason: "app" };
     if (cfg.defaultAi === "approve") return { allowed: false, reason: "approval" };
     return { allowed: cfg.defaultAi === "allow", reason: "default" };
@@ -233,12 +292,15 @@ export function register(api: PluginApi) {
    * de beheerders en toont het item in de gewone lijst en teller; Bevestigen = toestaan,
    * Afwijzen = blokkeren (zie onDecide hieronder).
    */
-  function requestApproval(clientId: string, user: { id: string; name: string }): string {
+  function requestApproval(clientId: string, user: { id: string; name: string }): string | undefined {
+    // Een client die Tailr Core niet kent, valt niet te beoordelen: geen aanvraag
+    const row = clientRow(clientId);
+    if (!row) return undefined;
     const open = api.pending.open("client", clientId);
-    if (open) return open;
-    const row = clientRows().find((c) => c.clientId === clientId);
-    const name = row?.name ?? null;
-    const hosts = hostsOf(row?.redirectUris ?? null);
+    if (open && matches(api.pending.get(open), row)) return open;
+    // De gegevens op de kaart kloppen niet meer: een nieuwe kaart in plaats van de oude, zonder tweede mail
+    if (open) api.pending.cancel(open, "The details of this client have changed; there is a new request.");
+    const name = row.name;
     const id = api.pending.add({
       kind: "client",
       key: clientId,
@@ -247,15 +309,24 @@ export function register(api: PluginApi) {
         en: `${user.name} wants to connect this AI tool to Tailr Core. Confirming allows it for everyone; rejecting blocks it.`,
         nl: `${user.name} wil deze AI-tool met Tailr Core verbinden. Bevestigen staat hem toe voor iedereen; afwijzen blokkeert hem.`,
       },
-      details: { Client: clientId, "Name / Naam": name ?? "—", Redirect: hosts.length ? hosts : [REGISTRATION_LABEL.unknown], "Registration / Aanmelding": REGISTRATION_LABEL[registrationOf(row, appClients().has(clientId)) ?? "unknown"] },
+      details: { Client: clientId, "Name / Naam": name ?? "—", Redirect: redirectLines(row), "Registration / Aanmelding": REGISTRATION_LABEL[registrationOf(row, appClients().has(clientId)) ?? "unknown"] },
       requester: user,
       // Beheerders kunnen een client ook zelf toestaan op het scherm van de plugin
       allowSelf: true,
       expiresInHours: 0,
-      data: { clientId },
+      notify: !open,
+      data: { clientId, revision: revisionOf(row) },
     });
     api.log.info(`new client ${clientId} (${name ?? "no name"}) is waiting for approval (${id}), first tried by ${user.name}`);
     return id;
+  }
+
+  /** Gaat dit item over de client zoals hij nu is? Een item van vóór 1.6.0 toonde de naam en de hosts. */
+  function matches(item: { data: unknown; details: Record<string, unknown> | null } | undefined, row: ClientRow): boolean {
+    const revision = (item?.data as { revision?: string } | null)?.revision;
+    if (revision) return revision === revisionOf(row);
+    const hosts = hostsOf(row.redirectUris);
+    return item?.details?.["Name / Naam"] === (row.name ?? "—") && JSON.stringify(item.details.Redirect) === JSON.stringify(hosts.length ? hosts : [REGISTRATION_LABEL.unknown]);
   }
 
   /** Een eigen keuze voor een client: het open item in Te bevestigen is dan niet meer nodig. */
@@ -264,7 +335,13 @@ export function register(api: PluginApi) {
     if (open) api.pending.cancel(open, `Already decided on the Allow AI tools screen by ${by}`);
   }
 
-  function setChoice(clientId: string, choice: State | null) {
+  /** Bij toestaan hoort de client zoals de beheerder hem zag (row). */
+  function setChoice(clientId: string, choice: State | null, row?: ClientRow) {
+    const approved = approvedRevisions();
+    if (approved) {
+      const { [clientId]: _old, ...rest } = approved;
+      api.settings.set("approved", choice === "allow" && row ? { ...rest, [clientId]: revisionOf(row) } : rest);
+    }
     const clients = { ...config().clients };
     if (choice) clients[clientId] = choice;
     else delete clients[clientId];
@@ -275,7 +352,10 @@ export function register(api: PluginApi) {
     const { clientId } = (item.data ?? {}) as { clientId?: string };
     if (!clientId) throw new Error("The request has no client ID");
     const choice: State = decision === "confirm" ? "allow" : "block";
-    setChoice(clientId, choice);
+    const row = clientRow(clientId);
+    if (choice === "allow" && !row) throw new Error(CLIENT_GONE);
+    if (choice === "allow" && !matches(item, row!)) throw new Error(CLIENT_CHANGED);
+    setChoice(clientId, choice, row);
     api.log.info(`${approver.name}: client ${clientId} → ${choice} (through To confirm)`);
     const requester = item.requester && api.users.list().find((u) => u.id === item.requester!.id);
     if (requester && api.users.mailEnabled()) {
@@ -322,7 +402,7 @@ ${approver.name} staat "${name}" niet toe. Vraag je beheerder welke AI-tool je k
     note(clientId, p.id, p.name, allowed);
     if (allowed) return;
     if (reason === "approval") {
-      requestApproval(clientId, { id: p.id, name: p.name });
+      if (!requestApproval(clientId, { id: p.id, name: p.name })) return { deny: "Tailr Core does not know this AI tool, so it cannot be approved. Connect the AI tool to Tailr Core again." };
       return { deny: "This AI tool has not been approved yet by the administrator of this Tailr Core installation. The administrator has been notified. Tell the user to wait for approval, or to use the AI tool of the organisation (for example the company Claude or ChatGPT workspace)." };
     }
     return { deny: "This AI tool or app is not allowed by the administrator of this Tailr Core installation. Ask the administrator which AI tool to use (for example the Claude connector of your organisation)." };
@@ -335,7 +415,8 @@ ${approver.name} staat "${name}" niet toe. Vraag je beheerder welke AI-tool je k
     if (allowed) return;
     const en = ctx.locale === "en";
     if (reason === "approval") {
-      requestApproval(ctx.client.id, { id: p.id, name: p.name });
+      if (!requestApproval(ctx.client.id, { id: p.id, name: p.name }))
+        return { deny: en ? "Tailr Core does not know this AI tool. Start connecting again from the AI tool." : "Tailr Core kent deze AI-tool niet. Begin opnieuw met verbinden vanuit de AI-tool." };
       return {
         deny: en
           ? "This AI tool is waiting for approval by your administrator. They have been notified; try again once it has been approved."
@@ -362,7 +443,8 @@ ${approver.name} staat "${name}" niet toe. Vraag je beheerder welke AI-tool je k
       const clients = [...ids].map((id) => {
         const row = known.find((k) => k.clientId === id);
         const users = seen.filter((s) => s.client_id === id).map((s) => ({ id: s.user_id, name: s.user_name, firstAt: s.first_at, lastAt: s.last_at, allowed: s.allowed, blocked: s.blocked }));
-        const choice = cfg.clients[id] ?? null;
+        const changed = cfg.clients[id] === "allow" && changedSinceAllowed(id);
+        const choice = changed ? null : cfg.clients[id] ?? null;
         return {
           clientId: id,
           name: row?.name ?? null,
@@ -379,9 +461,13 @@ ${approver.name} staat "${name}" niet toe. Vraag je beheerder welke AI-tool je k
           disabled: Boolean(row?.disabled),
           app: apps.get(id) ?? null,
           choice,
+          /** Toegestaan, maar daarna veranderd: telt als nog niet gekozen */
+          changed,
+          /** Gaat terug met de keuze: die geldt voor de gegevens die de beheerder hier ziet */
+          revision: row ? revisionOf(row) : null,
           effective: decide({ ...cfg, exemptRoles: [] }, id, []).allowed ? "allow" : "block",
           /** Wacht op een keuze van de beheerder (stand "goedkeuring nodig") */
-          pending: cfg.defaultAi === "approve" && !choice && !apps.has(id),
+          pending: Boolean(row) && !choice && !apps.has(id) && (cfg.defaultAi === "approve" || (changed && cfg.defaultAi === "block")),
           /** Het item in Te bevestigen, als het er is */
           pendingId: api.pending.open("client", id) ?? null,
           users,
@@ -394,10 +480,13 @@ ${approver.name} staat "${name}" niet toe. Vraag je beheerder welke AI-tool je k
     });
     // De keuze voor één client (keuzelijst per client, en de knoppen bij een wachtende client)
     r.put("/clients/:id", async (c) => {
-      const { choice } = (await c.req.json()) as { choice: State | null };
+      const { choice, revision } = (await c.req.json()) as { choice: State | null; revision?: string | null };
       const id = c.req.param("id");
+      const row = clientRow(id);
+      if (choice === "allow" && !row) return c.json({ error: CLIENT_GONE }, 404);
+      if (choice === "allow" && revision && revision !== revisionOf(row!)) return c.json({ error: CLIENT_CHANGED }, 409);
       const valid = choice === "allow" || choice === "block" ? choice : null;
-      setChoice(id, valid);
+      setChoice(id, valid, row);
       if (valid) closeRequest(id, c.get("principal").name);
       api.log.info(`${c.get("principal").name}: client ${id} → ${choice ?? "default"}`);
       return c.json({ ok: true });

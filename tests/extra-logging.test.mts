@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { createSocket } from "node:dgram";
 import { register } from "../plugins/extra-logging/index.ts";
 import { isAllowed, post } from "../plugins/extra-logging/outbound.ts";
+import { load } from "./plugin-api.mts";
 
 for (const address of ["8.8.8.8", "172.32.0.1", "2606:4700::1111", "::ffff:8.8.8.8", "64:ff9b::808:808"]) assert.equal(isAllowed("x.example.nl", address, ""), true, address);
 for (const address of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "::", "fd00::1", "fe80::1%eth0", "::ffff:10.0.0.1", "::ffff:7f00:1", "64:ff9b::a00:1", "geen-adres"]) assert.equal(isAllowed("x.example.nl", address, ""), false, address);
@@ -31,7 +33,7 @@ async function test(webhookUrl: string) {
     migrate() {}, nav() {}, texts() {}, on() {}, db: {}, tools: { register() {} },
     settings: { get: (k: string) => values[k], values: () => values, set() {}, remove() {}, define() {} },
     log: { info() {}, warn() {}, error() {} },
-    adminRoutes: (fn: any) => fn({ get() {}, post: (p: string, h: any) => (routes[p] = h) }),
+    adminRoutes: (fn: any) => fn({ get() {}, delete() {}, post: (p: string, h: any) => (routes[p] = h) }),
   } as any);
   received.length = 0;
   return routes["/test"]({ get: () => ({ id: "u", name: "Joep" }), json: (x: any) => x });
@@ -76,4 +78,49 @@ try {
   else process.env.OUTBOUND_ALLOWED_HOSTS = before;
   server.closeAllConnections();
   server.close();
+}
+
+// Syslog: a large write action arrives shortened, a small one in full
+{
+  const socket = createSocket("udp4");
+  await new Promise<void>((resolve) => socket.bind(0, "127.0.0.1", resolve));
+  const next = () => new Promise<any>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("nothing arrived at syslog")), 3_000);
+    socket.once("message", (m) => (clearTimeout(timer), resolve(JSON.parse(String(m).replace(/^.*? - call - /s, "")))));
+  });
+  const p = load(register);
+  p.settings.set("syslog", `127.0.0.1:${socket.address().port}`);
+  const call = (args: any) => p.listener["call.completed"]({ principal: { id: "u", name: "Ann", type: "user", via: "session" }, tool: "shop__update", level: "write", via: "mcp", status: "ok", args, at: "2026-01-01T00:00:00Z" });
+  try {
+    let arrived = next();
+    call({ id: 7, text: "short" });
+    assert.deepEqual((await arrived).args, { id: 7, text: "short" });
+    arrived = next();
+    call({ id: 7, text: "x".repeat(200_000) });
+    const line = await arrived;
+    assert.deepEqual([line.tool, line.args, line.truncated], ["shop__update", ["id", "text"], true]);
+  } finally {
+    socket.close();
+  }
+}
+
+// Reported answers: a maximum per person and in total; what exists stays
+{
+  const p = load(register);
+  const report = (id: string) => p.tools.feedback.handler({ tool: "a__b", comment: "x" }, { principal: { type: "user", id, name: id } });
+  const count = () => (p.db.prepare("SELECT COUNT(*) AS n FROM tp_extra_logging_feedback").get() as any).n;
+  const add = (n: number, at: string, user: string) => p.db.prepare("WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM c WHERE i < ?) INSERT INTO tp_extra_logging_feedback (at, user_id, user_name, tool, comment) SELECT ?, ?, 'x', 'a__b', 'old' FROM c").run(n, at, user);
+  add(50, "2026-01-01T00:00:00.000Z", "u1");
+  for (let i = 0; i < 20; i++) assert.equal(report("u1").saved, true);
+  assert.throws(() => report("u1"), (e: any) => e.code === "conflict" && /24 hours/.test(e.message));
+  assert.equal(report("u2").saved, true);
+  assert.equal(count(), 71);
+  add(10_000, "2026-01-01T00:00:00.000Z", "u3");
+  assert.throws(() => report("u4"), (e: any) => e.code === "conflict" && /full/.test(e.message));
+  assert.equal(count(), 10_071);
+  const admin = { id: "a", name: "Ann" };
+  assert.equal((await p.call("GET admin:/status", admin)).body.feedback.full, true);
+  await p.call("DELETE admin:/feedback", admin);
+  assert.equal(count(), 0);
+  assert.equal(report("u4").saved, true);
 }

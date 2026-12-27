@@ -14,7 +14,7 @@ A guide for everyone in your organisation, under *Guide* in the menu: what you c
   | Placeholder | Becomes |
   | --- | --- |
   | `{{organisation}}` (`{{organisatie}}`) | the name of the organisation from the settings, otherwise "your organisation" |
-  | `{{admin}}` (`{{beheerder}}`) | the contact from the settings, otherwise the administrators with their email address |
+  | `{{admin}}` (`{{beheerder}}`) | the contact from the settings, otherwise the administrators with their email address (an app, or an AI tool without access to `handleiding__read`, gets "your administrator") |
   | `{{connections}}` (`{{koppelingen}}`) | the connections the reader can access, with their level and up to two example questions per connection |
 
   `{{connections}}` comes from `api.users.tools`: exactly what the AI tool of the reader gets, with their roles and exceptions. My functions and functions of plugins are not included.

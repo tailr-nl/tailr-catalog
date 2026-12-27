@@ -10,6 +10,7 @@
 import { randomBytes } from "node:crypto";
 import type { PluginApi, SlotContent } from "@tailr/plugin";
 
+type Audience = "everyone" | "roles";
 type Tone = "info" | "success" | "warning";
 const TONES: Tone[] = ["info", "success", "warning"];
 const MAX_TEXT = 2_000;
@@ -20,7 +21,8 @@ export interface Announcement {
   text: { nl: string; en?: string };
   /** Laatste dag waarop hij te zien is (JJJJ-MM-DD, tijdzone van de server), of null: geen einde */
   until: string | null;
-  /** Rollen die hem zien; leeg = iedereen */
+  /** everyone: iedereen; roles: alleen de rollen hieronder, dus niemand als er geen meer over is */
+  audience: Audience;
   roles: string[];
   tone: Tone;
   /** Mag iemand hem wegklikken */
@@ -48,6 +50,7 @@ const TEXTS_NL: Record<string, string> = {
   "There is no announcement right now.": "Er staat nu geen mededeling.",
   "Visible to everyone.": "Te zien voor iedereen.",
   "Visible to {n} role(s).": "Te zien voor {n} rol(len).",
+  "No role is selected, for example because the role was deleted: nobody sees the announcement. Choose a role or Everyone on the Settings tab.": "Er is geen rol gekozen, bijvoorbeeld omdat de rol is verwijderd: niemand ziet de mededeling. Kies een rol of Iedereen op het tabblad Instellingen.",
   "Up to and including {date}.": "Tot en met {date}.",
   "Expired on {date}: nobody sees it anymore.": "Verlopen op {date}: niemand ziet hem nog.",
   "The end date {date} is not valid: nobody sees the announcement. Use YYYY-MM-DD, e.g. 2026-12-31.": "De einddatum {date} klopt niet: niemand ziet de mededeling. Gebruik JJJJ-MM-DD, bijv. 2026-12-31.",
@@ -105,6 +108,13 @@ export function register(api: PluginApi) {
     api.log.info(`announcement moved to the settings page of Tailr Core: ${moved.join(", ") || "nothing"}`);
   }
 
+  // Van vóór 1.3.0: "Voor wie" bestond nog niet. Altijd opslaan, zodat onChange alleen een echte keuze als wijziging ziet.
+  const storedRoles = () => {
+    const roles = api.settings.get<unknown>("roles");
+    return Array.isArray(roles) ? roles.map(String) : [];
+  };
+  if (api.settings.get("audience") === undefined) api.settings.set("audience", storedRoles().length ? "roles" : "everyone");
+
   api.settings.define({
     fields: [
       {
@@ -130,10 +140,20 @@ export function register(api: PluginApi) {
         maxLength: 10,
       },
       {
+        name: "audience",
+        type: "select",
+        label: { en: "For whom", nl: "Voor wie" },
+        options: [
+          { value: "everyone", label: { en: "Everyone", nl: "Iedereen" } },
+          { value: "roles", label: { en: "Only the roles below", nl: "Alleen de rollen hieronder" } },
+        ],
+        default: "everyone",
+      },
+      {
         name: "roles",
         type: "roles",
-        label: { en: "For whom", nl: "Voor wie" },
-        description: { en: "No selection: everyone.", nl: "Niets aangevinkt: iedereen." },
+        label: { en: "Roles", nl: "Rollen" },
+        description: { en: "Choosing a role limits the announcement to the chosen roles. No role chosen or left: nobody sees it, until you choose a role or Everyone.", nl: "Kies je een rol, dan is de mededeling alleen voor de gekozen rollen. Is er geen rol gekozen of meer over, dan ziet niemand hem, tot je een rol of Iedereen kiest." },
       },
       {
         name: "tone",
@@ -156,12 +176,18 @@ export function register(api: PluginApi) {
     ],
     // Elke wijziging is een nieuwe versie: wie de vorige wegklikte, ziet hem weer; oude wegklikken vervallen
     onChange: (values, changed, ctx) => {
+      // Voor wie en de rollen op elkaar afstemmen. Zonder rollen blijft "roles" staan (een verwijderde rol valt bij
+      // het opslaan weg): iedereen is altijd een eigen keuze.
+      if (storedRoles().length) {
+        if (changed.includes("audience") && values.audience === "everyone" && !changed.includes("roles")) api.settings.set("roles", []);
+        else api.settings.set("audience", "roles");
+      }
       const meta: Meta = { version: randomBytes(6).toString("hex"), at: new Date().toISOString(), by: ctx.principal.name };
       api.settings.set("meta", meta);
       api.db.run("DELETE FROM tp_mededeling_dismissed WHERE version <> ?", meta.version);
       const m = current();
       if (!m) api.log.info(`${ctx.principal.name} removed the announcement`);
-      else api.log.info(`${ctx.principal.name} changed the announcement (${changed.join(", ")})${m.roles.length ? ` for ${m.roles.length} role(s)` : " for everyone"}${m.until ? ` up to and including ${m.until}` : ""}`);
+      else api.log.info(`${ctx.principal.name} changed the announcement (${changed.join(", ")})${m.audience === "roles" ? ` for ${m.roles.length} role(s)` : " for everyone"}${m.until ? ` up to and including ${m.until}` : ""}`);
       if (typeof values.until === "string" && values.until.trim() && normaliseDate(values.until) === undefined) api.log.warn(`The end date "${values.until}" is not valid; nobody sees the announcement until you change it (YYYY-MM-DD).`);
     },
   });
@@ -178,6 +204,7 @@ export function register(api: PluginApi) {
       text: { nl, ...(en ? { en } : {}) },
       until: until ?? null,
       ...(until === undefined ? { badDate: String(v.until) } : {}),
+      audience: v.audience === "roles" || (Array.isArray(v.roles) && v.roles.length) ? "roles" : "everyone",
       roles: Array.isArray(v.roles) ? v.roles : [],
       tone: TONES.includes(v.tone as Tone) ? (v.tone as Tone) : "info",
       dismissible: v.dismissible !== false,
@@ -188,6 +215,8 @@ export function register(api: PluginApi) {
   }
   /** Verlopen, of een einddatum die niet klopt: niet tonen */
   const expired = (m: Announcement & { badDate?: string }) => Boolean(m.badDate) || Boolean(m.until && today() > m.until);
+  /** Wie hem nu ziet: niet verlopen, en voor iedereen of met een van de rollen */
+  const visibleTo = (m: Announcement & { badDate?: string }, roleIds: string[]) => !expired(m) && (m.audience === "everyone" || m.roles.some((r) => roleIds.includes(r)));
   const dismissedCount = (m: Announcement) => api.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM tp_mededeling_dismissed WHERE version = ?", m.version)?.n ?? 0;
 
   /** Het blok voor de banner: de tekst met wie hem schreef, wegklikken en (voor beheerders) aanpassen. */
@@ -206,8 +235,7 @@ export function register(api: PluginApi) {
 
   api.slots.register("banner", (user) => {
     const m = current();
-    if (!m || expired(m)) return null;
-    if (m.roles.length && !m.roles.some((r) => user.roleIds.includes(r))) return null;
+    if (!m || !visibleTo(m, user.roleIds)) return null;
     if (m.dismissible && api.db.get("SELECT 1 FROM tp_mededeling_dismissed WHERE user_id = ? AND version = ?", user.id, m.version)) return null;
     return block(m, { isAdmin: user.isAdmin, dismiss: m.dismissible });
   });
@@ -218,7 +246,8 @@ export function register(api: PluginApi) {
       const p = c.get("principal");
       if (p.type !== "user") return c.json({ error: "Only users can dismiss the announcement." }, 403);
       const m = current();
-      if (!m) return c.json({ ok: true });
+      // Niet (meer) te zien voor deze gebruiker: er valt niets weg te klikken
+      if (!m || !visibleTo(m, p.roleIds)) return c.json({ ok: true });
       if (!m.dismissible) return c.json({ error: "This announcement cannot be dismissed." }, 409);
       api.db.run("INSERT OR IGNORE INTO tp_mededeling_dismissed (user_id, version, at) VALUES (?, ?, ?)", p.id, m.version, new Date().toISOString());
       return c.json({ ok: true });

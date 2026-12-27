@@ -8,6 +8,9 @@ Medewerkers laten hun AI-tool (bijvoorbeeld Claude.ai, zonder iets te installere
 2. Het dashboard staat in *Mijn dashboards* bij **Te bevestigen**. De medewerker ziet welke functies het gebruikt, kan de code en een voorbeeld zonder data bekijken, en bevestigt (alleen in de beheeromgeving, niet via de AI).
 3. Daarna opent hij het onder *Mijn dashboards*. Het draait in het afgeschermde frame van Tailr Core: geen gewone netwerkverzoeken, geen cookies, geen toegang tot de beheeromgeving. Helemaal waterdicht is een browserframe niet: bevestig alleen een dashboard dat je zelf hebt gevraagd. Data komt alleen via `tailr.call(...)`, alleen voor functies uit `uses`, en met de rechten van de kijker.
 4. Een nieuwe versie (de AI slaat met dezelfde naam opnieuw op) is ook eerst te bevestigen. Oudere bevestigde versies kun je terugzetten. Dashboards kun je uitzetten en verwijderen.
+5. Hooguit 50 dashboards per persoon en 100 versies per dashboard. Wat je al hebt boven dat maximum, blijft staan en werken; alleen iets nieuws opslaan wordt geweigerd. *Oude versies verwijderen* in het menu van een dashboard maakt ruimte: de actieve versie, de nieuwste versie en een versie die op bevestiging wacht, blijven bewaard.
+
+Een app of AI-tool die namens jou inlogt, leest je dashboards alleen als hij `dashboards__list` en `dashboards__get` mag gebruiken.
 
 ## Instellen
 

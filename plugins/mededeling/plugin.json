@@ -6,13 +6,13 @@
       "nl": "Schrijf via Mededeling een bericht voor iedereen of voor geselecteerde rollen."
     },
     "whatsNew": {
-      "en": "You can now publish an announcement for your colleagues.",
-      "nl": "Je kunt nu een mededeling voor je collega’s plaatsen."
+      "en": "You now choose For whom: everyone, or only certain roles. If a chosen role is deleted, the announcement stays limited.",
+      "nl": "Je kiest nu Voor wie: iedereen, of alleen bepaalde rollen. Wordt een gekozen rol verwijderd, dan blijft de mededeling beperkt."
     }
   },
   "$schema": "../../schemas/plugin.json",
   "id": "mededeling",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "api": "1.8",
   "title": { "en": "Announcement", "nl": "Mededeling" },
   "summary": {
