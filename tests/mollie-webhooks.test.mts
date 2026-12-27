@@ -296,6 +296,23 @@ const toolOf = (name: string): any => [...connector.tools, ...connector.scripts]
   assert.deepEqual(takesAddress.map(t => t.name), ["create_webhook"]);
 }
 
+// Invoercontrole zoals Tailr Core die doet: het type van de parameter gaat voor dat in schema; een lijst past alleen bij
+// array, en de waarden moeten in de toegestane lijst staan. Eén losse waarde telt ook als lijst.
+{
+  const accepts = (param: any, value: unknown): boolean => {
+    const shape = { ...param.schema, type: param.type };
+    if (shape.type !== "array") return typeof value === shape.type;
+    return (Array.isArray(value) ? value : [value]).every(v => typeof v === shape.items.type && shape.items.enum.includes(v));
+  };
+  for (const name of ["create_webhook", "update_webhook"]) {
+    const param = toolOf(name).params.eventTypes;
+    assert.ok(accepts(param, register.input.eventTypes), name);
+    assert.ok(accepts(param, ["*"]), name);
+    assert.ok(accepts(param, "payment.paid"), name);
+    assert.ok(!accepts(param, ["unknown.event"]), name);
+  }
+}
+
 // Adressen met een token en betaaltokens blijven uit het log bij functies die schrijven
 for (const tool of [...connector.tools, ...connector.scripts] as any[]) {
   if (tool.level === "read") continue;

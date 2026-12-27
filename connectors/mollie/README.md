@@ -92,11 +92,11 @@ Gebruik je beide voor dezelfde betalingen, dan krijg je twee gebeurtenissen per 
 - **`create_webhook` is nu een code-functie** en neemt alleen het adres aan dat Tailr Core op dat moment aanmeldt. Een app of beheerder die de functie zelf aanroept, krijgt `invalid_input`. Een webhook naar een ander adres maak je in het Mollie-dashboard.
 - **`testmode` en `idempotency_key`** zijn bij `create_webhook` vervallen.
 - **`update_webhook` neemt geen `url` meer aan.** Naam en gebeurtenissen wijzigen kan nog wel. Het adres vervang je in Tailr Core (zie *Inrichten*), of in het Mollie-dashboard als de webhook niet van Tailr Core is.
-- **Een lijst van gebeurtenissen** (`eventTypes`) wordt weer geaccepteerd bij `create_webhook` en `update_webhook`. Tailr Core 0.4.8 tot en met 0.4.12 weigerde die bij eerdere versies van deze connector, waardoor webhooks aanzetten of het adres vervangen mislukte.
 - Webhooks die al aanstaan, blijven werken. Tailr Core 0.4.13 of nieuwer is nodig.
 
 ## Overstappen naar 4.4.0
 
+- **Een lijst van gebeurtenissen** (`eventTypes`) wordt weer geaccepteerd bij `create_webhook` en `update_webhook`. Tailr Core 0.4.8 en nieuwer weigerde die bij eerdere versies van deze connector, waardoor webhooks aanzetten of het adres vervangen mislukte.
 - **`create_payment` en `create_capture`** vragen bevestiging als de AI ze aanroept. Een app met een eigen sleutel heeft per functie een uitdrukkelijk *Toestaan* nodig; alleen een niveau is niet genoeg. Regel dat vóór het bijwerken.
 - **`metadata` staat niet meer in lijsten** van betalingen per uitbetaling, betaallink, klant of abonnement, van abonnementen, van verkoopfacturen en van saldo-overboekingen. Ook niet in het antwoord van `update_payment`, `cancel_payment`, `update_subscription`, `cancel_subscription` en `update_sales_invoice`, en niet bij `get_webhook_event`. Een app leest het per stuk met `get_payment`, `get_subscription`, `get_sales_invoice`, `get_transfer` of `get_connect_balance_transfer`.
 - **`list_payments` houdt het ordernummer.** Van `metadata` blijven alleen de velden `bestelling`, `order`, `order_id`, `orderId`, `order_number`, `orderNumber` en `reference` over, als er een nummer of een korte code met een cijfer in staat. De andere velden lees je met `get_payment`.

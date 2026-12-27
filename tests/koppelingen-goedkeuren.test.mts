@@ -10,6 +10,7 @@ const HOUR = 3_600_000;
 function setup(answer: (body: any, n: number) => { status: number; data: unknown }, settings: Record<string, unknown> = { scope: "always" }, reads: Record<string, unknown> = {}) {
   const calls: any[] = [], mails: string[] = [], logs: string[] = [], items = new Map<string, any>();
   const grants = new Map<string, number>();
+  const users: any[] = [{ ...JOEP, disabled: false }, { ...PIET, disabled: false }];
   const hooks: any = { on: {}, slots: {}, routes: {} };
   const log = (...args: unknown[]) => void logs.push(args.map(String).join(" "));
   register({
@@ -18,7 +19,7 @@ function setup(answer: (body: any, n: number) => { status: number; data: unknown
     db: { all: () => [], get: (_: string, user: string, adapter: string) => (grants.get(`${user}|${adapter}`) ?? 0) > Date.now() ? { request_id: "x" } : undefined, run: (sql: string, ...a: any[]) => { if (/_grants/.test(sql)) grants.set(`${a[0]}|${a[1]}`, Date.parse(a[3])); } },
     settings: { get: (k: string) => settings[k], set() {}, remove() {}, define() {} },
     log: { info: log, warn: log, error: log },
-    users: { list: () => [{ ...JOEP, disabled: false }, { ...PIET, disabled: false }], mailEnabled: () => true },
+    users: { list: () => users, get: (id: string) => users.find((u) => u.id === id), mailEnabled: () => true },
     sendMail: async (to: string, subject: string, text: string) => void mails.push(`${to}\n${subject}\n${text}`),
     guard: (_: string, fn: any) => (hooks.guard = fn),
     on: (event: string, fn: any) => (hooks.on[event] = fn),
@@ -43,7 +44,7 @@ function setup(answer: (body: any, n: number) => { status: number; data: unknown
     return hooks.routes[route](c);
   };
   return {
-    calls, mails, logs, items, hooks, grants,
+    calls, mails, logs, items, hooks, grants, users,
     ask: (path: string, body: unknown, principal: any = JOEP, method = "POST") => hooks.guard({ principal, method, path, body }),
     confirm: (id: string, approver: any = PIET) => hooks.decide(items.get(id), "confirm", approver),
     open: (principal: any, id: string) => request("POST /unfinished/:id/open", principal, id),
@@ -347,4 +348,24 @@ const OWN = {
   // Een gewone koppeling toont haar bindingen ook
   await t.ask("/api/admin/connections", { adapterId: "winkel", slug: "winkel", name: "Winkel", bindings: { boeken: "con_1" } }, AI);
   assert.deepEqual(t.items.get("pp_3").details["Uses connection / Gebruikt koppeling"], ["boeken: Boekhouding (boekhouding)"]);
+}
+
+// De mail over de beslissing gaat naar het adres van nu; het verzoek bewaart geen adres, en een adres in een ouder item telt niet.
+{
+  const t = setup(() => ({ status: 201, data: {} }), { scope: "ai" });
+  const ask = async (name: string) => { await t.ask("/api/admin/sources", { name, repo: `a/${name}` }, AI); return `pp_${t.items.size}`; };
+  const decide = (id: string, decision: string) => t.hooks.decide(t.items.get(id), decision, PIET, "nee");
+  const first = await ask("een");
+  assert.doesNotMatch(JSON.stringify(t.items.get(first)), /@example/);
+  t.users[0].email = "nieuw@example.nl";
+  t.items.get(first).data.requesterEmail = "joep@example.nl";
+  await decide(first, "confirm");
+  await decide(await ask("twee"), "reject");
+  assert.deepEqual(t.mails.map((m) => m.split("\n")[0]), ["nieuw@example.nl", "nieuw@example.nl"]);
+  // Geblokkeerd of verwijderd: geen mail, de beslissing gaat gewoon door
+  t.users[0].disabled = true;
+  assert.deepEqual(await decide(await ask("drie"), "reject"), { rejected: true });
+  t.users.shift();
+  assert.deepEqual(await decide(await ask("vier"), "reject"), { rejected: true });
+  assert.equal(t.mails.length, 2);
 }

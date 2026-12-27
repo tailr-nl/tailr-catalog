@@ -26,8 +26,8 @@
       }
     ],
     "whatsNew": {
-      "en": "Turning on webhooks creates the webhook at Mollie only on the address that Tailr Core is registering at that moment. Changing a webhook no longer changes its address. Use the Mollie dashboard for a webhook to another address. Turning on webhooks and choosing events works again: a list of events is accepted.",
-      "nl": "Bij het aanzetten van webhooks maakt de connector de webhook bij Mollie alleen op het adres dat Tailr Core op dat moment aanmeldt. Een webhook wijzigen verandert het adres niet meer. Een webhook naar een ander adres regel je in het Mollie-dashboard. Webhooks aanzetten en gebeurtenissen kiezen werkt weer: een lijst van gebeurtenissen wordt geaccepteerd."
+      "en": "Turning on webhooks creates the webhook at Mollie only on the address that Tailr Core is registering at that moment. Changing a webhook no longer changes its address. Use the Mollie dashboard for a webhook to another address.",
+      "nl": "Bij het aanzetten van webhooks maakt de connector de webhook bij Mollie alleen op het adres dat Tailr Core op dat moment aanmeldt. Een webhook wijzigen verandert het adres niet meer. Een webhook naar een ander adres regel je in het Mollie-dashboard."
     }
   },
   "$schema": "../../schemas/connector.json",
