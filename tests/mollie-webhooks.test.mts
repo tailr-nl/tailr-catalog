@@ -191,7 +191,7 @@ const ANSWERS: Record<string, any> = {
   list_chargebacks: { _embedded: { chargebacks: [withPayment] } }, list_payment_chargebacks: { _embedded: { chargebacks: [withPayment] } }, list_settlement_chargebacks: { _embedded: { chargebacks: [withPayment] } },
   list_payment_captures: { _embedded: { captures: [withPayment] } }, list_settlement_captures: { _embedded: { captures: [withPayment] } },
   get_webhook_event: { id: "event_1", _embedded: { entity: { id: "tr_1", ...urls } } },
-  create_webhook: endpoint, get_webhook: endpoint, update_webhook: endpoint, list_webhooks: { _embedded: { webhooks: [endpoint] } },
+  get_webhook: endpoint, update_webhook: endpoint, list_webhooks: { _embedded: { webhooks: [endpoint] } },
 };
 /** Zoals applyTransform in Tailr Core: een pad loopt vanzelf door lijsten */
 function remove(target: any, [head, ...rest]: string[]): void {
@@ -205,11 +205,6 @@ for (const [name, answer] of Object.entries(ANSWERS)) {
   assert.ok(tool, name);
   const data = structuredClone(answer);
   for (const path of tool.transform?.exclude ?? []) remove(data, path.split("."));
-  // Het geheim dat Mollie bij het aanmaken geeft, haalt Tailr Core zelf uit het antwoord (register.secretField)
-  if (name === register.function) {
-    assert.equal(data[register.secretField], TOKEN);
-    delete data[register.secretField];
-  }
   assert.ok(!JSON.stringify(data).includes(TOKEN), `${name}: ${JSON.stringify(data)}`);
   assert.ok(/"id":/.test(JSON.stringify(data)), name);
   assert.equal(tool.transform.onError, "fail", name);
@@ -219,6 +214,7 @@ for (const tool of connector.tools) {
   if (/webhookUrl|redirectUrl|cancelUrl/.test(JSON.stringify(tool.params))) assert.ok(tool.name in ANSWERS, tool.name);
 }
 
+import createWebhook from "../connectors/mollie/tools/create_webhook.ts";
 import listPayments from "../connectors/mollie/tools/list_payments.ts";
 {
   const { ctx } = makeCtx({ routes: { "GET /payments": { _embedded: { payments: [{ id: "tr_1", mode: "live", ...urls }] } } } });
@@ -232,7 +228,7 @@ for (const file of ["webhooks/payments.ts", "webhooks/events.ts", "webhooks/lib/
 
 // --- Aanmelden bij Mollie (register en unregister) ---------------------------------------------
 
-const toolOf = (name: string): any => connector.tools.find(t => t.name === name);
+const toolOf = (name: string): any => [...connector.tools, ...connector.scripts].find(t => t.name === name);
 {
   assert.ok(!("register" in hook("payments")), "payments gaat per betaling");
   assert.deepEqual(register.input.eventTypes, hook("events").events);
@@ -251,36 +247,49 @@ const toolOf = (name: string): any => connector.tools.find(t => t.name === name)
   // Een nagebootst Mollie: vervangen is eerst nieuw aanmelden, dan oud verwijderen op id. Alleen het aanmaken geeft het geheim.
   const hooks: any[] = [{ id: "hook_other", name: "Shop", url: "https://other.example.test/mollie", webhookSecret: "fake-other" }];
   let next = 0;
-  const run = (name: string, args: any): any => {
-    const tool = toolOf(name);
-    for (const key of Object.keys(args)) assert.ok(tool.params[key], key);
-    let answer: any;
-    if (tool.method === "POST" && tool.path === "/webhooks") {
-      const { name: label, url: address, eventTypes } = args;
-      hooks.push({ resource: "webhook", id: `hook_${++next}`, name: label, url: address, eventTypes, status: "enabled", webhookSecret: `fake-secret-${next}` });
-      answer = structuredClone(hooks.at(-1));
-    } else {
-      assert.deepEqual([tool.method, tool.path], ["DELETE", "/webhooks/{webhookId}"]);
-      hooks.splice(hooks.findIndex(h => h.id === args.webhookId), 1);
-      answer = null;
-    }
-    for (const path of tool.transform?.exclude ?? []) remove(answer, path.split("."));
-    return answer;
+  assert.equal(register.function, "create_webhook");
+  assert.deepEqual(toolOf("create_webhook").requests, [{ method: "POST", path: "/webhooks" }]);
+  const { ctx, requests } = makeCtx({ routes: { "POST /webhooks": ({ body }: any) => {
+    hooks.push({ resource: "webhook", id: `hook_${++next}`, status: "enabled", webhookSecret: `fake-secret-${next}`, ...body });
+    return structuredClone(hooks.at(-1));
+  } } });
+  const signUp = (token: string) => {
+    const args = { ...register.input, [register.addressParam]: `https://core.example.test/hooks/mollie/${token}/events` };
+    for (const key of Object.keys(args)) assert.ok(toolOf(register.function).params[key], key);
+    return createWebhook(args, { ...ctx, webhook: { expectedAddress: args.url } });
   };
-  const signUp = (token: string) => run(register.function, { ...register.input, [register.addressParam]: `https://core.example.test/hooks/mollie/${token}/events` });
-  const old = signUp("fake-token-1");
-  const fresh = signUp("fake-token-2");
+  const run = (name: string, args: any) => {
+    const tool = toolOf(name);
+    assert.deepEqual([tool.method, tool.path], ["DELETE", "/webhooks/{webhookId}"]);
+    hooks.splice(hooks.findIndex(h => h.id === args.webhookId), 1);
+  };
+  const old: any = await signUp("fake-token-1");
+  const fresh: any = await signUp("fake-token-2");
+  assert.deepEqual(requests[0]!.body, { ...register.input, url: "https://core.example.test/hooks/mollie/fake-token-1/events" });
   for (const answer of [old, fresh]) assert.ok(!JSON.stringify(answer).includes("fake-token"), JSON.stringify(answer));
   assert.deepEqual([old[register.idField], old[register.secretField]], ["hook_1", "fake-secret-1"]);
   assert.deepEqual([fresh[register.idField], fresh[register.secretField]], ["hook_2", "fake-secret-2"]);
   run(unregister.function, { [unregister.idParam]: old[register.idField] });
   assert.deepEqual(hooks.map(h => h.id), ["hook_other", "hook_2"]);
+
+  // Alleen het adres dat Tailr Core met deze aanroep aanmeldt; een eigen aanroep heeft er geen
+  const url = "https://core.example.test/hooks/mollie/fake-token-3/events";
+  for (const expectedAddress of [null, url.replace("token-3", "token-4")]) {
+    await assert.rejects(createWebhook({ ...register.input, url }, { ...ctx, webhook: { expectedAddress } }), (e: any) => e.code === "invalid_input" && !e.message.includes("fake-token"));
+  }
+  assert.equal(requests.length, 2);
+  // Een oudere Tailr Core geeft het adres niet mee
+  assert.equal((await createWebhook({ ...register.input, url }, ctx)).id, "hook_3");
+  for (const answer of [null, {}, "ok"]) {
+    const broken = makeCtx({ routes: { "POST /webhooks": () => answer } }).ctx;
+    await assert.rejects(createWebhook({ ...register.input, url }, broken), (e: any) => e.code === "source_error");
+  }
 }
 
 // Adressen met een token en betaaltokens blijven uit het log bij functies die schrijven
-for (const tool of connector.tools as any[]) {
+for (const tool of [...connector.tools, ...connector.scripts] as any[]) {
   if (tool.level === "read") continue;
   for (const [name, param] of Object.entries<any>(tool.params ?? {})) {
-    if (/^(webhookUrl|cardToken|applePayPaymentToken|googlePayPaymentToken)$/.test(name) || (name === "url" && tool.path.startsWith("/webhooks"))) assert.equal(param.secret, true, `${tool.name}.${name}`);
+    if (/^(webhookUrl|cardToken|applePayPaymentToken|googlePayPaymentToken)$/.test(name) || (name === "url" && /webhook/.test(tool.name))) assert.equal(param.secret, true, `${tool.name}.${name}`);
   }
 }

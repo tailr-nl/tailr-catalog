@@ -11,7 +11,7 @@ const code = async (path: string) => (await import(new URL(`../connectors/${path
 {
   const m = read("matomo.json");
   const t = byName(m).last_visits;
-  const run = (data: any) => declaredCalls(m, makeCtx({ routes: { [`GET ${t.path}`]: data } }).ctx.request).last_visits!({}).then((v) => JSON.parse(JSON.stringify(v)));
+  const run = (data: any) => declaredCalls(m, makeCtx({ routes: { [`POST ${t.path}`]: data } }).ctx.request).last_visits!({}).then((v) => JSON.parse(JSON.stringify(v)));
   const PRIVATE = "PRIVATE";
   const [visit] = await run([{
     idSite: 1, visitDuration: 60, deviceType: "Desktop", country: "Netherlands", visitIp: PRIVATE, userId: PRIVATE, dimension11: PRIVATE, someNewField: PRIVATE,
@@ -21,6 +21,10 @@ const code = async (path: string) => (await import(new URL(`../connectors/${path
   assert.deepEqual([visit.idSite, visit.visitDuration, visit.deviceType], [1, 60, "Desktop"]);
   assert.deepEqual([visit.actionType, visit.actionUrl, visit.actionEventCategory], [["action", "event"], ["https://shop.example/", null], [null, "Menu"]]);
   assert.deepEqual(await run({ result: "error", message: "Unable to authenticate" }), { result: "error", message: "Unable to authenticate" });
+  // Het token gaat in de inhoud mee, dus elke functie heeft een verzoek met inhoud nodig en blijft lezen
+  assert.deepEqual(m.auth, { type: "query", in: "body", name: "token_auth", value: "{{TOKEN}}" });
+  for (const tool of m.tools) assert.deepEqual([tool.level, tool.method, tool.readsWithPost], ["read", "POST", true], tool.name);
+  assert.deepEqual([m.errorWhen.path, m.errorWhen.equals, m.errorWhen.message], ["result", "error", "message"]);
   const { minimum, maximum } = t.params.limit.schema;
   assert.deepEqual([minimum, maximum], [1, 100]);
 }

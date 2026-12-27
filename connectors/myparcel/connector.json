@@ -2,13 +2,14 @@
   "$schema": "../../schemas/connector.json",
   "presentation": {
     "whatsNew": {
-      "en": "An app can create a PostNL return for an existing shipment, and choose whether MyParcel emails the customer.",
-      "nl": "Een app kan een PostNL-retour maken bij een bestaande zending, en kiest of MyParcel de klant mailt."
+      "en": "Turning on webhooks registers only the address that Tailr Core is registering at that moment at MyParcel.",
+      "nl": "Bij het aanzetten van webhooks meldt de connector bij MyParcel alleen het adres aan dat Tailr Core op dat moment aanmeldt."
     }
   },
   "id": "myparcel",
   "name": "MyParcel",
-  "version": "0.6.0",
+  "version": "0.7.0",
+  "minCore": "0.4.13",
   "maturity": "beta",
   "description": {
     "en": "Look up shipments, retrieve existing PostNL A6 labels and prepare packages, returns and CheapCargo pallets for an authorised app.",
@@ -784,8 +785,8 @@
         "nl": "Laat MyParcel statuswijzigingen naar Tailr Core sturen. Tailr Core doet dit zelf als je webhooks aanzet.",
         "en": "Has MyParcel send status changes to Tailr Core. Tailr Core does this itself when you turn webhooks on."
       },
-      "description": "Registers the shipment_status_change webhook at the address of Tailr Core. Tailr Core calls this function itself. API only: the address contains a token. Refuses when another system already has this webhook, because MyParcel would replace it.",
-      "version": "0.1.0",
+      "description": "Registers the shipment_status_change webhook at the address of Tailr Core. Tailr Core calls this function itself; any other address is refused. API only: the address contains a token. Refuses when another system already has this webhook, because MyParcel would replace it.",
+      "version": "0.2.0",
       "level": "admin",
       "audience": "api",
       "confirmationRequired": true,

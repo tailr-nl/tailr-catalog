@@ -29,7 +29,7 @@ Een betaling heeft maar één `webhookUrl`. Vervang dus nooit het adres dat je w
 
 ### Inrichten
 
-Inrichten is **één bevestiging in Tailr Core**. Voor `events` neem je geen adres of geheim over. Hiervoor is **Tailr Core 0.3.0 of nieuwer** nodig.
+Inrichten is **één bevestiging in Tailr Core**. Voor `events` neem je geen adres of geheim over. Hiervoor is **Tailr Core 0.4.13 of nieuwer** nodig.
 
 1. **Geef het token de rechten** uit de tabel hieronder. Zonder `webhooks.write` lukt aanmelden niet.
 2. **Stel de bestemming in** bij *Webhooks* op de pagina van de koppeling in Tailr Core: je eigen app of automatisering.
@@ -86,6 +86,12 @@ Gebruik je beide voor dezelfde betalingen, dan krijg je twee gebeurtenissen per 
 - **Wel:** id's, modus (`live` of `test`), status, methode, bedragen met valuta, tijdstippen, en bij `payments` de lijst van terugbetalingen en chargebacks. Bij `events` ook `eventId` en `occurredAt`. Een veld dat Mollie niet meestuurt, ontbreekt.
 - **`reference`:** je eigen ordernummer, als dat in `metadata` staat onder `order_id`, `orderId`, `order_number`, `orderNumber` of `reference`.
 - **Niet:** naam, e-mail, adres, rekening- en kaartnummer, de omschrijving, de rest van `metadata` en alle webadressen. Omschrijving en `metadata` zijn vrije tekst, dus daar kan een naam in staan. Heb je meer nodig, haal het object dan op met het id.
+
+## Overstappen naar 4.5.0
+
+- **`create_webhook` is nu een code-functie** en neemt alleen het adres aan dat Tailr Core op dat moment aanmeldt. Een app of beheerder die de functie zelf aanroept, krijgt `invalid_input`. Een webhook naar een ander adres maak je in het Mollie-dashboard.
+- **`testmode` en `idempotency_key`** zijn bij `create_webhook` vervallen.
+- Webhooks die al aanstaan, blijven werken. Tailr Core 0.4.13 of nieuwer is nodig.
 
 ## Overstappen naar 4.4.0
 
@@ -174,8 +180,9 @@ In lijsten laat Tailr Core per element de `_links` weg, zodat antwoorden klein b
 | `list_payments` | Controleert de modus en laat persoonsgegevens, de webhook-URL en de terugkeeradressen weg. Van `metadata` blijft het ordernummer over. |
 | `list_sales_invoices` | Geeft per verkoopfactuur alleen een vaste set velden. |
 | `find_payments` | Zoekt de betalingen bij een ordernummer in de omschrijving (in de 1000 nieuwste betalingen). Geeft geen gegevens van de betaler. |
+| `create_webhook` | Maakt de webhook voor `events`, alleen op het adres dat Tailr Core aanmeldt. Tailr Core roept hem zelf aan als je webhooks aanzet. |
 
-De code ziet het token en het webhookgeheim niet: Tailr Core voegt de login toe en controleert de handtekening. De code mag alleen `GET` op `api.mollie.com`.
+De code ziet het token niet: Tailr Core voegt de login toe en controleert de handtekening van een melding. Alleen `create_webhook` krijgt het webhookgeheim te zien, in het antwoord van Mollie; Tailr Core haalt het eruit en maakt het onleesbaar voor wie de functie aanroept. De code mag alleen `GET` op `api.mollie.com`, en `create_webhook` alleen `POST /webhooks`.
 
 ## Een functie toevoegen
 

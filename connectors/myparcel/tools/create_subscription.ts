@@ -12,6 +12,8 @@ export default async function createSubscription(args: any, ctx: any) {
   const connection = connectionOfAddress(address);
   if (!connection) ctx.fail("invalid_input", "address must be the complete webhook address of Tailr Core for this connection");
   if (ctx.connection?.slug !== connection) ctx.fail("invalid_input", "address belongs to another connection in Tailr Core");
+  // Zonder ctx.webhook is het een oudere Tailr Core, die het adres niet meegeeft
+  if (ctx.webhook && address !== ctx.webhook.expectedAddress) ctx.fail("invalid_input", "address is not the address that Tailr Core is registering. Turn on webhooks on the page of the connection: Tailr Core then calls this function itself");
   // MyParcel vraagt een adres in kleine letters. Met hoofdletters in het token zou elk bericht kunnen worden geweigerd.
   if (address !== address.toLowerCase()) ctx.fail("invalid_input", "MyParcel only accepts lowercase addresses. Update Tailr Core first: older versions put capitals in the address.");
 

@@ -20,6 +20,9 @@ export default async function createSubscription(args: Row, ctx: any) {
   if (!connection) ctx.fail("invalid_input", "address must be the complete webhook address that Tailr Core shows for this connection: it starts with https:// and ends with /notifications");
   if (ctx.connection?.slug !== connection) ctx.fail("invalid_input", "address belongs to another connection in Tailr Core. Use the address of this connection");
 
+  // Zonder ctx.webhook is het een oudere Tailr Core, die het adres niet meegeeft
+  if (ctx.webhook && address !== ctx.webhook.expectedAddress) ctx.fail("invalid_input", "address is not the address that Tailr Core is registering. Turn on webhooks on the page of the connection: Tailr Core then calls this function itself");
+
   const given = args.kinds ?? KINDS;
   if (!Array.isArray(given) || !given.length) ctx.fail("invalid_input", `kinds must be a list with one or more of ${KINDS.join(", ")}`);
   const kinds = [...new Set(given.map((kind) => oneOf(ctx, kind || "?", "kinds", KINDS, "")))];

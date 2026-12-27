@@ -26,14 +26,15 @@
       }
     ],
     "whatsNew": {
-      "en": "Creating a payment and capturing a reserved payment now ask for confirmation when the AI does it. Lists return less free text: your own metadata and the descriptions of transfers and bank transactions are looked up per item. The list of payments keeps the order number from the metadata. The list of sales invoices returns a fixed set of fields.",
-      "nl": "Een betaling aanmaken en een gereserveerde betaling innen vragen nu bevestiging als de AI het doet. Lijsten geven minder vrije tekst: je eigen metadata en de omschrijvingen van overboekingen en banktransacties vraag je per stuk op. De lijst van betalingen houdt het ordernummer uit de metadata. De lijst van verkoopfacturen geeft een vaste set velden."
+      "en": "Turning on webhooks creates the webhook at Mollie only on the address that Tailr Core is registering at that moment. Creating a webhook for another address is done in the Mollie dashboard.",
+      "nl": "Bij het aanzetten van webhooks maakt de connector de webhook bij Mollie alleen op het adres dat Tailr Core op dat moment aanmeldt. Een webhook voor een ander adres maak je in het Mollie-dashboard."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "mollie",
   "name": "Mollie",
-  "version": "4.4.0",
+  "version": "4.5.0",
+  "minCore": "0.4.13",
   "description": {
     "en": "Payments, refunds, customers, mandates, subscriptions, payment links, invoices, settlements and balances from Mollie. Personal data uses pseudonyms by default; selected names can be shared under your administrator policy.",
     "nl": "Betalingen, terugbetalingen, klanten, machtigingen, abonnementen, betaallinks, facturen, uitbetalingen en saldi uit Mollie. Persoonsgegevens krijgen standaard schuilnamen; bepaalde namen kunnen volgens het beheerbeleid gedeeld worden."
@@ -326,6 +327,112 @@
       },
       "limits": {
         "maxCalls": 1
+      }
+    },
+    {
+      "name": "create_webhook",
+      "title": {
+        "nl": "Webhook aanmaken",
+        "en": "Create webhook"
+      },
+      "summary": {
+        "nl": "Laat Mollie gebeurtenissen naar Tailr Core sturen. Tailr Core doet dit zelf als je webhooks aanzet.",
+        "en": "Has Mollie send events to Tailr Core. Tailr Core does this itself when you turn webhooks on."
+      },
+      "description": "Maakt bij Mollie een webhook op het adres van Tailr Core. Tailr Core roept deze functie zelf aan als de beheerder webhooks aanzet of het adres vervangt, en bewaart dan het geheim voor de handtekening. Elk ander adres weigert de functie. Alleen voor apps (API). Het antwoord bevat het adres niet, en webhookSecret is onleesbaar.",
+      "version": "0.1.0",
+      "level": "admin",
+      "audience": "api",
+      "confirmationRequired": true,
+      "file": "tools/create_webhook.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/webhooks"
+        }
+      ],
+      "params": {
+        "name": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Naam om de webhook te herkennen."
+        },
+        "url": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Het webhookadres van Tailr Core. Er staat een token in: Tailr Core vult het in, nooit de AI.",
+          "secret": true
+        },
+        "eventTypes": {
+          "in": "body",
+          "type": "array",
+          "required": true,
+          "description": "Gebeurtenissen, bijv. payment-link.paid, of * voor alles.",
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "enum": [
+                "payment.paid",
+                "payment.authorized",
+                "payment.failed",
+                "payment.canceled",
+                "payment.expired",
+                "payment.pending",
+                "refund.queued",
+                "refund.pending",
+                "refund.processing",
+                "refund.refunded",
+                "refund.failed",
+                "refund.canceled",
+                "chargeback.received",
+                "chargeback.reversed",
+                "capture.succeeded",
+                "capture.failed",
+                "payment-link.paid",
+                "balance-transaction.created",
+                "payout.initiated",
+                "payout.processing-at-bank",
+                "payout.completed",
+                "payout.canceled",
+                "payout.failed",
+                "sales-invoice.created",
+                "sales-invoice.issued",
+                "sales-invoice.canceled",
+                "sales-invoice.paid",
+                "sales-invoice.e-invoice-failed",
+                "sales-invoice.e-invoice-issued",
+                "business-account-transfer.requested",
+                "business-account-transfer.initiated",
+                "business-account-transfer.pending-review",
+                "business-account-transfer.processed",
+                "business-account-transfer.failed",
+                "business-account-transfer.blocked",
+                "business-account-transfer.returned",
+                "business-account-draft-transfer.created",
+                "business-account-draft-transfer.approved",
+                "business-account-draft-transfer.declined",
+                "unmatched-credit-transfer.received",
+                "unmatched-credit-transfer.matched",
+                "unmatched-credit-transfer.returned",
+                "unmatched-credit-transfer.expired",
+                "unmatched-credit-transfer.match.completed",
+                "unmatched-credit-transfer.match.failed",
+                "unmatched-credit-transfer.return.completed",
+                "unmatched-credit-transfer.return.failed",
+                "*"
+              ]
+            }
+          }
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
       }
     }
   ],
@@ -2362,122 +2469,6 @@
         ],
         "onError": "fail"
       }
-    },
-    {
-      "name": "create_webhook",
-      "title": {
-        "nl": "Webhook aanmaken",
-        "en": "Create webhook"
-      },
-      "summary": {
-        "nl": "Laat Mollie een adres aanroepen bij bepaalde gebeurtenissen.",
-        "en": "Has Mollie call an address on certain events."
-      },
-      "description": "Maakt een webhook. Tailr Core roept deze functie zelf aan als de beheerder webhooks aanzet of het adres vervangt, en bewaart dan het geheim voor de handtekening. Alleen voor apps (API). Het antwoord bevat het adres niet. Tailr Core 0.3.0 en nieuwer maakt webhookSecret in het antwoord onleesbaar; een oudere versie geeft het door aan de app.",
-      "level": "admin",
-      "confirmationRequired": true,
-      "method": "POST",
-      "path": "/webhooks",
-      "params": {
-        "idempotency_key": {
-          "in": "header",
-          "type": "string",
-          "required": false,
-          "description": "Eigen unieke sleutel (UUID v4). Geef bij een nieuwe poging dezelfde sleutel mee: Mollie voert het verzoek dan maar één keer uit.",
-          "apiName": "idempotency-key"
-        },
-        "name": {
-          "in": "body",
-          "type": "string",
-          "required": true,
-          "description": "Naam om de webhook te herkennen.",
-          "apiName": "name"
-        },
-        "url": {
-          "in": "body",
-          "type": "string",
-          "required": true,
-          "description": "Adres dat Mollie aanroept, met https://.",
-          "apiName": "url",
-          "secret": true
-        },
-        "eventTypes": {
-          "in": "body",
-          "type": "string",
-          "required": true,
-          "description": "Gebeurtenissen, bijv. payment-link.paid, of * voor alles.",
-          "apiName": "eventTypes",
-          "schema": {
-            "items": {
-              "type": "string",
-              "enum": [
-                "payment.paid",
-                "payment.authorized",
-                "payment.failed",
-                "payment.canceled",
-                "payment.expired",
-                "payment.pending",
-                "refund.queued",
-                "refund.pending",
-                "refund.processing",
-                "refund.refunded",
-                "refund.failed",
-                "refund.canceled",
-                "chargeback.received",
-                "chargeback.reversed",
-                "capture.succeeded",
-                "capture.failed",
-                "payment-link.paid",
-                "balance-transaction.created",
-                "payout.initiated",
-                "payout.processing-at-bank",
-                "payout.completed",
-                "payout.canceled",
-                "payout.failed",
-                "sales-invoice.created",
-                "sales-invoice.issued",
-                "sales-invoice.canceled",
-                "sales-invoice.paid",
-                "sales-invoice.e-invoice-failed",
-                "sales-invoice.e-invoice-issued",
-                "business-account-transfer.requested",
-                "business-account-transfer.initiated",
-                "business-account-transfer.pending-review",
-                "business-account-transfer.processed",
-                "business-account-transfer.failed",
-                "business-account-transfer.blocked",
-                "business-account-transfer.returned",
-                "business-account-draft-transfer.created",
-                "business-account-draft-transfer.approved",
-                "business-account-draft-transfer.declined",
-                "unmatched-credit-transfer.received",
-                "unmatched-credit-transfer.matched",
-                "unmatched-credit-transfer.returned",
-                "unmatched-credit-transfer.expired",
-                "unmatched-credit-transfer.match.completed",
-                "unmatched-credit-transfer.match.failed",
-                "unmatched-credit-transfer.return.completed",
-                "unmatched-credit-transfer.return.failed",
-                "*"
-              ]
-            }
-          }
-        },
-        "testmode": {
-          "in": "body",
-          "type": "boolean",
-          "required": false,
-          "description": "true = testgegevens in plaats van live. Werkt alleen als het token ook test mag.",
-          "apiName": "testmode"
-        }
-      },
-      "transform": {
-        "exclude": [
-          "url"
-        ],
-        "onError": "fail"
-      },
-      "audience": "api"
     },
     {
       "name": "get_webhook",

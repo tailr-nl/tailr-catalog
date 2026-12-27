@@ -64,14 +64,15 @@
       }
     ],
     "whatsNew": {
-      "en": "Add a track and trace code to a shipment you already reported to bol without one, after confirmation. The AI now sees the name of a pickup point as a pseudonym; Apps still get the real name.",
-      "nl": "Een track-and-tracecode toevoegen aan een zending die je al zonder code bij bol hebt gemeld, na bevestiging. De AI ziet de naam van een afhaalpunt nu als schuilnaam; Apps krijgen de echte naam."
+      "en": "Turning on webhooks creates the subscription at bol only on the address that Tailr Core is registering at that moment.",
+      "nl": "Bij het aanzetten van webhooks maakt de connector het abonnement bij bol alleen op het adres dat Tailr Core op dat moment aanmeldt."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "bol",
   "name": "bol",
-  "version": "0.11.0",
+  "version": "0.12.0",
+  "minCore": "0.4.13",
   "maturity": "beta",
   "description": {
     "en": "bol (Retailer API v10 and Offer API v11): offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Creates offers and changes price, stock, delivery time and more, and submits product content (title, description, attributes, images), after confirmation. Reads the catalog content and the customer ratings of an EAN, the upload report of a content submission and bol's suggested product group. Without customer names or addresses in lists. Receives bol's messages for new orders, cancellation requests, transport updates and finished processes through Tailr Core, and manages the subscriptions for them.",
@@ -2048,8 +2049,8 @@
         "nl": "Laat bol meldingen naar het adres van Tailr Core sturen. Tailr Core doet dit zelf als je webhooks aanzet.",
         "en": "Has bol send notifications to the address of Tailr Core. Tailr Core does this itself when you turn webhooks on."
       },
-      "description": "Maakt bij bol een abonnement dat meldingen naar Tailr Core stuurt. Tailr Core roept deze functie zelf aan als de beheerder webhooks aanzet of het adres vervangt. Alleen voor de API: het adres bevat een token. Bestaat er al een abonnement op precies dit adres, dan komt er geen tweede bij. Andere abonnementen blijven staan. Het antwoord bevat het adres en het removalToken van bol niet.",
-      "version": "0.2.1",
+      "description": "Maakt bij bol een abonnement dat meldingen naar Tailr Core stuurt. Tailr Core roept deze functie zelf aan als de beheerder webhooks aanzet of het adres vervangt. Elk ander adres weigert de functie. Alleen voor de API: het adres bevat een token. Bestaat er al een abonnement op precies dit adres, dan komt er geen tweede bij. Andere abonnementen blijven staan. Het antwoord bevat het adres en het removalToken van bol niet.",
+      "version": "0.3.0",
       "level": "admin",
       "audience": "api",
       "confirmationRequired": true,
