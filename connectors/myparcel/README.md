@@ -1,6 +1,6 @@
 # MyParcel Nederland
 
-Bèta, vooral voor een eigen app. Deze koppeling vraagt een zending op, bereidt PostNL-pakketten en CheapCargo-pallets voor en heeft aparte functies voor het boeken en het ophalen van een geregistreerd pakketlabel. De tests gebruiken uitsluitend fictieve gegevens. De webhook is nog niet met een echt MyParcel-account getest.
+Bèta, vooral voor een eigen app. Deze koppeling vraagt een zending op, bereidt PostNL-pakketten, PostNL-retouren en CheapCargo-pallets voor en heeft aparte functies voor het boeken en het ophalen van een geregistreerd pakketlabel. De tests gebruiken uitsluitend fictieve gegevens. De webhook is nog niet met een echt MyParcel-account getest.
 
 ## Toegang
 
@@ -13,11 +13,12 @@ Genereer de API-sleutel in de [backoffice van MyParcel](https://backoffice.mypar
 | `pallet_dates` | Lezen | De ophaaldagen van CheapCargo voor `cc` (NL of BE), `postal_code` en `number` van de ontvanger. Boekt niets. |
 | `create_package` | Schrijven met bevestiging | Eén pakket naar NL of BE. Vereist ook toegang tot de referentiecontrole. |
 | `create_pallet` | Schrijven met bevestiging | Eén pallet naar NL of BE met afhaalcontact in Nederland. Vereist ook toegang tot de referentiecontrole. |
+| `create_return` | Schrijven met bevestiging | Eén PostNL-retour bij een bestaande zending. MyParcel kan kosten rekenen en mailt de klant bij `send_email: true`. Zie *Retour*. |
 | `book_package` | Schrijven met bevestiging | Registreert één PostNL-concept tegen kosten en vraagt het A6-label aan. |
 | `book_pallet` | Schrijven met bevestiging | Boekt één CheapCargo-concept tegen kosten op de gekozen afhaaldatum en vraagt het A4-label aan. |
 | `get_label_a6` | Schrijven met bevestiging | Eén geregistreerd PostNL-pakket met barcode en status 2 of 7. Bij status 7 is de oorspronkelijke barcode verplicht in `expected_barcode`. De aanvraag kan gevolgen hebben bij de vervoerder. |
 
-Pakketfuncties, palletfuncties en get_label_a6 vereisen afzonderlijke toestemming per app en functie. De app laat de medewerker de pallet en ophaaldag bevestigen. Voor AI blijft bevestiging in Tailr verplicht.
+Pakketfuncties, palletfuncties, create_return en get_label_a6 vereisen afzonderlijke toestemming per app en functie. De app laat de medewerker de pallet en ophaaldag bevestigen. Voor AI blijft bevestiging in Tailr verplicht.
 
 ## Webhook: status van een zending
 
@@ -42,6 +43,20 @@ De functies `book_package` en `book_pallet` vereisen het oorspronkelijke `shipme
 
 Reserveer de boeking blijvend in de app vóór het verzoek. De vervoerder kan kosten in rekening brengen en de afhaling activeren bij het **GET**-verzoek voor het label. De huidige Core behandelt die onderliggende HTTP-methode als lezen en ontdubbelt die stap niet als schrijfactie. Ook bij een fout of ontbrekend bestand kan de boeking al zijn uitgevoerd. Controleer dan eerst de zending in MyParcel, zonder het verzoek te herhalen.
 
+## Retour
+
+`create_return` maakt één retour bij een PostNL-pakket dat al geregistreerd is; MyParcel staat geen retour toe bij een concept. Geef `shipment_id` en `original_reference_identifier` van de oorspronkelijke zending, een eigen nieuwe `reference_identifier` voor de retour, en `name` en `email` van de klant. MyParcel eist naam en e-mailadres ook als er geen mail uitgaat.
+
+- **Mail aan de klant.** MyParcel mailt de klant standaard. Daarom is `send_email` verplicht: `true` laat MyParcel mailen, `false` niet. Een verstuurde mail is niet terug te halen.
+- **Kosten.** `confirm_costs: true` is verplicht. Volgens MyParcel komt een pakket op de factuur zodra het aan de vervoerder is gegeven. Wat een retour kost en of dat bij jouw contract ook zo werkt, staat niet in de API-documentatie. Bij vooraf betalen vraagt MyParcel betaling voordat er een label komt.
+- **Label.** De functie geeft het nummer van de retour terug, geen label. Wil je het label zelf meesturen, dan is `book_package` daarvoor bedoeld, met het nummer en de referentie van de retour. Dat registreert de retour. Met een echte retour is dit nog niet getest; het werkt alleen als MyParcel de referentie bij de retour bewaart.
+- **Terugdraaien.** Zolang er geen label is gemaakt, is de retour een concept en kun je hem in MyParcel verwijderen. Daarna niet meer.
+- **Opties.** De retour is een gewoon pakket zonder verzekering of handtekening; de standaardopties voor retouren van je winkel gelden niet.
+- **Referentie.** Bewaar altijd het nummer van de retour. `reference_confirmed: false` betekent dat de retour is gemaakt, maar dat MyParcel je referentie niet heeft bevestigd; in het voorbeeld van MyParcel is dat veld leeg. Zoeken op referentie vindt de retour dan misschien niet.
+- **Dubbele retour.** De functie weigert een referentie die MyParcel al kent. Ze kijkt niet of er bij dezelfde zending al een retour met een andere referentie is; houd dat bij in de app.
+
+Bij een onduidelijke uitkomst geldt hetzelfde als bij aanmaken: niet herhalen, maar eerst in MyParcel kijken. Pallets, zendingen met meer colli en een retour zonder oorspronkelijke zending kunnen niet.
+
 ## Labels
 
 Een labelaanvraag kan een concept registreren of meerdere labels genereren. De aparte functie `get_label_a6` weigert concepten, meerdere colli, pallets en andere vervoerders. Deze functie vraagt alleen een A6-pdf op, volgt geen betaalinstructies en verstuurt geen afhaaldatum. Zowel de boekingsfuncties als `get_label_a6` geven `file_base64`, `size`, `content_type`, `file_name` en `shipment_id` terug. Een recente Core met binaire antwoorden en voldoende antwoordruimte is nodig. De bovengrens is 700 KiB vóór base64.
@@ -50,9 +65,9 @@ Controleer de pdf en het papierformaat in de ontvangende app vóór afdrukken. D
 
 ## Bronnen en open controles
 
-De [API voor zendingen en labels](https://developer.myparcel.nl/api-reference/06.shipments.html), [vervoerders, pakkettypen en statussen](https://developer.myparcel.nl/api-reference/04.data-types.html), [objecten](https://developer.myparcel.nl/api-reference/07.shipment-related-object-definitions.html) en de [officiële SDK](https://github.com/myparcelnl/sdk) beschrijven de standaardroutes. De codes zijn 1 en 1 voor PostNL en 3 en 5 voor CheapCargo. Vervoerder 6 is vervallen.
+De [API voor zendingen en labels](https://developer.myparcel.nl/api-reference/06.shipments.html), [vervoerders, pakkettypen en statussen](https://developer.myparcel.nl/api-reference/04.data-types.html), [objecten](https://developer.myparcel.nl/api-reference/07.shipment-related-object-definitions.html) en de [officiële SDK](https://github.com/myparcelnl/sdk) beschrijven de standaardroutes. De keuze om de klant wel of niet te mailen (`send_return_mail`) en de velden van een retour staan in de [OpenAPI-beschrijving](https://api.myparcel.nl/openapi.yaml). De codes zijn 1 en 1 voor PostNL en 3 en 5 voor CheapCargo. Vervoerder 6 is vervallen.
 
-De palletvelden voor `collection_contact` en de eenheden volgen de bestaande integratie. Controleer contractvoorwaarden, verplichte velden, toegestane maten en teruggegeven vorm per account vóór ingebruikname. De openbare referentie documenteert het afhaalcontact en de queryparameter `collect_date` niet volledig. Deze onderdelen en de keuze voor A4 bij pallets volgen de bestaande integratie. De lokale tests bewijzen uitsluitend het uitgaande verzoek en de verwerking van nagebootste antwoorden.
+De palletvelden voor `collection_contact` en de eenheden volgen de bestaande integratie. Controleer contractvoorwaarden, verplichte velden, toegestane maten en teruggegeven vorm per account vóór ingebruikname. De openbare referentie documenteert het afhaalcontact en de queryparameter `collect_date` niet volledig. Deze onderdelen en de keuze voor A4 bij pallets volgen de bestaande integratie. De retour is nog niet met een echt account getest. De lokale tests bewijzen uitsluitend het uitgaande verzoek en de verwerking van nagebootste antwoorden.
 
 ## Lokale controle
 

@@ -17,7 +17,7 @@ assert.equal(manifest.vars.length, 1);
 assert.ok(manifest.vars.every((v: any) => v.secret));
 for (const tool of [...manifest.tools, ...manifest.scripts].filter((t: any) => !t.name.endsWith("_subscription") && !t.name.endsWith("_subscriptions"))) {
   assert.equal(tool.audience, "api");
-  if (["get_label_a6", "create_package", "create_pallet", "book_package", "book_pallet"].includes(tool.name)) {
+  if (["get_label_a6", "create_package", "create_pallet", "book_package", "book_pallet", "create_return"].includes(tool.name)) {
     assert.equal(tool.level, "write");
     assert.equal(tool.confirmationRequired, "ai");
   } else assert.equal(tool.level, "read");
@@ -178,4 +178,52 @@ import palletDates from "../connectors/myparcel/tools/pallet_dates.ts";
   const args = { cc:"NL", postal_code:"1234AB", number:"6" };
   assert.deepEqual(await palletDates(args, ctx), { dates:["2030-01-03"] });
   assert.deepEqual(requests, [{method:"GET",path:"/delivery_options",query:{...args,carrier:"cheapcargo"}}]);
+}
+
+import createReturn from "../connectors/myparcel/tools/create_return.ts";
+{
+  const args = { ...id, original_reference_identifier: ref, reference_identifier: "TEST-001-R", name: " Test ", email: "test@example.invalid", send_email: true, confirm_costs: true };
+  const sent = { ...shipment, status: 7, reference_identifier: ref };
+  const make = (parent: any, answer: any = { data: { ids: [{ id: 43, reference_identifier: null }] } }, existing: any[] = []) =>
+    makeCtx({ routes: { [byId]: found([parent]), "GET /shipments": found(existing), "POST /shipments": answer } });
+
+  // De keuze om te mailen gaat altijd mee, want zonder keuze mailt MyParcel de klant
+  for (const send_email of [true, false]) {
+    const { ctx, requests, log } = make(sent);
+    assert.deepEqual(await createReturn({ ...args, send_email }, ctx), { shipment_id: 43, reference_identifier: "TEST-001-R", reference_confirmed: false, original_shipment_id: 42, email_requested: send_email });
+    assert.deepEqual(requests.map(r => [r.method, r.path]), [["GET", "/shipments/42"], ["GET", "/shipments"], ["POST", "/shipments"]]);
+    assert.deepEqual(requests[1].query, { reference_identifier: "TEST-001-R" });
+    assert.deepEqual(requests[2].query, { send_return_mail: send_email ? 1 : 0 });
+    assert.match((requests[2] as any).headers["content-type"], /^application\/vnd\.return_shipment\+json/);
+    assert.deepEqual(requests[2].body, { data: { return_shipments: [{ parent: 42, reference_identifier: "TEST-001-R", carrier: 1,
+      name: "Test", email: "test@example.invalid", options: { package_type: 1 } }] } });
+    assert.deepEqual(log, []);
+  }
+  // Alleen een teruggegeven referentie geldt als bevestigd
+  const confirmed = make(sent, { data: { ids: [{ id: 43, reference_identifier: "TEST-001-R" }] } });
+  assert.equal((await createReturn(args, confirmed.ctx)).reference_confirmed, true);
+  const none = make(sent);
+  for (const bad of [{ confirm_costs: undefined }, { confirm_costs: "true" }, { send_email: undefined }, { send_email: 1 }, { email: "" }, { email: "geen adres" },
+    { name: " " }, { name: "x".repeat(41) }, { name: "a\nb" }, { reference_identifier: ref }, { reference_identifier: "" }, { original_reference_identifier: undefined }]) {
+    await fails(createReturn({ ...args, ...bad }, none.ctx), "invalid_input");
+  }
+  assert.equal(none.requests.length, 0);
+  for (const change of [{ status: 1 }, { status: 30 }, { reference_identifier: "OTHER" }, { carrier_id: 3, options: { package_type: 5 } }, { options: { package_type: 2 } }, { secondary_shipments: [{}] }]) {
+    const fake = make({ ...sent, ...change });
+    await fails(createReturn(args, fake.ctx), "conflict");
+    assert.equal(fake.requests.length, 1);
+  }
+  const twice = make(sent, undefined, [{ ...shipment, id: 43 }]);
+  await fails(createReturn(args, twice.ctx), "conflict");
+  assert.equal(twice.requests.length, 2);
+  for (const answer of [{ __status: 503, message: "private" }, {}, { data: { ids: [] } }, { data: { ids: [{ id: 42, reference_identifier: null }] } }, { data: { ids: [{ id: 43, reference_identifier: "OTHER" }] } }]) {
+    const fake = make(sent, answer);
+    await fails(createReturn(args, fake.ctx), "conflict", /Do not retry\. Check the reference_identifier of this call/);
+    assert.equal(fake.requests.length, 3);
+  }
+  await fails(createReturn(args, make(sent, { __status: 422, message: "private" }).ctx), "invalid_input", /^MyParcel rejected the shipment details\.$/);
+  // Daarna haalt book_package het label van de retour op, met het nummer en de referentie van de retour
+  const label43 = makeCtx({ routes: { "GET /shipments/43": found([{ ...draft, id: 43, reference_identifier: "TEST-001-R" }]), "GET /shipment_labels/43": pdf } });
+  assert.equal((await bookPackage({ shipment_id: 43, reference_identifier: "TEST-001-R", confirm_costs: true }, label43.ctx)).shipment_id, 43);
+  assert.equal(manifest.scripts.find((t: any) => t.name === "create_return").idempotent, false);
 }

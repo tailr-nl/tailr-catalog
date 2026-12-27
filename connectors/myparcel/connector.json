@@ -1,12 +1,18 @@
 {
   "$schema": "../../schemas/connector.json",
+  "presentation": {
+    "whatsNew": {
+      "en": "An app can create a PostNL return for an existing shipment, and choose whether MyParcel emails the customer.",
+      "nl": "Een app kan een PostNL-retour maken bij een bestaande zending, en kiest of MyParcel de klant mailt."
+    }
+  },
   "id": "myparcel",
   "name": "MyParcel",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "maturity": "beta",
   "description": {
-    "en": "Look up shipments, retrieve existing PostNL A6 labels and prepare packages and CheapCargo pallets for an authorised app.",
-    "nl": "Bekijk zendingen, haal bestaande PostNL-labels op A6 op en bereid pakketten en CheapCargo-pallets voor via een bevoegde app."
+    "en": "Look up shipments, retrieve existing PostNL A6 labels and prepare packages, returns and CheapCargo pallets for an authorised app.",
+    "nl": "Bekijk zendingen, haal bestaande PostNL-labels op A6 op en bereid pakketten, retouren en CheapCargo-pallets voor via een bevoegde app."
   },
   "homepage": "https://developer.myparcel.nl/api-reference/",
   "category": "Shipping",
@@ -609,6 +615,87 @@
       },
       "limits": {
         "maxCalls": 2,
+        "timeoutSeconds": 30
+      },
+      "idempotent": false
+    },
+    {
+      "name": "create_return",
+      "title": {
+        "nl": "Retourzending aanmaken",
+        "en": "Create return shipment"
+      },
+      "summary": {
+        "nl": "Maak na bevestiging één PostNL-retour bij een bestaande zending. MyParcel kan kosten rekenen en mailt de klant als je dat kiest.",
+        "en": "After confirmation, create one PostNL return for an existing shipment. MyParcel can charge for it and emails the customer if you choose so."
+      },
+      "description": "Create one PostNL return shipment for an existing, registered PostNL package. With send_email true MyParcel emails the customer about the return; that email cannot be recalled. MyParcel can charge for the return. Returns the return shipment ID, no label. reference_confirmed false: MyParcel created the return but did not confirm your reference, so keep the ID; a lookup by reference may not find it. Check MyParcel after any uncertain result; never retry.",
+      "version": "0.1.0",
+      "level": "write",
+      "audience": "api",
+      "confirmationRequired": "ai",
+      "file": "tools/create_return.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/shipments/*"
+        },
+        {
+          "method": "GET",
+          "path": "/shipments"
+        },
+        {
+          "method": "POST",
+          "path": "/shipments"
+        }
+      ],
+      "params": {
+        "shipment_id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "MyParcel shipment ID of the original shipment to the customer."
+        },
+        "original_reference_identifier": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Reference of the original shipment. Must match, so the return belongs to the right order."
+        },
+        "reference_identifier": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "New unique opaque reference for the return itself, different from the original. Use the same value to investigate a timeout. No personal data."
+        },
+        "name": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Customer name for the return, at most 40 characters."
+        },
+        "email": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Customer email address. MyParcel requires it, also without an email."
+        },
+        "send_email": {
+          "in": "body",
+          "type": "boolean",
+          "required": true,
+          "description": "true: MyParcel emails the customer about the return. false: no email; fetch the label with book_package."
+        },
+        "confirm_costs": {
+          "in": "body",
+          "type": "boolean",
+          "required": true,
+          "description": "Must be true: MyParcel can charge for the return."
+        }
+      },
+      "limits": {
+        "maxCalls": 3,
         "timeoutSeconds": 30
       },
       "idempotent": false
