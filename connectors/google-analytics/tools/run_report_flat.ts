@@ -30,6 +30,8 @@ const BODY_KEYS = [
   "currencyCode",
   "returnPropertyQuota",
 ] as const;
+// Eigen dimensies die naar hun naam één persoon aanwijzen; dezelfde woorden als in het patroon bij dimensions in connector.json
+const IDENTIFIES = /^custom\w+:.*((user|customer|client|klant|member|visitor|account|login|person|contact|subscriber|crm|first|last|full)[_-]?(id|nr|number|nummer|name|naam|key|hash)|mail([_-]?address)?|(phone|telefoon)([_-]?(nr|number|nummer))?)([_-]?hash)?$|^custom\w+:(.*[_-])?uid$/i;
 const INTEGER_TYPES = new Set(["TYPE_INTEGER"]);
 
 function propertyOf(args: Row, ctx: any): string {
@@ -44,6 +46,26 @@ function propertyOf(args: Row, ctx: any): string {
 
 function nonEmptyList(value: unknown, name: string, ctx: any): void {
   if (!Array.isArray(value) || value.length === 0) ctx.fail("invalid_input", `${name} must be a non-empty list, e.g. ${name === "dateRanges" ? '[{"startDate":"28daysAgo","endDate":"yesterday"}]' : '[{"name":"sessions"}]'}`);
+}
+
+/** Ook in een filter, vergelijking of samengestelde dimensie: overal waar een dimensie bij naam staat. */
+function identifyingName(value: unknown): string | undefined {
+  if (Array.isArray(value)) {
+    for (const v of value) {
+      const found = identifyingName(v);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  if (!value || typeof value !== "object") return undefined;
+  for (const [key, v] of Object.entries(value as Row)) {
+    const names = /^(name|field_?name|dimension_?names?)$/i.test(key) ? (Array.isArray(v) ? v : [v]) : [];
+    const hit = names.find((n) => typeof n === "string" && IDENTIFIES.test(n.trim()));
+    if (hit) return hit as string;
+    const found = identifyingName(v);
+    if (found) return found;
+  }
+  return undefined;
 }
 
 function metricNumber(value: unknown, type: string | undefined): unknown {
@@ -94,6 +116,9 @@ export default async function runReportFlat(args: Row, ctx: any) {
     const v = args[key];
     if (v !== undefined && v !== null && v !== "") body[key] = v;
   }
+
+  const identifying = identifyingName([body.dimensions, body.dimensionFilter, body.comparisons, body.orderBys]);
+  if (identifying) ctx.fail("invalid_input", `The custom dimension ${identifying} points at one person and cannot be used in this report. Use a dimension that describes a group.`);
 
   let data: any;
   try {

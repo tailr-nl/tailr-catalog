@@ -11,7 +11,8 @@ export type Row = Record<string, any>;
 export const MAX_WORDS = 10;
 export const MAX_CHARS = 80;
 // Een zoekoperator maakt een SERP-opvraging vijf keer zo duur; het zijn ook geen gewone zoekwoorden.
-const OPERATOR = /(^|\s)(allinanchor|allintext|allintitle|allinurl|cache|define|filetype|id|inanchor|info|intext|intitle|inurl|link|site):/i;
+// Overal in de tekst, ook midden in een woord: DataForSEO zegt niet dat de operator los moet staan.
+const OPERATOR = /(allinanchor|allintext|allintitle|allinurl|cache|define|filetype|id|inanchor|info|intext|intitle|inurl|link|site)\s*[:：]/i;
 
 /** Zoekwoord zoals DataForSEO het teruggeeft: kleine letters, enkele spaties. */
 export function normal(value: unknown): string {

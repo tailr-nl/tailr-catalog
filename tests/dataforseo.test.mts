@@ -154,6 +154,7 @@ for (const [fn, args] of [
   [volume, { keywords: [5], ...NL }],
   [volume, { keywords: ["a"], ...NL, history_months: 48 }],
   [top, { keyword: "site:example.com stoel", ...NL }],
+  ...['"site:example.com"', "(intitle:stoel)", "-site:example.com", "stoel|inurl:x", "website:x", "SITE : x", "site：x"].map((keyword) => [top, { keyword, ...NL }]),
   [top, { keyword: "a", location_code: 2528 }],
   [top, { keyword: "a", language_code: "nl" }],
   [top, { keyword: "a", ...NL, depth: 200 }],
@@ -166,6 +167,9 @@ for (const [fn, args] of [
   await fails(fn(args, ctx), "invalid_input");
   assert.equal(requests.length, 0);
 }
+
+// Een dubbele punt zonder zoekoperator mag gewoon.
+await run(top, { keyword: "kast 2:1 schaal", ...NL }, SERP, answer([{ items: [] }]));
 
 // Alles wat geld kost is nooit leesniveau, wordt nooit herhaald en doet één verzoek.
 {

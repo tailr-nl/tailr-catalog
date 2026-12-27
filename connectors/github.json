@@ -27,14 +27,14 @@
       }
     ],
     "whatsNew": {
-      "en": "The AI now asks you to confirm in Tailr Core before it changes a file, creates or updates an issue, or places a comment. Commits can be filtered by GitHub username, no longer by email address.",
-      "nl": "De AI vraagt nu bevestiging in Tailr Core voordat hij een bestand wijzigt, een issue maakt of bijwerkt, of een reactie plaatst. Commits filter je op GitHub-gebruikersnaam, niet meer op e-mailadres."
+      "en": "Commits now show the GitHub username of the author instead of the name. Reading a file no longer returns a download address; the contents are in the answer. A saved file is always committed as the account of the token.",
+      "nl": "Commits tonen nu de GitHub-gebruikersnaam van de maker in plaats van de naam. Een bestand lezen geeft geen downloadadres meer; de inhoud staat in het antwoord. Een opgeslagen bestand komt altijd op naam van het account van het token."
     }
   },
   "$schema": "../schemas/connector.json",
   "id": "github",
   "name": "GitHub",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": {
     "en": "Repositories, files, issues and pull requests on GitHub.",
     "nl": "Repositories, bestanden, issues en pull requests op GitHub."
@@ -185,7 +185,7 @@
         "nl": "Recente wijzigingen in een repository.",
         "en": "Recent changes in a repository."
       },
-      "description": "Recente commits van een repository, optioneel per branch, pad of periode.",
+      "description": "Recente commits van een repository, optioneel per branch, pad of periode. author is de GitHub-gebruikersnaam (null als de commit niet aan een GitHub-account hangt).",
       "level": "read",
       "method": "GET",
       "path": "/repos/{owner}/{repo}/commits",
@@ -271,7 +271,7 @@
         "select": {
           "sha": "sha",
           "message": "commit.message",
-          "author": "commit.author.name",
+          "author": "author.login",
           "date": "commit.author.date"
         },
         "onError": "fail"
@@ -320,6 +320,13 @@
           "description": "The name of the commit/branch/tag. Default: the repository’s default branch.",
           "apiName": "ref"
         }
+      },
+      "transform": {
+        "exclude": [
+          "download_url",
+          "entries.download_url"
+        ],
+        "onError": "fail"
       }
     },
     {
@@ -332,7 +339,7 @@
         "nl": "Maakt of wijzigt een bestand in een repository.",
         "en": "Creates or changes a file in a repository."
       },
-      "description": "Maakt of wijzigt een bestand in een repository met een commit. Bij wijzigen is de sha van het huidige bestand nodig.",
+      "description": "Maakt of wijzigt een bestand in een repository met een commit. Bij wijzigen is de sha van het huidige bestand nodig. De commit komt op naam van het account van het token.",
       "level": "write",
       "confirmationRequired": "ai",
       "method": "PUT",
@@ -386,20 +393,6 @@
           "required": false,
           "description": "The branch name. Default: the repository’s default branch.",
           "apiName": "branch"
-        },
-        "committer": {
-          "in": "body",
-          "type": "object",
-          "required": false,
-          "description": "The person that committed the file. Default: the authenticated user.",
-          "apiName": "committer"
-        },
-        "author": {
-          "in": "body",
-          "type": "object",
-          "required": false,
-          "description": "The author of the file. Default: The `committer` or the authenticated user if you omit `committer`.",
-          "apiName": "author"
         }
       },
       "transform": {

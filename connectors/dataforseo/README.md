@@ -45,7 +45,7 @@ De connector stuurt `resolve_goto_urls` bewust niet mee. Die optie van DataForSE
 
 ## Limieten
 
-Zoekvolume uit Google Ads mag 12 keer per minuut per account; de connector houdt dat aan voor alle functies. Per aanroep gaat er precies één verzoek naar DataForSEO. Zoekoperatoren zoals `site:` worden geweigerd, omdat DataForSEO daar een hogere prijs voor rekent. `resolve_poisoned_results` staat bewust uit: die optie kost een extra pagina.
+Zoekvolume uit Google Ads mag 12 keer per minuut per account; de connector houdt dat aan voor alle functies. Per aanroep gaat er precies één verzoek naar DataForSEO. Zoekoperatoren zoals `site:` worden geweigerd, waar ze ook in het zoekwoord staan (dus ook `"site:` en `website:`), omdat DataForSEO daar een hogere prijs voor rekent. `resolve_poisoned_results` staat bewust uit: die optie kost een extra pagina.
 
 ## Wat de code mag (manifest)
 

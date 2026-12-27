@@ -35,14 +35,14 @@
       }
     ],
     "whatsNew": {
-      "en": "New: search volumes, keyword suggestions, Google top 10 and competitor keywords from DataForSEO, paid per request.",
-      "nl": "Nieuw: zoekvolumes, zoekwoordsuggesties, de top 10 van Google en zoekwoorden van concurrenten uit DataForSEO, betaald per opvraging."
+      "en": "Search operators such as site: are now recognised anywhere in a keyword, also after a quote, bracket or minus sign.",
+      "nl": "Zoekoperatoren zoals site: worden nu overal in een zoekwoord herkend, ook na een aanhalingsteken, haakje of minteken."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "dataforseo",
   "name": "DataForSEO",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "maturity": "beta",
   "description": {
     "en": "DataForSEO (API v3): monthly search volumes with history, keyword suggestions, Google results per country and keywords competitors rank for. Paid per request, no subscription.",

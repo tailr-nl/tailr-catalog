@@ -28,14 +28,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Google Merchant Center: products and their status, disapprovals with reasons, a summary per status, and clicks and impressions from the free listings.",
-      "nl": "Google Merchant Center: producten en hun status, afkeuringen met reden, een samenvatting per status, en klikken en vertoningen uit de gratis vermeldingen."
+      "en": "Shipping settings now return a fixed set of fields for carrier rates: name, carrier, service and adjustments.",
+      "nl": "Verzendinstellingen geven nu een vaste set velden bij vervoerderstarieven: naam, vervoerder, dienst en aanpassingen."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "google-merchant-center",
   "name": "Google Merchant Center",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "maturity": "beta",
   "description": {
     "en": "Google Merchant Center (Merchant API v1), read only: products with their status per destination, disapprovals with the reason and fix, a summary per status and country, and clicks and impressions from the free listings per product or per day.",
