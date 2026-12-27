@@ -26,15 +26,15 @@
       }
     ],
     "whatsNew": {
-      "en": "Turning on webhooks creates the webhook at Mollie only on the address that Tailr Core is registering at that moment. Changing a webhook no longer changes its address. Use the Mollie dashboard for a webhook to another address. The steps for setting up the connection are now available in English and Dutch.",
-      "nl": "Bij het aanzetten van webhooks maakt de connector de webhook bij Mollie alleen op het adres dat Tailr Core op dat moment aanmeldt. Een webhook wijzigen verandert het adres niet meer. Een webhook naar een ander adres regel je in het Mollie-dashboard. De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels."
+      "en": "Turning on webhooks creates the webhook at Mollie only on the address that Tailr Core is registering at that moment. Changing a webhook no longer changes its address. Use the Mollie dashboard for a webhook to another address. The steps for setting up the connection are now available in English and Dutch. For a checkout session, the callback address in the shipping options is now marked as secret too.",
+      "nl": "Bij het aanzetten van webhooks maakt de connector de webhook bij Mollie alleen op het adres dat Tailr Core op dat moment aanmeldt. Een webhook wijzigen verandert het adres niet meer. Een webhook naar een ander adres regel je in het Mollie-dashboard. De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels. Bij een checkoutsessie is het callbackadres in de verzendopties nu ook als geheim gemarkeerd."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "mollie",
   "name": "Mollie",
-  "version": "4.5.0",
-  "minCore": "0.4.13",
+  "version": "4.6.0",
+  "minCore": "0.4.14",
   "description": {
     "en": "Payments, refunds, customers, mandates, subscriptions, payment links, invoices, settlements and balances from Mollie. Personal data uses pseudonyms by default; selected names can be shared under your administrator policy.",
     "nl": "Betalingen, terugbetalingen, klanten, machtigingen, abonnementen, betaallinks, facturen, uitbetalingen en saldi uit Mollie. Persoonsgegevens krijgen standaard schuilnamen; bepaalde namen kunnen volgens het beheerbeleid gedeeld worden."
@@ -5008,7 +5008,15 @@
           "type": "object",
           "required": false,
           "description": "Verzendopties: options met amount, description en reference, en eventueel een callbackUrl.",
-          "apiName": "shipping"
+          "apiName": "shipping",
+          "schema": {
+            "properties": {
+              "callbackUrl": {
+                "type": "string",
+                "secret": true
+              }
+            }
+          }
         },
         "customerId": {
           "in": "body",

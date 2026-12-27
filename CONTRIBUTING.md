@@ -8,6 +8,7 @@ Thanks for helping. Connectors, plugins and translations are all welcome.
 4. **Test it** in your own Tailr Core: add your fork as a source in *Settings → Sources* (*Add connector source*, or *Add plugin source*, which goes through the Danger zone with an authenticator app), install it from *Connections → Available* or *Plugins → Available* and try it.
 5. **Bump the version** of what you changed, and the version in `connectors/index.json` for a connector.
 6. **Set `minCore`** (for example `"minCore": "0.5.0"`) when a connector uses something an older Tailr Core does not know. A Tailr Core that is too old then lists the connector with the reason, and does not connect it or update to it; existing connections keep their version. Versions up to 0.4.9 do not know `minCore` yet and ignore it.
+   For example, `"secret": true` on a field inside the `schema` of a parameter (such as `shipping.callbackUrl`) needs `"minCore": "0.4.14"`; on a whole parameter it does not.
 7. **Open a pull request** with what it does, how you tested it, and which systems or versions it supports.
 
 **Rules**

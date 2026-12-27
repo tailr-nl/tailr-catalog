@@ -318,5 +318,15 @@ for (const tool of [...connector.tools, ...connector.scripts] as any[]) {
   if (tool.level === "read") continue;
   for (const [name, param] of Object.entries<any>(tool.params ?? {})) {
     if (/^(webhookUrl|cardToken|applePayPaymentToken|googlePayPaymentToken)$/.test(name) || (name === "url" && /webhook/.test(tool.name))) assert.equal(param.secret, true, `${tool.name}.${name}`);
+    // Ook binnen een object of lijst, tenzij de hele parameter al geheim is
+    if (param.secret) continue;
+    const nested = (schema: any, path: string): void => {
+      for (const [field, part] of Object.entries<any>(schema?.properties ?? {})) {
+        if (/^(webhookUrl|callbackUrl)$/.test(field)) assert.equal(part.secret, true, `${path}.${field}`);
+        nested(part, `${path}.${field}`);
+      }
+      if (schema?.items) nested(schema.items, path);
+    };
+    nested(param.schema, `${tool.name}.${name}`);
   }
 }

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Tailr Core connector",
   "description": "connector.json of a Tailr Core connector (or a single connector JSON file). See docs/koppelingen-maken.md.",
-  "x-tailr-version": "0.4.12",
+  "x-tailr-version": "0.4.13",
   "oneOf": [
     {
       "type": "object",
@@ -1201,7 +1201,7 @@
       "additionalProperties": {}
     },
     "__schema101": {
-      "description": "true = the value is a secret, such as a token or an address that contains one. Tailr Core keeps it out of the log, the audit log, plugins and error messages, and only records that it was given. Set it to false to silence the advice of tailr check.",
+      "description": "true = the value is a secret, such as a token or an address that contains one. Tailr Core keeps it out of the log, the audit log, plugins and error messages, and only records that it was given. Set it to false to silence the advice of tailr check. A field inside an object or list can have it too, in schema (reachable through properties and items).",
       "$ref": "#/$defs/__schema102"
     },
     "__schema102": {
