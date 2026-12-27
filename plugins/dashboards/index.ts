@@ -34,6 +34,9 @@ const DEFAULTS: Config = { maxKb: 200, libraries: ["chartjs"], readOnly: true };
 const FIELDS = ["maxKb", "libraries", "readOnly"] as const;
 const HARD_MAX_KB = 2048;
 const MAX_USES = 40;
+/** Per gebruiker, en versies per dashboard. Alleen voor opslaan: wat er al staat, blijft staan en werken. */
+const MAX_DASHBOARDS = 50;
+const MAX_VERSIONS = 100;
 const NAME = /^[a-z0-9][a-z0-9-]{0,47}$/;
 const QUALIFIED = /^[a-z0-9][a-z0-9_-]*__[a-z0-9][a-z0-9_.-]*$/i;
 
@@ -101,6 +104,11 @@ export function register(api: PluginApi) {
   "Restore version {n}?": "Versie {n} terugzetten?",
   "This version becomes the active version of {name}.": "Deze versie wordt de actieve versie van {name}.",
   "Dashboard deleted": "Dashboard verwijderd",
+  "Delete old versions": "Oude versies verwijderen",
+  "Delete the old versions of {name}?": "Oude versies van {name} verwijderen?",
+  "The active version, the newest version and a version awaiting confirmation are kept. You cannot restore the others afterwards.": "De actieve versie, de nieuwste versie en een versie die op bevestiging wacht, blijven bewaard. De andere kun je daarna niet meer terugzetten.",
+  "Old versions deleted": "Oude versies verwijderd",
+  "This app or AI tool may not read your dashboards": "Deze app of AI-tool mag je dashboards niet lezen",
   "Maximum {n} kB per dashboard.": "Maximaal {n} kB per dashboard.",
   "No dashboards yet": "Nog geen dashboards",
   "About this dashboard": "Over dit dashboard",
@@ -382,6 +390,13 @@ export function register(api: PluginApi) {
         throw api.tools.error("invalid_input", `These tools cannot be used: ${text}. Use tools from your own list.`);
       }
 
+      const existing = itemByName(ctx.principal.id, name);
+      const count = (sql: string, id: string) => api.db.get<{ n: number }>(sql, id)?.n ?? 0;
+      if (!existing && count("SELECT COUNT(*) AS n FROM tp_dashboards_items WHERE owner_id = ?", ctx.principal.id) >= MAX_DASHBOARDS)
+        throw api.tools.error("conflict", `The user already has ${MAX_DASHBOARDS} dashboards, the maximum. Nothing was saved. Save under the name of an existing dashboard, or ask the user to delete one first: ${api.publicUrl}/p/dashboards`);
+      if (existing && count("SELECT COUNT(*) AS n FROM tp_dashboards_versions WHERE dashboard_id = ?", existing.id) >= MAX_VERSIONS)
+        throw api.tools.error("conflict", `Dashboard ${name} already has ${MAX_VERSIONS} versions, the maximum. Nothing was saved. Ask the user to choose Delete old versions in the menu of this dashboard first: ${api.publicUrl}/p/dashboards`);
+
       const at = now();
       const saved = api.db.tx(() => {
         let row = itemByName(ctx.principal.id, name);
@@ -462,13 +477,17 @@ export function register(api: PluginApi) {
     };
     /** Bevestigen, aanzetten, verwijderen: alleen de mens zelf, in de beheeromgeving */
     const sessionOnly = (c: C) => c.get("principal").via === "session";
+    /** Lezen: de mens zelf altijd; een app, AI-tool of identiteit alleen wat hij ook met de functie zelf mag. */
+    const mayRead = async (c: C, tool: "list" | "get") =>
+      sessionOnly(c) || (await api.tools.available(c.get("principal").id)).some((t) => t.qualifiedName === `dashboards__${tool}`);
+    const readDenied = { error: "This app or AI tool may not read your dashboards" };
 
     // Voor het scherm: de grenzen, en voor een beheerder de tellerregel (dashboards · medewerkers · te
     // bevestigen; later op een Log-tabblad van de kern, tailr-core #298)
     r.get("/config", (c) => {
       const cfg = config();
       const p = c.get("principal");
-      const stats = p.isAdmin
+      const stats = p.isAdmin && sessionOnly(c)
         ? api.db.get<{ items: number; owners: number; pending: number }>(
             "SELECT (SELECT COUNT(*) FROM tp_dashboards_items) AS items, (SELECT COUNT(DISTINCT owner_id) FROM tp_dashboards_items) AS owners, (SELECT COUNT(*) FROM tp_dashboards_versions WHERE status = 'pending') AS pending",
           ) ?? null
@@ -479,6 +498,7 @@ export function register(api: PluginApi) {
     r.get("/dashboards", async (c) => {
       const p = user(c);
       if (!p) return c.json({ error: "Users only" }, 403);
+      if (!(await mayRead(c, "list"))) return c.json(readDenied, 403);
       const available = new Map((await api.tools.available(p.id)).map((tool) => [tool.qualifiedName, tool]));
       return c.json(api.db.all<ItemRow>("SELECT * FROM tp_dashboards_items WHERE owner_id = ? ORDER BY updated_at DESC", p.id).map((row) => {
         const item = describeItem(row);
@@ -486,8 +506,9 @@ export function register(api: PluginApi) {
       }));
     });
 
-    r.get("/dashboards/:id", (c) => {
+    r.get("/dashboards/:id", async (c) => {
       const p = user(c);
+      if (p && !(await mayRead(c, "list"))) return c.json(readDenied, 403);
       const row = item(c.req.param("id"));
       if (!p || !canView(row, p.id)) return c.json({ error: "Dashboard not found" }, 404);
       return c.json(describeItem(row));
@@ -496,6 +517,7 @@ export function register(api: PluginApi) {
     // Een versie bekijken (ook te bevestigen): de HTML en per functie of hij mag
     r.get("/dashboards/:id/versions/:v", async (c) => {
       const p = user(c);
+      if (p && !(await mayRead(c, "get"))) return c.json(readDenied, 403);
       const row = item(c.req.param("id"));
       if (!p || !canView(row, p.id)) return c.json({ error: "Dashboard not found" }, 404);
       const cfg = config();
@@ -562,6 +584,21 @@ export function register(api: PluginApi) {
       return c.json(describeItem(item(row.id)!));
     });
 
+    // Oude versies opruimen. De nieuwste blijft: zo loopt de nummering door en houdt dashboards__get iets om te geven.
+    r.delete("/dashboards/:id/versions", (c) => {
+      const p = user(c);
+      const row = item(c.req.param("id"));
+      if (!p || !canView(row, p.id)) return c.json({ error: "Dashboard not found" }, 404);
+      if (!sessionOnly(c)) return c.json({ error: "This action is only available in Tailr Core" }, 403);
+      api.db.run(
+        `DELETE FROM tp_dashboards_versions WHERE dashboard_id = ? AND status <> 'pending' AND version <> COALESCE(?, -1)
+           AND version < (SELECT MAX(version) FROM tp_dashboards_versions WHERE dashboard_id = ?)`,
+        row.id, row.active_version, row.id,
+      );
+      api.log.info(`${p.name} deleted the old versions of dashboard ${row.name}`);
+      return c.json(describeItem(row));
+    });
+
     r.delete("/dashboards/:id", (c) => {
       const p = user(c);
       const row = item(c.req.param("id"));
@@ -578,6 +615,7 @@ export function register(api: PluginApi) {
     /** Wat het scherm nodig heeft om het actieve dashboard te tonen. */
     r.get("/dashboards/:id/frame", async (c) => {
       const p = user(c);
+      if (p && !(await mayRead(c, "get"))) return c.json(readDenied, 403);
       const row = item(c.req.param("id"));
       if (!p || !canView(row, p.id)) return c.json({ error: "Dashboard not found" }, 404);
       const cfg = config();

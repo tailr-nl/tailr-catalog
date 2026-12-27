@@ -6,13 +6,13 @@
       "nl": "Bepaal onder AI-tools toestaan welke AI-tools en apps mogen verbinden, en stel de standaard voor nieuwe clients in bij de instellingen van de plugin."
     },
     "whatsNew": {
-      "en": "You can now manage which AI clients may connect.",
-      "nl": "Je kunt nu beheren welke AI-clients mogen verbinden."
+      "en": "The approval card shows the full redirect addresses. Your choice applies to the details you saw: if the name, redirect or registration of an AI tool changes, you choose again. AI tools you already allowed keep working.",
+      "nl": "De kaart bij Te bevestigen toont de volledige redirects. Je keuze geldt voor de gegevens die je zag: verandert de naam, redirect of aanmelding van een AI-tool, dan kies je opnieuw. AI-tools die je al toestond, blijven werken."
     }
   },
   "$schema": "../../schemas/plugin.json",
   "id": "ai-clients",
-  "version": "1.5.3",
+  "version": "1.6.0",
   "api": "1.8",
   "title": {
     "en": "Allow AI tools and apps",

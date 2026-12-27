@@ -50,6 +50,8 @@
     document.getElementById("step-3").innerHTML = rich("If someone connects with a personal account, the consent screen tells them that the AI tool is waiting for approval. The client is listed under {pending}: confirming allows it, rejecting blocks it. You can also choose above.", { pending: `<a href="/pending" target="_top">${esc(t("To confirm"))}</a>` });
     document.getElementById("testing").innerHTML = rich("To test whether a personal account gets its own client, see {file}. Look at the registration (CIMD URL or DCR), the redirect and the number of users per client.", { file: "<code>docs/ai-clients-test.md</code>" });
     let data;
+    // De keuze geldt voor de gegevens die nu op het scherm staan
+    const revisionOf = (id) => data.clients.find((c) => c.clientId === id)?.revision;
     // Hoe de client is aangemeld (#118). Bij CIMD is de client-id de URL van het metadata-document.
     const registration = (c) => {
       const kind = t({ cimd: "CIMD (the client ID is a URL)", dcr: "registered dynamically (DCR)", app: "own app" }[c.registration] ?? "not in the database");
@@ -78,7 +80,7 @@
             <div class="small muted">${registration(c)} · ${esc(t("registered {date}", { date: when(c.createdAt) }))}${c.disabled ? ` · ${esc(t("turned off"))}` : ""} · ${esc(c.users.length === 1 ? t("1 user") : t("{n} users", { n: c.users.length }))}</div>
             <div class="small muted">Redirect: ${c.redirectUris.length ? c.redirectUris.map((u) => `<code>${esc(u)}</code>`).join(", ") : esc(t("none"))}</div>
             ${c.softwareId || c.softwareVersion ? `<div class="small muted">Software: ${esc([c.softwareId, c.softwareVersion].filter(Boolean).join(" "))}</div>` : ""}
-            <div class="small muted">${esc(t("Client ID"))}: <code>${esc(c.clientId)}</code></div>${quick}</td>
+            <div class="small muted">${esc(t("Client ID"))}: <code>${esc(c.clientId)}</code></div>${c.changed ? `<div class="small"><strong>${esc(t("The name, redirect or registration changed after you allowed this client. Check it and choose again."))}</strong></div>` : ""}${quick}</td>
           <td class="small">${users}</td>
           <td><select class="select-sm" data-client="${esc(c.clientId)}" aria-label="${esc(t("Choice for {name}", { name: c.name ?? t("client without a name") }))}">
             <option value="" ${!c.choice ? "selected" : ""}>${standard}</option>
@@ -93,10 +95,10 @@
       if (!btn) return;
       btn.disabled = true;
       try {
-        await call(`${base}/clients/${encodeURIComponent(btn.dataset.id)}`, { method: "PUT", body: { choice: btn.dataset.quick } });
+        await call(`${base}/clients/${encodeURIComponent(btn.dataset.id)}`, { method: "PUT", body: { choice: btn.dataset.quick, revision: revisionOf(btn.dataset.id) } });
         toast("success", t(btn.dataset.quick === "allow" ? "Allowed" : "Blocked"));
         load();
-      } catch (err) { toast("error", t(err.message)); btn.disabled = false; }
+      } catch (err) { toast("error", t(err.message)); load(); }
     });
 
     // Een eigen keuze per client geldt meteen (net als de knoppen bij een wachtende client)
@@ -105,10 +107,10 @@
       if (!sel) return;
       sel.disabled = true;
       try {
-        await call(`${base}/clients/${encodeURIComponent(sel.dataset.client)}`, { method: "PUT", body: { choice: sel.value || null } });
+        await call(`${base}/clients/${encodeURIComponent(sel.dataset.client)}`, { method: "PUT", body: { choice: sel.value || null, revision: revisionOf(sel.dataset.client) } });
         toast("success", t(sel.value === "allow" ? "Allowed" : sel.value === "block" ? "Blocked" : "Follows the default"));
         load();
-      } catch (err) { toast("error", t(err.message)); sel.disabled = false; }
+      } catch (err) { toast("error", t(err.message)); load(); }
     });
 
     load().catch((err) => toast("error", t(err.message)));
