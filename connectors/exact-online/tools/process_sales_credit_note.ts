@@ -1,5 +1,5 @@
 import { Decimal } from "@tailr/connector";
-import { sum } from "./lib/exact";
+import { money, sum } from "./lib/exact";
 import { checkRoom, creditRoom, remarkFor } from "./lib/credit";
 import { ARG_KEYS, processDraft, type ProcessArgs } from "./lib/process";
 import { sameGuid } from "./lib/shop";
@@ -34,7 +34,7 @@ export default async function processSalesCreditNote(args: Args, ctx: any) {
         if (header.Currency !== room.invoice.Currency) ctx.fail("conflict", `invoice: invoice ${n} is in another currency than this credit note; ${no}`);
         // Een korting of toeslag op de hele creditnota zit niet in de regels, en telt dan niet mee in de grenzen
         const net = sum(lines.map((l) => new Decimal(String(l.AmountFC ?? 0))));
-        if (header.AmountFCExclVat === null || header.AmountFCExclVat === undefined || !net.eq(String(header.AmountFCExclVat))) ctx.fail("conflict", `total: the total excl. VAT of this credit note is not the sum of its lines; ${no}`);
+        if (header.AmountFCExclVat === null || header.AmountFCExclVat === undefined || money(net) !== money(new Decimal(String(header.AmountFCExclVat)))) ctx.fail("conflict", `total: the total excl. VAT of this credit note is not the sum of its lines; ${no}`);
         checkRoom(ctx, room, lines);
       };
     },

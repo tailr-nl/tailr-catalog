@@ -80,8 +80,8 @@ function tally(ctx: any, n: number, lines: Row[]) {
   let count = 0;
   for (const l of lines) {
     const empty = l.AmountFC === null || l.AmountFC === undefined || l.AmountFC === "";
-    // Een tekstregel zonder aantal en bedrag crediteert niets
-    if (empty && !Number(l.Quantity ?? 0)) continue;
+    // Een tekstregel zonder aantal en bedrag (leeg of 0) crediteert niets
+    if (!Number(l.Quantity ?? 0) && !Number(l.AmountFC ?? 0)) continue;
     if (empty) ctx.fail("source_error", `A credit note for invoice ${n} has a line without an amount; handle this credit note in Exact`);
     const k = itemKey(l);
     const amount = new Decimal(String(l.AmountFC)).neg();

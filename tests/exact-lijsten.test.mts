@@ -398,3 +398,87 @@ for (const [name, args] of [
   const lost = await run(["Eerste", "Eerste", "[2026-12-14 Tailr] Project X"]);
   assert.equal((await lost.result).verified, false);
 }
+
+// De hele keten: een deel crediteren, het concept lezen zoals de gebruiker het ziet, en precies dat verwerken
+{
+  const [create, get, process] = [await load("create_sales_credit_note_draft"), await load("get_sales_invoice"), await load("process_sales_credit_note")];
+  const id = (n: number) => `ABCDEF00-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`;
+  const cent = (n: number) => Math.sign(n) * Math.round(Math.abs(n) * 100 + 1e-6) / 100;
+  /** Een kleine administratie: onthoudt concepten en rekent de regels uit. `exactLine`: hoe Exact het bedrag van een regel teruggeeft. */
+  const books = (invoiceLines: any[], exactLine = cent) => {
+    const total = (ls: any[], k: string) => cent(ls.reduce((t, x) => t + (x[k] ?? 0), 0));
+    const head = (h: any, ls: any[]) => ({ ...h, AmountFCExclVat: total(ls, "AmountFC"), VATAmountFC: total(ls, "VATAmountFC"), AmountFC: cent(total(ls, "AmountFC") + total(ls, "VATAmountFC")) });
+    const lines: Record<string, any[]> = { [id(0)]: invoiceLines };
+    const heads: any[] = [head({ ...invoice, InvoiceID: id(0), Remarks: null, Description: "Uren", InvoiceTo: guid(2).toUpperCase(), OrderedBy: guid(2).toUpperCase() }, invoiceLines)];
+    const m = exact("results"), request = m.ctx.request;
+    m.ctx.request = async (q: any) => {
+      const f = String(q.query?.$filter), answer = (results: any[]) => ({ status: 200, headers: {}, data: { d: { results: structuredClone(results) } } });
+      if (q.path.endsWith("/PrintedSalesInvoices")) {
+        const h = heads.find((x) => x.InvoiceID.toLowerCase() === q.body.InvoiceID);
+        Object.assign(h, { Status: 50, InvoiceNumber: 800 + heads.indexOf(h) });
+        return answer([]);
+      }
+      if (q.method === "POST") {
+        const { SalesInvoiceLines, ...h } = q.body, own = id(heads.length);
+        lines[own] = SalesInvoiceLines.map((x: any, i: number) => {
+          const AmountFC = exactLine(x.UnitPrice * x.Quantity), from = invoiceLines.find((y) => y.Item === x.Item)!;
+          return { ...x, ID: `${own}${i}`, InvoiceID: own, LineNumber: i + 1, ItemCode: from.ItemCode, NetPrice: x.UnitPrice, AmountFC, VATPercentage: from.VATPercentage, VATAmountFC: x.VATAmountFC ?? cent(AmountFC * from.VATPercentage) };
+        });
+        heads.push(head({ ...h, InvoiceID: own, InvoiceNumber: null, Status: 20, InvoiceDate: day(h.InvoiceDate.slice(0, 10)) }, lines[own]!));
+        return { status: 201, headers: {}, data: { d: { InvoiceID: own } } };
+      }
+      if (q.path.endsWith("/SalesInvoiceLines")) return answer(lines[/'(.+)'/.exec(f)![1]!.toUpperCase()]!);
+      if (q.path.endsWith("/SalesInvoices")) return answer(heads.filter((h) => f.startsWith("InvoiceNumber") ? f === `InvoiceNumber eq ${h.InvoiceNumber}` : f.startsWith("InvoiceTo") ? f.includes(`Type eq ${h.Type}`) : f.includes(h.InvoiceID.toLowerCase())));
+      return request(q);
+    };
+    const make = (args: any) => create({ invoice_number: 700, credit_date: "2026-12-01", ...args }, m.ctx);
+    const draft = async (args: any) => (await make(args)).credit_note?.invoice_id.toLowerCase();
+    const finish = async (own: string) => {
+      const shown = await get({ invoice_id: own }, m.ctx);
+      return process({ invoice_id: own, expected_credits_invoice_number: 700, expected_account_code: shown.invoice.customer.code, expected_invoice_date: shown.invoice.invoice_date, expected_total_incl_vat: Number(shown.invoice.total_incl_vat),
+        expected_lines: shown.lines.map((x: any) => ({ ...(x.item_code ? { item_code: x.item_code } : {}), ...(x.description ? { description: x.description } : {}), quantity: Number(x.quantity ?? 0), amount_excl_vat: Number(x.amount_excl_vat ?? 0) })) }, m.ctx);
+    };
+    return { make, draft, finish, lines, heads, head, ctx: m.ctx };
+  };
+  const sold = (n: number, item: number, quantity: number, price: number, over: any = {}) => ({ ID: `s${n}`, InvoiceID: id(0), LineNumber: n, Item: guid(item), ItemCode: `ART${item} `, Description: "Uren", Quantity: quantity, UnitPrice: price, NetPrice: price, AmountFC: cent(quantity * price), VATPercentage: 0.21, VATAmountFC: cent(cent(quantity * price) * 0.21), VATCode: "2  ", GLAccount: guid(3), ...over });
+  const textLine = { ID: "t", InvoiceID: id(0), LineNumber: 9, Item: null, ItemCode: null, Description: "Met dank", Quantity: null, UnitPrice: null, NetPrice: null, AmountFC: null, VATAmountFC: null, VATCode: null };
+  const done = (r: any) => assert.deepEqual([r.processed, r.verified, r.mismatches], [true, true, []]);
+
+  // Drie keer één van de drie, afgerond op de cent, met twee artikelen, een lager btw-tarief en een tekstregel; daarna is het op.
+  // Exact kan een regelbedrag ook met meer decimalen teruggeven dan de kop.
+  for (const exactLine of [cent, (n: number) => n]) {
+    const b = books([sold(1, 4, 3, 1.665), sold(2, 5, 2, 10, { VATPercentage: 0.09, VATAmountFC: 1.8 }), textLine], exactLine);
+    for (let i = 0; i < 3; i++) done(await b.finish(await b.draft({ lines: [{ line_number: 1, quantity: 1 }] })));
+    await fails(b.draft({ lines: [{ line_number: 1, quantity: 1 }] }), "invalid_input", /0 left to credit/);
+    done(await b.finish(await b.draft({ whole_invoice: true })));
+    await fails(b.draft({ whole_invoice: true }), "invalid_input", /already been credited in full/);
+  }
+  // Een tekstregel in het concept houdt niets tegen, leeg of met nullen, ook als er al een vrij bedrag is gecrediteerd
+  for (const zero of [null, 0]) {
+    const b = books([sold(1, 4, 3, 100), { ...textLine, Quantity: zero, AmountFC: zero }]);
+    const free = [{ ...textLine, LineNumber: 1, Quantity: -1, AmountFC: -40, VATAmountFC: 0 }];
+    b.lines[id(1)] = free;
+    b.heads.push(b.head({ ...b.heads[0], InvoiceID: id(1), InvoiceNumber: 799, Type: 8021, Remarks: "Credit bij factuur 700" }, free));
+    const own = await b.draft({ lines: [{ line_number: 1, quantity: 1 }] });
+    b.lines[own.toUpperCase()]!.push({ ...textLine, Quantity: zero, AmountFC: zero });
+    done(await b.finish(own));
+  }
+  // Neemt Exact de datum niet over, dan raadt het antwoord verwerken via deze koppeling af
+  {
+    const b = books([sold(1, 4, 1, 100)]), request = b.ctx.request;
+    b.ctx.request = async (q: any) => {
+      if (q.method === "PUT") return { data: {} };
+      return request(q.method === "POST" ? { ...q, body: { ...q.body, InvoiceDate: "2026-12-27T00:00:00" } } : q);
+    };
+    const r = await b.make({ whole_invoice: true });
+    assert.equal(r.invoice_date_fix, "failed");
+    assert.match(r.notes.join(" "), /Do not use process_sales_credit_note for this credit note/);
+  }
+  // Een kortingsregel met artikel: bij de hele factuur gaat die met een positief bedrag mee
+  {
+    const b = books([sold(1, 4, 1, 100), sold(2, 5, 1, -10)]);
+    const r = await b.finish(await b.draft({ whole_invoice: true }));
+    done(r);
+    assert.equal(r.total_excl_vat, "-90.00");
+  }
+}
