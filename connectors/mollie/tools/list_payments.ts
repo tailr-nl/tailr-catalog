@@ -45,7 +45,7 @@ export default async function listPayments(args: any, ctx: any) {
     if (order === undefined) delete payment.metadata;
     else payment.metadata = order;
     if (payment.details) {
-      for (const key of ["consumerName", "consumerAccount", "cardHolder", "cardNumber", "cardFingerprint", "paypalPayerId", "shippingAddress"]) {
+      for (const key of ["consumerName", "consumerAccount", "cardHolder", "cardNumber", "cardFingerprint", "paypalPayerId", "shippingAddress", "remainderDetails"]) {
         delete payment.details[key];
       }
     }

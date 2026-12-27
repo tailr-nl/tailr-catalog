@@ -51,6 +51,25 @@ clean("get_webhook_event", { id: "event_1", _embedded: { entity: { id: "invoice_
 const organization = { id: "org_1", name: "Winkel", email: PRIVATE, address: { city: PRIVATE }, registrationNumber: PRIVATE, vatNumber: PRIVATE };
 assert.deepEqual(clean("list_clients", list("clients", { id: "org_1", _embedded: { organization } }))._embedded.clients[0]._embedded.organization, { id: "org_1", name: "Winkel" });
 
+// De rest van een deels met een cadeaukaart betaalde betaling: nergens waar ook de betaler ontbreekt
+const paid = { id: "tr_1", details: { remainderMethod: "ideal", remainderDetails: { consumerName: PRIVATE } } };
+for (const name of ["list_settlement_payments", "list_payment_link_payments", "list_customer_payments", "list_subscription_payments"]) {
+  assert.deepEqual(clean(name, list("payments", paid))._embedded.payments[0], { id: "tr_1", details: { remainderMethod: "ideal" } });
+}
+for (const [kind, names] of Object.entries({
+  refunds: ["list_refunds", "list_payment_refunds", "list_settlement_refunds"],
+  captures: ["list_payment_captures", "list_settlement_captures"],
+  chargebacks: ["list_chargebacks", "list_payment_chargebacks", "list_settlement_chargebacks"],
+})) for (const name of names) clean(name, list(kind, { id: "x_1", _embedded: { payment: paid } }));
+for (const name of ["get_payment_refund", "get_capture", "get_payment_chargeback"]) clean(name, { id: "x_1", _embedded: { payment: paid } });
+clean("get_webhook_event", { id: "event_1", _embedded: { entity: paid } });
+{
+  const { ctx } = makeCtx({ routes: { "GET /payments": list("payments", { ...paid, mode: "live" }) } });
+  assert.deepEqual((await listPayments({}, ctx))._embedded.payments[0].details, { remainderMethod: "ideal" });
+}
+for (const field of ["consumerName", "cardHolder"]) assert.equal(tools.get_payment.privacy.sensitivity[`details.remainderDetails.${field}`], "personal");
+for (const field of ["consumerAccount", "cardNumber"]) assert.equal(tools.get_payment.privacy.sensitivity[`details.remainderDetails.${field}`], "financial");
+
 // Per stuk: gemarkeerd, zonder ruimer pad ernaast
 for (const [name, lookup, ...fields] of [
   ["get_transfer", "businessAccountsTransferId", "description", "metadata"],
@@ -59,6 +78,7 @@ for (const [name, lookup, ...fields] of [
   ["get_unmatched_credit_transfer", "unmatchedCreditTransferId", "remittanceInformation.unstructured"],
   ["get_subscription", "subscriptionId", "metadata"],
   ["get_connect_balance_transfer", "balanceTransferId", "description", "metadata", "source.description", "destination.description"],
+  ["get_organization", "organizationId", "email", "address.streetAndNumber", "address.postalCode", "address.city", "registrationNumber", "vatNumber"],
   ["get_client", "organizationId", ...["email", "address.streetAndNumber", "address.postalCode", "address.city", "registrationNumber", "vatNumber"].map((f) => `_embedded.organization.${f}`)],
 ] as const) {
   const { privacy } = tools[name];

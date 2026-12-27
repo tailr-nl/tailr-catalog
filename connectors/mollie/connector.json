@@ -955,7 +955,8 @@
           "_embedded.payments.shippingAddress",
           "_embedded.payments.redirectUrl",
           "_embedded.payments.cancelUrl",
-          "_embedded.payments.metadata"
+          "_embedded.payments.metadata",
+          "_embedded.payments.details.remainderDetails"
         ],
         "onError": "fail"
       }
@@ -1027,7 +1028,8 @@
           "_embedded.captures._embedded.payment.redirectUrl",
           "_embedded.captures._embedded.payment.cancelUrl",
           "_embedded.captures.metadata",
-          "_embedded.captures._embedded.payment.metadata"
+          "_embedded.captures._embedded.payment.metadata",
+          "_embedded.captures._embedded.payment.details.remainderDetails"
         ],
         "onError": "fail"
       }
@@ -1099,7 +1101,8 @@
           "_embedded.refunds._embedded.payment.redirectUrl",
           "_embedded.refunds._embedded.payment.cancelUrl",
           "_embedded.refunds.metadata",
-          "_embedded.refunds._embedded.payment.metadata"
+          "_embedded.refunds._embedded.payment.metadata",
+          "_embedded.refunds._embedded.payment.details.remainderDetails"
         ],
         "onError": "fail"
       }
@@ -1177,7 +1180,8 @@
           "_embedded.chargebacks._embedded.payment.shippingAddress",
           "_embedded.chargebacks._embedded.payment.redirectUrl",
           "_embedded.chargebacks._embedded.payment.cancelUrl",
-          "_embedded.chargebacks._embedded.payment.metadata"
+          "_embedded.chargebacks._embedded.payment.metadata",
+          "_embedded.chargebacks._embedded.payment.details.remainderDetails"
         ],
         "onError": "fail"
       }
@@ -1360,7 +1364,7 @@
         "nl": "Gegevens van een organisatie bij Mollie.",
         "en": "Details of an organization at Mollie."
       },
-      "description": "Naam, adres, KvK- en btw-nummer van een organisatie. Voor de eigen organisatie: get_current_organization.",
+      "description": "Naam, adres, KvK- en btw-nummer van een organisatie. Voor de eigen organisatie: get_current_organization. E-mail, adres, KvK- en btw-nummer komen als schuilnaam.",
       "level": "read",
       "method": "GET",
       "path": "/organizations/{organizationId}",
@@ -1386,6 +1390,42 @@
           "description": "Eigen unieke sleutel (UUID v4). Geef bij een nieuwe poging dezelfde sleutel mee: Mollie voert het verzoek dan maar één keer uit.",
           "apiName": "idempotency-key"
         }
+      },
+      "privacy": {
+        "sensitivity": {
+          "resource": "none",
+          "id": "none",
+          "name": "none",
+          "locale": "none",
+          "address.country": "none",
+          "vatRegulation": "none",
+          "_links": "none",
+          "email": "personal",
+          "address.streetAndNumber": "personal",
+          "address.postalCode": "personal",
+          "address.city": "personal",
+          "registrationNumber": "personal",
+          "vatNumber": "personal"
+        },
+        "lookup": [
+          "organizationId"
+        ],
+        "subject": "id",
+        "maxRecords": 1,
+        "dailyLimit": 500,
+        "label": "Organisatie"
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
       }
     },
     {
@@ -2757,7 +2797,8 @@
           "_embedded.entity.description",
           "_embedded.entity.source.description",
           "_embedded.entity.destination.description",
-          "_embedded.entity.remittanceInformation.unstructured"
+          "_embedded.entity.remittanceInformation.unstructured",
+          "_embedded.entity.details.remainderDetails"
         ],
         "onError": "fail"
       }
@@ -5924,7 +5965,8 @@
           "_embedded.refunds._embedded.payment.redirectUrl",
           "_embedded.refunds._embedded.payment.cancelUrl",
           "_embedded.refunds.metadata",
-          "_embedded.refunds._embedded.payment.metadata"
+          "_embedded.refunds._embedded.payment.metadata",
+          "_embedded.refunds._embedded.payment.details.remainderDetails"
         ],
         "onError": "fail"
       }
@@ -6125,7 +6167,8 @@
           "_embedded.payment.billingAddress",
           "_embedded.payment.shippingAddress",
           "_embedded.payment.redirectUrl",
-          "_embedded.payment.cancelUrl"
+          "_embedded.payment.cancelUrl",
+          "_embedded.payment.details.remainderDetails"
         ],
         "onError": "fail"
       },
@@ -6348,7 +6391,8 @@
           "_embedded.refunds._embedded.payment.redirectUrl",
           "_embedded.refunds._embedded.payment.cancelUrl",
           "_embedded.refunds.metadata",
-          "_embedded.refunds._embedded.payment.metadata"
+          "_embedded.refunds._embedded.payment.metadata",
+          "_embedded.refunds._embedded.payment.details.remainderDetails"
         ],
         "onError": "fail"
       }
@@ -6426,7 +6470,8 @@
           "_embedded.chargebacks._embedded.payment.shippingAddress",
           "_embedded.chargebacks._embedded.payment.redirectUrl",
           "_embedded.chargebacks._embedded.payment.cancelUrl",
-          "_embedded.chargebacks._embedded.payment.metadata"
+          "_embedded.chargebacks._embedded.payment.metadata",
+          "_embedded.chargebacks._embedded.payment.details.remainderDetails"
         ],
         "onError": "fail"
       }
@@ -6495,7 +6540,8 @@
           "_embedded.payment.billingAddress",
           "_embedded.payment.shippingAddress",
           "_embedded.payment.redirectUrl",
-          "_embedded.payment.cancelUrl"
+          "_embedded.payment.cancelUrl",
+          "_embedded.payment.details.remainderDetails"
         ],
         "onError": "fail"
       },
@@ -6664,7 +6710,8 @@
           "_embedded.chargebacks._embedded.payment.shippingAddress",
           "_embedded.chargebacks._embedded.payment.redirectUrl",
           "_embedded.chargebacks._embedded.payment.cancelUrl",
-          "_embedded.chargebacks._embedded.payment.metadata"
+          "_embedded.chargebacks._embedded.payment.metadata",
+          "_embedded.chargebacks._embedded.payment.details.remainderDetails"
         ],
         "onError": "fail"
       }
@@ -6743,7 +6790,8 @@
           "_embedded.captures._embedded.payment.redirectUrl",
           "_embedded.captures._embedded.payment.cancelUrl",
           "_embedded.captures.metadata",
-          "_embedded.captures._embedded.payment.metadata"
+          "_embedded.captures._embedded.payment.metadata",
+          "_embedded.captures._embedded.payment.details.remainderDetails"
         ],
         "onError": "fail"
       }
@@ -6888,7 +6936,8 @@
           "_embedded.payment.billingAddress",
           "_embedded.payment.shippingAddress",
           "_embedded.payment.redirectUrl",
-          "_embedded.payment.cancelUrl"
+          "_embedded.payment.cancelUrl",
+          "_embedded.payment.details.remainderDetails"
         ],
         "onError": "fail"
       },
@@ -8132,7 +8181,8 @@
           "_embedded.payments.shippingAddress",
           "_embedded.payments.redirectUrl",
           "_embedded.payments.cancelUrl",
-          "_embedded.payments.metadata"
+          "_embedded.payments.metadata",
+          "_embedded.payments.details.remainderDetails"
         ],
         "onError": "fail"
       }
@@ -9112,7 +9162,8 @@
           "_embedded.payments.shippingAddress",
           "_embedded.payments.redirectUrl",
           "_embedded.payments.cancelUrl",
-          "_embedded.payments.metadata"
+          "_embedded.payments.metadata",
+          "_embedded.payments.details.remainderDetails"
         ],
         "onError": "fail"
       }
@@ -10875,7 +10926,8 @@
           "_embedded.payments.shippingAddress",
           "_embedded.payments.redirectUrl",
           "_embedded.payments.cancelUrl",
-          "_embedded.payments.metadata"
+          "_embedded.payments.metadata",
+          "_embedded.payments.details.remainderDetails"
         ],
         "onError": "fail"
       }
