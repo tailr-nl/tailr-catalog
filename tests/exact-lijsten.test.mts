@@ -96,6 +96,9 @@ for (const shape of ["list", "results"] as const) {
   const all = await find({ filter: "Status eq 'C'", select: Object.keys(privacy.sensitivity).join(",") }, exact("results").ctx);
   assert.deepEqual(Object.keys(all.accounts[0]), Object.keys(privacy.sensitivity));
   const m = exact("results", { "crm/Accounts": Array.from({ length: 60 }, (_, i) => ({ ID: `${i}` })) });
+  // Een zoekwoord mag lijken op een veldnaam; het veld zelf niet
+  for (const filter of ["substringof('smartphone',tolower(Name))", "Name eq 'O''Phone' and Status eq 'C'"]) assert.equal((await find({ filter }, exact("results").ctx)).accounts.length, 1);
+  for (const filter of ["Phone eq '1'", "Name eq 'a' or startswith(Email,'a')", "Name eq 'a''' or Email eq 'b'", "Name eq 'a' or Email eq 'b"]) await fails(find({ filter }, exact("results").ctx), "invalid_input", /not on email/);
   const many = await find({ filter: "Status eq 'C'", top: 60 }, m.ctx);
   assert.deepEqual([m.requests[0]!.query.$top, many.accounts.length, many.complete], [50, 50, false]);
 }
@@ -216,9 +219,9 @@ for (const [name, args] of [
 // Een creditnota: eerdere creditnota's tellen mee in aantal en bedrag, ook directe (8024), en alleen met de hele lijst
 {
   const item = (n: number, code: string, price: number, over: any = {}) => ({ ID: `l${n}`, InvoiceID: guid(1), LineNumber: n, Item: guid(4), ItemCode: code, Description: "Uren", Quantity: 1, NetPrice: price, UnitPrice: price, AmountFC: price, VATAmountFC: 0, VATPercentage: 0, VATCode: "0", ...over });
-  const setup = (lines: any[], earlier: { type?: number; lines: any[]; currency?: string }[] = [], next?: string) => {
+  const setup = (lines: any[], earlier: { type?: number; lines: any[]; currency?: string; remarks?: string }[] = [], next?: string) => {
     const net = lines.reduce((t, l) => t + l.AmountFC, 0);
-    const heads = [{ ...invoice, AmountFC: net, AmountFCExclVat: net, VATAmountFC: 0 }, ...earlier.map((e, i) => ({ ...invoice, InvoiceID: guid(5 + i), InvoiceNumber: 800 + i, Type: e.type ?? 8021, Currency: e.currency ?? "EUR", AmountFC: 0 }))];
+    const heads = [{ ...invoice, AmountFC: net, AmountFCExclVat: net, VATAmountFC: 0 }, ...earlier.map((e, i) => ({ ...invoice, InvoiceID: guid(5 + i), InvoiceNumber: 800 + i, Type: e.type ?? 8021, Currency: e.currency ?? "EUR", ...(e.remarks ? { Remarks: e.remarks } : {}), AmountFC: 0 }))];
     const m = exact("results");
     const request = m.ctx.request;
     let posts = 0;
@@ -262,6 +265,11 @@ for (const [name, args] of [
   assert.equal((await preview({ ...ask, lines: [{ line_number: 1, quantity: 1 }] }, setup(parts, [part, part]).ctx)).preview.total_incl_vat, "-1.67");
   await refused({ whole_invoice: true }, () => setup(one, [{ lines: [back(10)], currency: "USD" }]), "conflict", /another currency/);
   await refused({ whole_invoice: true }, () => setup(one, [{ lines: [back(10, { AmountFC: null })] }]), "source_error", /without an amount/);
+  // Een vaste klantreferentie: een creditnota die zelf een andere factuur noemt, telt hier niet mee
+  assert.equal((await preview({ ...ask, whole_invoice: true }, setup(one, [{ lines: [back(100)], remarks: "Credit bij factuur 650" }]).ctx)).preview.total_incl_vat, "-100.00");
+  await refused({ whole_invoice: true }, () => setup(one, [{ lines: [back(100)], remarks: "Credit bij factuur 700" }]), "invalid_input", /already been credited in full/);
+  // Een tekstregel zonder aantal en bedrag houdt niets tegen
+  assert.equal((await preview({ ...ask, whole_invoice: true }, setup(two, [{ lines: [back(10, { Item: null, Quantity: null, AmountFC: null })] }]).ctx)).preview.total_incl_vat, "-110.00");
   // Zonder de hele lijst geen creditnota
   await refused({ whole_invoice: true }, () => setup(one, [{ lines: [back(1)] }], "https://start.exactonline.nl/api/v1/123/salesinvoice/SalesInvoices?$skiptoken=1"), "conflict", /could not be read completely/);
 }

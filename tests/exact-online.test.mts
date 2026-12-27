@@ -208,6 +208,12 @@ const input = {invoice_id:id(2),expected_account_code:"7",expected_invoice_date:
   await fails(processSales(input,ctx),"conflict",/already processed/);
   assert.equal(state.writes.length,1);
 }
+// A text line without a quantity and amount is a zero line: the input only knows numbers.
+{
+  const empty = {ItemCode:null,Quantity:null,AmountFC:null}, shown = {description:"Product",quantity:0,amount_excl_vat:0};
+  assert.equal((await processSales({...input,expected_lines:[shown]},processing({},{line:empty}).ctx)).verified,true);
+  await fails(processSales(input,processing({},{line:empty}).ctx),"conflict",/line 1 item_code, line 1 quantity, line 1 amount_excl_vat/);
+}
 // Every refusal before processing says what is wrong and writes nothing.
 for (const [change,opts,args,code,re] of [
   [{Status:50},{},{},"conflict",/^status: .*already processed/], [{Status:10},{},{},"conflict",/^status: .*status 10/],

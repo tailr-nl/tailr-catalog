@@ -33,12 +33,12 @@ function lineDifferences(expected: ExpectedLine[], lines: Row[]): string[] {
   if (lines.length !== expected.length) return ["the number of lines"];
   return expected.flatMap((e, i) => {
     const l = lineOut(lines[i]!);
-    const quantity = l.quantity;
+    // Een leeg aantal of bedrag (een tekstregel) is hetzelfde als 0; expected_lines kent alleen getallen
     return Object.entries({
       item_code: flat(l.item_code) === flat(e.item_code),
       description: flat(l.description) === flat(e.description),
-      quantity: quantity !== null && dec(quantity).eq(dec(e.quantity)),
-      amount_excl_vat: l.amount_excl_vat === money(dec(e.amount_excl_vat)),
+      quantity: dec(l.quantity ?? 0).eq(dec(e.quantity)),
+      amount_excl_vat: (l.amount_excl_vat ?? "0.00") === money(dec(e.amount_excl_vat)),
     }).filter(([, ok]) => !ok).map(([name]) => `line ${i + 1} ${name}`);
   });
 }

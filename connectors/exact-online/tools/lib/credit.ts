@@ -54,6 +54,15 @@ export function refersTo(h: Row, invoiceNumber: number, invoiceRef: string | nul
   return invoiceRef !== null && typeof h.YourRef === "string" && h.YourRef.trim() === invoiceRef;
 }
 
+/**
+ * Zoals refersTo, maar niet als Remarks precies een andere factuur noemt: klanten met een vaste
+ * referentie hebben die op elke factuur, en een creditnota neemt haar over.
+ */
+function creditsInvoice(h: Row, invoiceNumber: number, invoiceRef: string | null): boolean {
+  const own = /^Credit bij factuur (\d+)$/.exec(String(h.Remarks ?? "").trim());
+  return refersTo(h, invoiceNumber, own && Number(own[1]) !== invoiceNumber ? null : invoiceRef);
+}
+
 function itemKey(l: Row): string {
   return String(l.Item ?? "").toLowerCase();
 }
@@ -109,7 +118,7 @@ export async function planCredit(args: CreditArgs, ctx: any) {
   // Zonder de hele lijst is niet te zien wat er al is gecrediteerd
   if (!credits.complete) ctx.fail("conflict", `The list of earlier credit notes of this customer could not be read completely (${credits.incompleteReason}), so what is left to credit on invoice ${n} is unknown; nothing was created. Make this credit note in Exact`);
   const creditNotes = credits.items.filter((h) => CREDIT_TYPES.includes(h.Type));
-  const earlier = creditNotes.filter((h) => refersTo(h, n, invoiceRef));
+  const earlier = creditNotes.filter((h) => creditsInvoice(h, n, invoiceRef));
   if (earlier.length > MAX_EARLIER) ctx.fail("invalid_input", `Invoice ${n} already has more than ${MAX_EARLIER} credit notes; check them in Exact`);
   const creditedByItem = new Map<string, Decimal>();
   const creditedNet = new Map<string, Decimal>();
@@ -121,7 +130,10 @@ export async function planCredit(args: CreditArgs, ctx: any) {
     if (!c || !c.complete) ctx.fail("source_error", `Credit note ${h.InvoiceNumber ?? h.InvoiceID} could not be read completely`);
     if (h.Currency && invoice.Currency && h.Currency !== invoice.Currency) ctx.fail("conflict", `An earlier credit note for invoice ${n} is in another currency, so what is left to credit cannot be compared; make this credit note in Exact`);
     for (const l of c!.lines) {
-      if (l.AmountFC === null || l.AmountFC === undefined || l.AmountFC === "") ctx.fail("source_error", `An earlier credit note for invoice ${n} has a line without an amount; make this credit note in Exact`);
+      const empty = l.AmountFC === null || l.AmountFC === undefined || l.AmountFC === "";
+      // Een tekstregel zonder aantal en bedrag crediteert niets
+      if (empty && !Number(l.Quantity ?? 0)) continue;
+      if (empty) ctx.fail("source_error", `An earlier credit note for invoice ${n} has a line without an amount; make this credit note in Exact`);
       const k = itemKey(l);
       const net = new Decimal(String(l.AmountFC)).neg();
       const quantity = new Decimal(String(l.Quantity ?? 0));
@@ -249,7 +261,7 @@ export async function planCredit(args: CreditArgs, ctx: any) {
     .filter((h) => h.Status !== 50)
     .map((h) => {
       const matched: string[] = [];
-      if (refersTo(h, n, invoiceRef)) matched.push("same_invoice");
+      if (creditsInvoice(h, n, invoiceRef)) matched.push("same_invoice");
       if (h.AmountFC !== null && h.AmountFC !== undefined && money(new Decimal(String(h.AmountFC))) === totalIncl) matched.push("total_incl_vat");
       return { h, matched };
     })

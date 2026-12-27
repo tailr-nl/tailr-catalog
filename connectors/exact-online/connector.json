@@ -979,7 +979,7 @@
         "nl": "Klanten en leveranciers zoeken, met relatiecode en status.",
         "en": "Find customers and suppliers, with account code and status."
       },
-      "description": "Klanten en leveranciers (accounts) zoeken met een filter: relatiecode, status, land en instellingen, hoogstens 50 per keer. Naam, plaats en zoekcode krijg je als schuilnaam; op naam zoeken kan wel (filter), en de gebruiker kan de echte waarde vrijgeven. Zonder e-mail, telefoon, straat, postcode en bankgegevens. Krijg je precies top regels (standaard 50), dan zijn er waarschijnlijk meer: zoek gerichter.",
+      "description": "Klanten en leveranciers (accounts) zoeken met een filter: relatiecode, status, land en instellingen, hoogstens 50 per keer. Naam, plaats en zoekcode krijg je als schuilnaam; op naam zoeken kan wel (filter), en de gebruiker kan de echte waarde vrijgeven. Nagaan of een relatie bij een naam hoort: filter op ID én naam, bijv. ID eq guid'…' and substringof('jansen',tolower(Name)); geen regel = niet die naam. Zonder e-mail, telefoon, straat, postcode en bankgegevens. Krijg je precies top regels (standaard 50), dan zijn er waarschijnlijk meer: zoek gerichter.",
       "version": "0.2.0",
       "level": "read",
       "file": "tools/search_accounts.ts",
@@ -1575,7 +1575,7 @@
         "expected_lines": {
           "type": "array",
           "required": true,
-          "description": "Alle regels die de gebruiker heeft gezien, in volgorde, uit lines van get_sales_invoice: {item_code, description, quantity, amount_excl_vat}. Laat item_code of description alleen weg als die in het concept leeg is",
+          "description": "Alle regels die de gebruiker heeft gezien, in volgorde, uit lines van get_sales_invoice: {item_code, description, quantity, amount_excl_vat}, aantal en bedrag als getal (leeg = 0). Laat item_code of description alleen weg als die in het concept leeg is",
           "schema": {
             "type": "array",
             "minItems": 1,
