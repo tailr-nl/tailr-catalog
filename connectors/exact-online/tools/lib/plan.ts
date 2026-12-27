@@ -200,6 +200,7 @@ export async function planInvoice(args: InvoiceArgs, ctx: any) {
   const totalNet = sum(planned.map((p) => p.net));
   const totalVat = sum(planned.map((p) => p.vatAmount));
   const totalIncl = money(totalNet.plus(totalVat));
+  if (totalNet.lt(0) || totalNet.plus(totalVat).lt(0)) ctx.fail("invalid_input", "The total of this invoice is negative; nothing was created. To give money back on an earlier invoice, use preview_sales_credit_note; otherwise make a credit note in Exact");
 
   // Mogelijk dubbel: een niet-verwerkte factuur aan dezelfde klant met hetzelfde totaal, dezelfde
   // referentie of dezelfde datum. Niet alleen op datum: Exact zet de factuurdatum bij het invoeren

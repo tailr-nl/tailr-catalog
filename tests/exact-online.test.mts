@@ -180,17 +180,21 @@ function processing(change:any={}, opts:any={}) {
       return {data:{d:{InvoiceID:upper(id(2)),Document:upper(id(3)),DocumentCreationSuccess:"Document created",...opts.printed}}};
     }
     if (r.path === "/123/system/Divisions") return results([{Code:123,Description:"Test",Currency:"EUR"}]);
+    if (r.path === "/123/crm/Accounts") return results(opts.noAccount ? [] : [{ID:id(1),Code:"                 7"}]);
     assert.equal(r.query.$filter,"InvoiceID eq guid'"+id(2)+"'");
     if (r.path === "/123/salesinvoice/SalesInvoices") {
       if (opts.readError && state.writes.length) throw failure("source_error","down");
       return results(opts.missing ? [] : [state.header]);
     }
     assert.equal(r.path,"/123/salesinvoice/SalesInvoiceLines");
-    return results(opts.noLines ? [] : [{ID:id(7),InvoiceID:upper(id(2)),LineNumber:1,AmountFC:10,VATCode:"2  "}]);
+    if (opts.linesError && state.writes.length) throw failure("source_error","down");
+    return results(opts.noLines ? [] : [{ID:id(7),InvoiceID:upper(id(2)),LineNumber:1,ItemCode:"ART ",Description:"Product",Quantity:2,AmountFC:10,VATCode:"2  ",
+      ...opts.line,...(state.writes.length ? opts.lineAfter : {})}]);
   }};
   return {ctx,state};
 }
-const input = {invoice_id:id(2),expected_total_incl_vat:12.1};
+const seen = {item_code:"ART",description:"Product",quantity:2,amount_excl_vat:10};
+const input = {invoice_id:id(2),expected_account_code:"7",expected_invoice_date:"2026-01-02",expected_lines:[seen],expected_total_incl_vat:12.1};
 {
   const {ctx,state} = processing();
   const r = await processSales({...input,invoice_id:upper(id(2))},ctx);
@@ -204,6 +208,12 @@ const input = {invoice_id:id(2),expected_total_incl_vat:12.1};
   await fails(processSales(input,ctx),"conflict",/already processed/);
   assert.equal(state.writes.length,1);
 }
+// A text line without a quantity and amount is a zero line: the input only knows numbers.
+{
+  const empty = {ItemCode:null,Quantity:null,AmountFC:null}, shown = {description:"Product",quantity:0,amount_excl_vat:0};
+  assert.equal((await processSales({...input,expected_lines:[shown]},processing({},{line:empty}).ctx)).verified,true);
+  await fails(processSales(input,processing({},{line:empty}).ctx),"conflict",/line 1 item_code, line 1 quantity, line 1 amount_excl_vat/);
+}
 // Every refusal before processing says what is wrong and writes nothing.
 for (const [change,opts,args,code,re] of [
   [{Status:50},{},{},"conflict",/^status: .*already processed/], [{Status:10},{},{},"conflict",/^status: .*status 10/],
@@ -214,6 +224,14 @@ for (const [change,opts,args,code,re] of [
   [{InvoiceID:id(8)},{},{},"not_found",/No sales invoice/],
   [{},{},{expected_total_incl_vat:12.09},"conflict",/^total: /], [{},{},{expected_total_incl_vat:12.101},"invalid_input",/2 decimals/],
   [{},{},{expected_total_incl_vat:undefined},"invalid_input",/expected_total_incl_vat/],
+  // What the user has seen: customer, date and every line
+  [{InvoiceTo:id(8)},{},{},"conflict",/^customer: .*not for customer 7/], [{},{noAccount:true},{},"not_found",/No customer/],
+  [{InvoiceDate:exactDay("2026-01-05")},{},{},"conflict",/^invoice date: /], [{},{},{expected_lines:[seen,seen]},"conflict",/the number of lines/],
+  [{},{line:{Quantity:3}},{},"conflict",/\(line 1 quantity\)/], [{},{line:{AmountFC:10.01}},{},"conflict",/\(line 1 amount_excl_vat\)/],
+  [{},{line:{ItemCode:"X"}},{},"conflict",/\(line 1 item_code\)/], [{},{line:{Description:"Other"}},{},"conflict",/\(line 1 description\)/],
+  [{AmountFC:-12.1},{},{expected_total_incl_vat:-12.1},"conflict",/negative total/],
+  [{},{},{expected_account_code:undefined},"invalid_input",/expected_account_code/], [{},{},{expected_invoice_date:undefined},"invalid_input",/expected_invoice_date/],
+  [{},{},{expected_lines:undefined},"invalid_input",/expected_lines/], [{},{},{expected_lines:[{...seen,price:1}]},"invalid_input",/unknown field/],
   [{},{},{invoice_id:"789"},"invalid_input",/invoice_id/], [{},{},{division:"999"},"invalid_input",/unknown field/],
 ] as any[]) {
   const {ctx,state} = processing(change,opts);
@@ -228,6 +246,9 @@ for (const [opts,processed,verified,re] of [
   [{after:{InvoiceNumber:0}},true,false,/^invoice number 0/],
   [{printed:{DocumentCreationError:"layout"}},true,false,/invoice document/],
   [{after:{Status:20}},null,false,/^status 20, expected 50/],
+  [{after:{InvoiceTo:id(8)}},true,false,/^customer: not 7$/],
+  [{lineAfter:{Quantity:3}},true,false,/^lines: line 1 quantity differs$/],
+  [{linesError:true},true,false,/lines could not be read back/],
   [{readError:true},null,null,null],
 ] as any[]) {
   const {ctx,state} = processing({},opts);
@@ -322,6 +343,36 @@ for (const bad of ["81'00","",8100]) {
 { // An item without its own account: unknown, not a guess
   const {ctx} = selling({item:{GLRevenue:null,GLRevenueCode:null,GLRevenueDescription:null}});
   assert.equal((await previewSales({...sale,lines:[line]},ctx)).preview.lines[0]!.revenue_account,null);
+}
+
+// A total below zero is no sales invoice; a discount line within a positive total still is one.
+for (const tool of [previewSales,draftSales]) {
+  const {ctx,state} = selling();
+  await fails(tool({...sale,lines:[line,{...line,unit_price:-10.01}]},ctx),"invalid_input",/negative/);
+  assert.equal(state.posts.length,0);
+}
+assert.equal((await previewSales({...sale,lines:[line,{...line,unit_price:-2}]},selling().ctx)).preview.total_excl_vat,"8.00");
+
+// Two requests for the same new customer at the same moment: both write, and the one that reads back last stops.
+{
+  const records:any[] = [], waiting:(()=>void)[] = [];
+  const ctx = {vars:{DIVISION:"123"}, fail(code:string,text:string){throw Object.assign(Error(text),{code})}, async request(r:any){
+    if (r.method === "GET") {
+      const data = structuredClone(records);
+      if (!data.length) await new Promise<void>((go)=>{ waiting.push(go); if (waiting.length === 2) waiting.forEach((f)=>f()); });
+      return {data:{d:{results:data}}};
+    }
+    records.push({...r.body,Division:123,ID:id(4+records.length)});
+    return {data:{d:{ID:records.at(-1).ID}}};
+  }};
+  const person = {division:"123",email:"a@example.invalid",name:"Test",address:"Test 1",city:"Gent",postcode:"9000",country:"BE"};
+  const results = await Promise.allSettled([customer(person,ctx),customer(person,ctx)]);
+  assert.equal(records.length,2);
+  const stopped = results.filter((r)=>r.status==="rejected") as PromiseRejectedResult[];
+  assert.ok(stopped.length >= 1);
+  for (const r of stopped) assert.match(r.reason.message,/another request created one at the same time/);
+  await fails(customer(person,ctx),"conflict",/customer\.existing\.count/);
+  assert.equal(records.length,2);
 }
 
 // --- shop_credit_*: one credit note for a whole shop invoice, for an app

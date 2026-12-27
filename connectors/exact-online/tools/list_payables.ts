@@ -68,7 +68,13 @@ class Totals {
   }
 }
 
-export default async function listPayables(args: { account_id?: string; account_code?: string; only_overdue?: boolean; max_items?: number }, ctx: any) {
+export interface PayablesArgs { account_id?: string; account_code?: string; only_overdue?: boolean; max_items?: number }
+
+/** Voor een app, met naam en omschrijving. De AI gebruikt search_payables. */
+export default (args: PayablesArgs, ctx: any) => payables(args, ctx, true);
+
+/** Zonder `named` worden naam en omschrijving niet opgevraagd en staan ze niet in het antwoord. */
+export async function payables(args: PayablesArgs, ctx: any, named: boolean) {
   const has = (v: unknown) => v !== undefined && v !== null && v !== "";
   const accountId = has(args.account_id) ? String(args.account_id).toLowerCase() : null;
   const accountCode = has(args.account_code) ? String(args.account_code).trim() : null;
@@ -85,7 +91,7 @@ export default async function listPayables(args: { account_id?: string; account_
 
   // Op relatie-id filtert Exact; de code staat in Exact met voorloopspaties en vergelijken we zelf.
   // Het filter wordt hieronder ook zelf toegepast, zodat een genegeerd $filter geen verkeerde lijst geeft.
-  const source = await collect(ctx, RESOURCE, FIELDS, accountId !== null ? `AccountId eq guid'${accountId}'` : undefined, { maxRows: MAX_ROWS, maxPages: MAX_PAGES });
+  const source = await collect(ctx, RESOURCE, named ? FIELDS : FIELDS.filter((f) => f !== "AccountName" && f !== "Description"), accountId !== null ? `AccountId eq guid'${accountId}'` : undefined, { maxRows: MAX_ROWS, maxPages: MAX_PAGES });
   if (!source.complete && source.incompleteReason) incomplete.add(source.incompleteReason);
 
   // Dagboektypen: nodig voor de soort. Lukt dit niet, dan blijft de soort "other".
@@ -137,14 +143,14 @@ export default async function listPayables(args: { account_id?: string; account_
         kind_basis: basis,
         account_id: r.AccountId ?? null,
         account_code: String(r.AccountCode ?? "").trim() || null,
-        account_name: r.AccountName ?? null,
+        ...(named ? { account_name: r.AccountName ?? null } : {}),
         invoice_number: invoiceNumber,
         date,
         entry_number: r.EntryNumber ?? null,
         journal_code: journalCode,
         journal_description: r.JournalDescription ?? null,
         journal_type: journalType === null ? null : (JOURNAL_TYPES[journalType] ?? String(journalType)),
-        description: r.Description ?? null,
+        ...(named ? { description: r.Description ?? null } : {}),
         your_ref: r.YourRef ?? null,
         age_days: dateDay === null ? null : todayDay - dateDay,
         due_date: dueDate,
@@ -197,7 +203,7 @@ export default async function listPayables(args: { account_id?: string; account_
     count: selected.length,
     count_by_kind: counts,
     totals: totals.view(),
-    accounts: [...groups.values()].map((g) => ({ account_id: g.account_id, account_code: g.account_code, account_name: g.account_name, item_count: g.item_count, totals: g.totals.view() })),
+    accounts: [...groups.values()].map((g) => ({ account_id: g.account_id, account_code: g.account_code, ...(named ? { account_name: g.account_name } : {}), item_count: g.item_count, totals: g.totals.view() })),
     items,
     items_returned: items.length,
     items_truncated: items.length < selected.length,
