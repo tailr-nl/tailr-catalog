@@ -77,7 +77,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "exact-online",
   "name": "Exact Online",
-  "version": "0.21.1",
+  "version": "0.21.2",
   "minCore": "0.4.13",
   "description": {
     "en": "Invoices, contacts, items, general ledger entries, matching status and bank transactions from Exact Online, and sales invoices and credit notes prepared as drafts. A sales invoice or credit note can be processed after confirmation; nothing is ever sent.",
