@@ -101,6 +101,9 @@ for (const [name, lookup, ...fields] of [
 for (const name of ["create_payment", "create_customer_payment"]) assert.equal(tools[name].params.voucherPin.secret, true, name);
 assert.equal(tools.create_checkout_session.params.payment.secret, true);
 const { privacy, params } = tools.create_checkout_session;
+// Alleen dit veld; andere velden blijven toegestaan, en geen veld wordt verplicht
+assert.deepEqual(params.shipping.schema, { properties: { callbackUrl: { type: "string", secret: true } } });
+assert.equal(params.shipping.secret, undefined);
 assert.ok(privacy.lookup.length > 0 && privacy.lookup.every((p: string) => params[p].required));
 assert.ok("clientAccessToken" in privacy.sensitivity);
 

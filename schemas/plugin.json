@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Tailr Core plugin",
   "description": "plugin.json of a Tailr Core plugin. See docs/plugins-maken.md.",
-  "x-tailr-version": "0.4.12",
+  "x-tailr-version": "0.4.13",
   "type": "object",
   "properties": {
     "$schema": {

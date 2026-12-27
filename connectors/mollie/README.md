@@ -87,6 +87,11 @@ Gebruik je beide voor dezelfde betalingen, dan krijg je twee gebeurtenissen per 
 - **`reference`:** je eigen ordernummer, als dat in `metadata` staat onder `order_id`, `orderId`, `order_number`, `orderNumber` of `reference`.
 - **Niet:** naam, e-mail, adres, rekening- en kaartnummer, de omschrijving, de rest van `metadata` en alle webadressen. Omschrijving en `metadata` zijn vrije tekst, dus daar kan een naam in staan. Heb je meer nodig, haal het object dan op met het id.
 
+## Overstappen naar 4.6.0
+
+- **`create_checkout_session`:** `shipping.callbackUrl` is nu ook als geheim gemarkeerd, net als `payment`. Aan de invoer en het antwoord verandert niets.
+- Tailr Core 0.4.14 of nieuwer is nodig. Op een oudere versie blijft een bestaande koppeling de versie gebruiken die zij heeft.
+
 ## Overstappen naar 4.5.0
 
 - **`create_webhook` is nu een code-functie** en neemt alleen het adres aan dat Tailr Core op dat moment aanmeldt. Een app of beheerder die de functie zelf aanroept, krijgt `invalid_input`. Een webhook naar een ander adres maak je in het Mollie-dashboard.
