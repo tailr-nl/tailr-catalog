@@ -25,12 +25,13 @@ De code-functies zijn gebaseerd op `exact-mcp` (Joep Herrmann, 2026) en draaien 
 | `list_documents` (code) | Documenten in 1–31 dagen, op documentdatum of aanmaakdatum, optioneel per soort, relatie of onderwerp. Per document de bijlagen (bestandsnaam, grootte) en of het aan een boeking hangt, plus een link (`exact_url`) om het document in Exact te openen. Geen inhoud, geen downloads. |
 | `read_document_attachment` (code) | De inhoud van één tekstbijlage (xml, txt, json, csv, tot 512 kB) van een document, bijvoorbeeld de e-factuur (UBL) bij een uitbetaling van bol.com. Een UBL-factuur wordt uitgelezen tot regels, btw en totalen. Geen pdf of afbeeldingen. |
 | `check_uploads` (code) | Zijn ingestuurde bonnen in 1–31 dagen aangekomen en door Exact herkend? Per upload: herkend (open of verwerkt), niet herkend, dubbel of onduidelijk. Optioneel een lijst met wat je hebt ingestuurd, om te zien wat niet is aangekomen. |
-| `get_sales_invoice` (code) | Eén verkoopfactuur met al haar regels, op nummer of de laatste van een klant. Optioneel de weken van een maand (maandag in die maand) om weekregels door te tellen. |
+| `get_sales_invoice` (code) | Eén verkoopfactuur met al haar regels, op nummer, op id (een concept, ook een creditnota) of de laatste van een klant. Optioneel de weken van een maand (maandag in die maand) om weekregels door te tellen. |
 | `preview_sales_invoice` (code) | Rekent een nieuwe verkoopfactuur uit (regels, btw, totalen) zonder iets te schrijven. |
 | `create_sales_invoice_draft` (code, schrijven) | Zet een verkoopfactuur klaar in Exact, niet verwerkt en niet verstuurd. Zie [Verkoopfactuur klaarzetten](#verkoopfactuur-klaarzetten). |
 | `process_sales_invoice` (code, schrijven) | Verwerkt een klaargezette verkoopfactuur definitief, zonder haar te versturen. De AI vraagt altijd bevestiging in Tailr Core. Zie [Verkoopfactuur verwerken](#verkoopfactuur-verwerken). |
 | `preview_sales_credit_note` (code) | Rekent een creditnota bij een verwerkte factuur uit zonder iets te schrijven. |
 | `create_sales_credit_note_draft` (code, schrijven) | Zet een creditnota klaar in Exact, niet verwerkt en niet verstuurd. Zie [Creditnota klaarzetten](#creditnota-klaarzetten). |
+| `process_sales_credit_note` (code, schrijven) | Verwerkt een klaargezette creditnota definitief, ook voor een deel van een factuur, zonder haar te versturen. De AI vraagt altijd bevestiging in Tailr Core. Zie [Creditnota verwerken](#creditnota-verwerken). |
 | `list_mailboxes` (code) | Het inkoopadres waar je bonnen naartoe mailt (`scan_mailbox`, `…@inkoop.exactonline.nl`), plus alle Exact-mailboxen, de digitale postbus en de interne scanservice van Exact (`preferred_for_operation`; daar niet naartoe mailen). Het adres kan in Exact veranderen; lees het op vlak voor het mailen. |
 | `add_document_note` (code, schrijven) | Zet een opmerking van jou bij een document (tekstveld), achter wat er al staat, met datum en "Tailr" ervoor. Je bevestigt elke aanroep in Tailr. |
 | `search_sales_invoices` (code) | Verkoopfacturen en creditnota's op nummer, referentie, klant of periode, met de klant als id. |
@@ -175,7 +176,7 @@ Voorbeeld: een maandfactuur met een regel per week. `get_sales_invoice` met de r
 - **Factuurdatum:** die van het concept. Klopt die niet, verwerk de factuur dan in Exact.
 - **Controle achteraf:** status 50, een factuurnummer, en dezelfde klant, datum, regels en totalen. Het concept wordt vlak voor het verwerken gelezen; wijzigt iemand het precies daartussen, dan meldt deze controle het achteraf. Is het verwerken gelukt maar klopt er iets niet, dan geeft de functie geen fout maar een antwoord met `processed: true`, `verified: false` en het verschil in `mismatches`. Kan ze niet vaststellen dat de factuur verwerkt is, dan is `processed` `null`: de uitkomst is onzeker. Verwerk in beide gevallen niet opnieuw, maar kijk de factuur na in Exact.
 - **Fout tijdens het verwerken** (bijvoorbeeld een time-out): Tailr Core meldt dat de schrijfstap onzeker is en houdt dezelfde aanroep tegen tot een beheerder het heeft nagekeken.
-- **Alleen verkoopfacturen:** een creditnota verwerk je in Exact.
+- **Alleen verkoopfacturen:** een creditnota gaat met [`process_sales_credit_note`](#creditnota-verwerken).
 
 ## Creditnota klaarzetten
 
@@ -186,7 +187,16 @@ Voorbeeld: een maandfactuur met een regel per week. `get_sales_invoice` met de r
 - **Kop van de factuur:** klant, dagboek, betalingsconditie, valuta, omschrijving en referentie komen van de factuur; omschrijving en referentie zijn te overschrijven.
 - **Weigert:** een factuur die nog niet verwerkt is (pas die dan zelf aan), een factuur met een korting of toeslag buiten de regels, en regels zonder artikel. Die maak je in Exact.
 - **Webshop:** bedragen komen uit Exact, niet uit de webshop. WooCommerce rekent met meer decimalen; de creditnota sluit aan op de factuur en kan een cent afwijken van de terugbetaling. `list_order_refunds` van de WooCommerce-koppeling toont wat er is terugbetaald.
-- **Datum, dubbel, controle en links:** als bij facturen. Een niet-verwerkte creditnota bij dezelfde factuur of met hetzelfde totaal geeft `possible_duplicate`. De functie leest terug (`verified`, `mismatches`), verwijdert niets, en geeft `credit_note.exact_url` en `invoices_to_process_url`. Verwerken, versturen en afletteren doe je in Exact.
+- **Datum, dubbel, controle en links:** als bij facturen. Een niet-verwerkte creditnota bij dezelfde factuur of met hetzelfde totaal geeft `possible_duplicate`. De functie leest terug (`verified`, `mismatches`), verwijdert niets, en geeft `credit_note.exact_url` en `invoices_to_process_url`. Verwerken doe je in Exact of met [`process_sales_credit_note`](#creditnota-verwerken); versturen en afletteren doe je in Exact.
+
+## Creditnota verwerken
+
+`process_sales_credit_note` verwerkt één klaargezette creditnota (soort 8021) definitief, voor een hele factuur of een deel ervan. **Dat is niet terug te draaien.** Invoer, bevestiging, controle achteraf en een onzekere uitkomst werken als bij [`process_sales_invoice`](#verkoopfactuur-verwerken). Aantallen en bedragen zijn negatief, zoals in het concept. Extra:
+
+- **Welke factuur:** `expected_credits_invoice_number` is het nummer van de factuur die je crediteert. *Opmerkingen* van het concept moet "Credit bij factuur <nummer>" zijn; dat zet `create_sales_credit_note_draft`. Een creditnota zonder die tekst verwerk je in Exact. Klant en valuta moeten gelijk zijn aan die van de factuur.
+- **Nooit meer dan gefactureerd:** vlak voor het verwerken gelden dezelfde grenzen op aantal en bedrag als bij het klaarzetten, nu met de regels zoals ze in het concept staan. Alle andere creditnota's bij die factuur tellen mee, ook als die nog niet verwerkt zijn. Een korting buiten de regels van de creditnota wordt geweigerd.
+- **Datum:** die van het concept. Stond `invoice_date_fix` op `failed`, verwerk de creditnota dan in Exact met de juiste datum.
+- **Niet:** mailen, versturen of afletteren. Dat doe je in Exact.
 
 ## Winkelklant aanmaken (alleen voor een app)
 

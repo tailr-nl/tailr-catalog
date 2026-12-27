@@ -70,8 +70,8 @@
       }
     ],
     "whatsNew": {
-      "en": "Lists show a customer or supplier by code or id, without names and free text. In the chat, search_accounts, search_sales_invoices and search_payables replace list_accounts, list_sales_invoices and list_payables, which are now for apps only; over REST the answer of the first two is in data.data. search_accounts needs a filter and shows names as pseudonyms. list_bank_lines_by_period gives the bank description only with include_description. process_sales_invoice also asks for the customer code, invoice date and lines you have seen: they are on the confirmation card, and it stops if the draft differs. Credit notes count earlier ones by quantity and amount, including direct credit notes. A sales invoice with a negative total is refused, and a new one stops when the customer's earlier invoices cannot be read completely. add_document_note always needs confirmation and stops if the text has just been changed. shop_ensure_customer reports in differs what is different for an existing customer.",
-      "nl": "Lijsten tonen een klant of leverancier als code of id, zonder namen en vrije tekst. In de chat vervangen search_accounts, search_sales_invoices en search_payables de functies list_accounts, list_sales_invoices en list_payables; die zijn nu alleen voor apps, en via REST staat het antwoord van de eerste twee in data.data. search_accounts vraagt een filter en toont namen als schuilnaam. list_bank_lines_by_period geeft de omschrijving van de bank alleen met include_description. process_sales_invoice vraagt ook de relatiecode, factuurdatum en regels die je hebt gezien: die staan op de bevestigingskaart, en bij een verschil met het concept stopt de functie. Een creditnota telt eerdere mee in aantal en bedrag, ook directe. Een verkoopfactuur met een negatief totaal wordt geweigerd, en een nieuwe stopt als de eerdere facturen van de klant niet volledig te lezen zijn. add_document_note vraagt altijd bevestiging en stopt als de tekst net is gewijzigd. shop_ensure_customer noemt in differs wat er bij een bestaande klant afwijkt."
+      "en": "Lists show a customer or supplier by code or id, without names and free text. In the chat, search_accounts, search_sales_invoices and search_payables replace list_accounts, list_sales_invoices and list_payables, which are now for apps only; over REST the answer of the first two is in data.data. search_accounts needs a filter and shows names as pseudonyms. list_bank_lines_by_period gives the bank description only with include_description. process_sales_invoice also asks for the customer code, invoice date and lines you have seen: they are on the confirmation card, and it stops if the draft differs. Credit notes count earlier ones by quantity and amount, including direct credit notes. process_sales_credit_note processes a prepared credit note, also for part of an invoice, after your confirmation. get_sales_invoice also takes invoice_id. A sales invoice with a negative total is refused, and a new one stops when the customer's earlier invoices cannot be read completely. add_document_note always needs confirmation and stops if the text has just been changed. shop_ensure_customer reports in differs what is different for an existing customer.",
+      "nl": "Lijsten tonen een klant of leverancier als code of id, zonder namen en vrije tekst. In de chat vervangen search_accounts, search_sales_invoices en search_payables de functies list_accounts, list_sales_invoices en list_payables; die zijn nu alleen voor apps, en via REST staat het antwoord van de eerste twee in data.data. search_accounts vraagt een filter en toont namen als schuilnaam. list_bank_lines_by_period geeft de omschrijving van de bank alleen met include_description. process_sales_invoice vraagt ook de relatiecode, factuurdatum en regels die je hebt gezien: die staan op de bevestigingskaart, en bij een verschil met het concept stopt de functie. Een creditnota telt eerdere mee in aantal en bedrag, ook directe. process_sales_credit_note verwerkt een klaargezette creditnota, ook voor een deel van een factuur, na jouw bevestiging. get_sales_invoice kent ook invoice_id. Een verkoopfactuur met een negatief totaal wordt geweigerd, en een nieuwe stopt als de eerdere facturen van de klant niet volledig te lezen zijn. add_document_note vraagt altijd bevestiging en stopt als de tekst net is gewijzigd. shop_ensure_customer noemt in differs wat er bij een bestaande klant afwijkt."
     }
   },
   "$schema": "../../schemas/connector.json",
@@ -79,8 +79,8 @@
   "name": "Exact Online",
   "version": "0.21.0",
   "description": {
-    "en": "Invoices, contacts, items, general ledger entries, matching status and bank transactions from Exact Online, and sales invoices and credit notes prepared as drafts. A sales invoice can be processed after confirmation; nothing is ever sent.",
-    "nl": "Facturen, relaties, artikelen, grootboekregels, afletterstatus en banktransacties uit Exact Online, en verkoopfacturen en creditnota's klaarzetten als concept. Een verkoopfactuur verwerken kan na bevestiging; versturen doet de koppeling nooit."
+    "en": "Invoices, contacts, items, general ledger entries, matching status and bank transactions from Exact Online, and sales invoices and credit notes prepared as drafts. A sales invoice or credit note can be processed after confirmation; nothing is ever sent.",
+    "nl": "Facturen, relaties, artikelen, grootboekregels, afletterstatus en banktransacties uit Exact Online, en verkoopfacturen en creditnota's klaarzetten als concept. Een verkoopfactuur of creditnota verwerken kan na bevestiging; versturen doet de koppeling nooit."
   },
   "homepage": "https://start.exactonline.nl/docs/HlpRestAPIResources.aspx",
   "category": "Accounting",
@@ -1149,7 +1149,7 @@
         "nl": "Eén verkoopfactuur met al haar regels, of de laatste factuur van een klant.",
         "en": "One sales invoice with all its lines, or a customer's latest invoice."
       },
-      "description": "Eén verkoopfactuur met kop (nummer, datum, klant, dagboek, betalingsconditie, status, totalen) en al haar regels (artikel, omschrijving, aantal, prijs, btw-code, bedragen). Op invoice_number, of de laatste factuur (soort 8020) van een klant met account_code of account_id. Met weeks_for_month (YYYY-MM) ook de ISO-weken waarvan de maandag in die maand valt, om weekregels door te tellen. Alleen lezen. De klant staat er met relatiecode; de naam van de klant, de omschrijving en de opmerkingen van de factuur krijg je als schuilnaam; de omschrijving van de regels gewoon.",
+      "description": "Eén verkoopfactuur met kop (nummer, datum, klant, dagboek, betalingsconditie, status, totalen) en al haar regels (artikel, omschrijving, aantal, prijs, btw-code, bedragen). Op invoice_number, op invoice_id (een concept, ook een creditnota), of de laatste factuur (soort 8020) van een klant met account_code of account_id. Met weeks_for_month (YYYY-MM) ook de ISO-weken waarvan de maandag in die maand valt, om weekregels door te tellen. Alleen lezen. De klant staat er met relatiecode; de naam van de klant, de omschrijving en de opmerkingen van de factuur krijg je als schuilnaam; de omschrijving van de regels gewoon.",
       "version": "0.3.0",
       "level": "read",
       "file": "tools/sales_invoice.ts",
@@ -1175,6 +1175,10 @@
         "invoice_number": {
           "type": "integer",
           "description": "Factuurnummer in Exact"
+        },
+        "invoice_id": {
+          "type": "string",
+          "description": "Of: ID (GUID) van de factuur of creditnota, bijv. van een concept zonder nummer"
         },
         "account_code": {
           "type": "string",
@@ -1246,6 +1250,7 @@
         },
         "lookup": [
           "invoice_number",
+          "invoice_id",
           "account_code",
           "account_id"
         ],
@@ -1706,7 +1711,7 @@
         "nl": "Zet een creditnota bij een verwerkte factuur klaar in Exact, zonder haar te verwerken of te versturen.",
         "en": "Prepares a credit note for a processed invoice in Exact without processing or sending it."
       },
-      "description": "Zet één creditnota (soort 8021) klaar in Exact bij een verwerkte verkoopfactuur (status open, niet verwerkt, niet verstuurd). Zelfde invoer als preview_sales_credit_note: roep die eerst aan, vat het voorstel samen voor de gebruiker en maak de creditnota pas na een ja, met precies dezelfde invoer. Opmerkingen krijgt 'Credit bij factuur <nummer>'. Weigert als er al een niet-verwerkte creditnota bij deze factuur of met hetzelfde totaal is (fout conflict, possible_duplicate), tenzij allow_possible_duplicate. Leest terug en vergelijkt met het voorstel (verified, mismatches); verwijdert nooit iets. Verwerkt, verstuurt en lettert nooit af: dat doet de gebruiker in Exact. Telt eerdere creditnota's mee, ook directe (soort 8024), in aantal en in bedrag; stopt als die niet volledig te lezen zijn.",
+      "description": "Zet één creditnota (soort 8021) klaar in Exact bij een verwerkte verkoopfactuur (status open, niet verwerkt, niet verstuurd). Zelfde invoer als preview_sales_credit_note: roep die eerst aan, vat het voorstel samen voor de gebruiker en maak de creditnota pas na een ja, met precies dezelfde invoer. Opmerkingen krijgt 'Credit bij factuur <nummer>'. Weigert als er al een niet-verwerkte creditnota bij deze factuur of met hetzelfde totaal is (fout conflict, possible_duplicate), tenzij allow_possible_duplicate. Leest terug en vergelijkt met het voorstel (verified, mismatches); verwijdert nooit iets. Verwerkt, verstuurt en lettert nooit af: verwerken kan daarna in Exact of met process_sales_credit_note, de rest doet de gebruiker in Exact. Telt eerdere creditnota's mee, ook directe (soort 8024), in aantal en in bedrag; stopt als die niet volledig te lezen zijn.",
       "version": "0.3.0",
       "level": "write",
       "file": "tools/create_sales_credit_note_draft.ts",
@@ -1787,6 +1792,107 @@
       "limits": {
         "maxCalls": 80,
         "timeoutSeconds": 120
+      }
+    },
+    {
+      "name": "process_sales_credit_note",
+      "title": {
+        "nl": "Creditnota definitief verwerken",
+        "en": "Process a credit note"
+      },
+      "summary": {
+        "nl": "Verwerkt een klaargezette creditnota definitief in Exact, ook voor een deel van een factuur, zonder haar te versturen, na bevestiging.",
+        "en": "Processes a prepared credit note in Exact for good, also for part of an invoice, without sending it, after confirmation."
+      },
+      "description": "Verwerkt één klaargezette creditnota (soort 8021, status open) definitief in Exact, ook voor een deel van een factuur. Dit is niet terug te draaien. Laat de gebruiker eerst het concept zien met get_sales_invoice (invoice_id) en noem de factuur die het crediteert; roep deze functie pas aan na een uitdrukkelijk ja; elke aanroep van de AI bevestigt de gebruiker daarna zelf in Tailr Core. De expected_-velden zijn wat de gebruiker heeft gezien, ongewijzigd uit get_sales_invoice (aantallen en bedragen negatief); ze staan op de bevestigingskaart. Weigert zonder iets te schrijven als het geen open creditnota met regels en een negatief totaal is, als klant, datum, een regel of het totaal afwijkt, als Opmerkingen niet 'Credit bij factuur <nummer>' is (dat zet create_sales_credit_note_draft), of als zij samen met de andere creditnota's bij die factuur, ook niet-verwerkte en directe, in aantal of bedrag meer crediteert dan er is gefactureerd. Gebruikt de datum van het concept; klopt die niet, laat de gebruiker haar dan in Exact verwerken. Mailt, verstuurt en lettert nooit af en verwijdert nooit iets. Antwoord: processed, verified, mismatches, invoice_number (van de creditnota), credits_invoice_number, datum, totalen, klant (id), document_id en exact_url. processed = null of verified = false: niet opnieuw aanroepen, de gebruiker kijkt de creditnota na in Exact.",
+      "version": "0.1.0",
+      "level": "write",
+      "confirmationRequired": "ai",
+      "file": "tools/process_sales_credit_note.ts",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/*/salesinvoice/SalesInvoices"
+        },
+        {
+          "method": "GET",
+          "path": "/*/salesinvoice/SalesInvoiceLines"
+        },
+        {
+          "method": "GET",
+          "path": "/*/crm/Accounts"
+        },
+        {
+          "method": "GET",
+          "path": "/*/system/Divisions"
+        },
+        {
+          "method": "POST",
+          "path": "/*/salesinvoice/PrintedSalesInvoices"
+        }
+      ],
+      "params": {
+        "invoice_id": {
+          "type": "string",
+          "required": true,
+          "description": "ID (GUID) van het concept: credit_note.invoice_id uit create_sales_credit_note_draft of invoice.invoice_id uit get_sales_invoice"
+        },
+        "expected_credits_invoice_number": {
+          "type": "integer",
+          "required": true,
+          "description": "Nummer van de verwerkte verkoopfactuur die deze creditnota crediteert: credits_invoice.invoice_number uit create_sales_credit_note_draft"
+        },
+        "expected_account_code": {
+          "type": "string",
+          "required": true,
+          "description": "Relatiecode van de klant die de gebruiker heeft gezien: invoice.customer.code uit get_sales_invoice"
+        },
+        "expected_invoice_date": {
+          "type": "string",
+          "required": true,
+          "description": "Datum van de creditnota die de gebruiker heeft gezien (YYYY-MM-DD)"
+        },
+        "expected_lines": {
+          "type": "array",
+          "required": true,
+          "description": "Alle regels die de gebruiker heeft gezien, in volgorde, uit lines van get_sales_invoice: {item_code, description, quantity, amount_excl_vat}, aantal en bedrag als getal, negatief zoals in het concept (leeg = 0). Laat item_code of description alleen weg als die in het concept leeg is",
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "properties": {
+                "item_code": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "amount_excl_vat": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "quantity",
+                "amount_excl_vat"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "expected_total_incl_vat": {
+          "type": "number",
+          "required": true,
+          "description": "Totaal incl. btw dat de gebruiker heeft gezien en goedgekeurd, negatief, in de valuta van de creditnota; moet op de cent kloppen"
+        }
+      },
+      "limits": {
+        "maxCalls": 120,
+        "timeoutSeconds": 180
       }
     },
     {

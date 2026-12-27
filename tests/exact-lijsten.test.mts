@@ -160,7 +160,7 @@ for (const [name, args] of [
   };
   check(r, "");
   assert.deepEqual([r.invoice.customer, r.invoice.remarks], [{ id: guid(2), code: "7", name: P }, P]);
-  assert.deepEqual(privacy.lookup, ["invoice_number", "account_code", "account_id"]);
+  assert.deepEqual(privacy.lookup, ["invoice_number", "invoice_id", "account_code", "account_id"]);
   await assert.rejects(get({ account_code: "7" }, exact("results", { "salesinvoice/SalesInvoices": [] }).ctx), (e: any) => e.code === "not_found" && e.message === "No sales invoices for customer 7");
 }
 
@@ -272,6 +272,105 @@ for (const [name, args] of [
   assert.equal((await preview({ ...ask, whole_invoice: true }, setup(two, [{ lines: [back(10, { Item: null, Quantity: null, AmountFC: null })] }]).ctx)).preview.total_incl_vat, "-110.00");
   // Zonder de hele lijst geen creditnota
   await refused({ whole_invoice: true }, () => setup(one, [{ lines: [back(1)] }], "https://start.exactonline.nl/api/v1/123/salesinvoice/SalesInvoices?$skiptoken=1"), "conflict", /could not be read completely/);
+}
+
+// Een klaargezette creditnota verwerken, ook voor een deel van de factuur
+{
+  const process = await load("process_sales_credit_note");
+  const draftId = guid(8);
+  const l = (n: number, quantity: number, net: number, over: any = {}) => ({ ID: `l${n}`, LineNumber: n, Item: guid(4), ItemCode: "ART ", Description: "Uren", Quantity: quantity, NetPrice: 100, UnitPrice: 100, AmountFC: net, VATAmountFC: net * 0.21, VATPercentage: 0.21, VATCode: "2", ...over });
+  // Factuur 700: 3 x 100. Het concept crediteert er 1.
+  const setup = (o: { draft?: any; lines?: any[]; earlier?: any[]; earlierHead?: any; invoice?: any; next?: string; after?: any; postError?: boolean; readError?: boolean } = {}) => {
+    const source = { ...invoice, InvoiceTo: guid(2).toUpperCase(), AmountFC: 363, AmountFCExclVat: 300, VATAmountFC: 63, ...o.invoice };
+    const draft: any = { ...invoice, InvoiceID: draftId.toUpperCase(), InvoiceNumber: null, InvoiceDate: day("2026-12-01"), Type: 8021, Status: 20, Remarks: "Credit bij factuur 700", AmountFC: -121, AmountFCExclVat: -100, VATAmountFC: -21, ...o.draft };
+    const other = { ...draft, InvoiceID: guid(5), InvoiceNumber: 800, Status: 50, Type: 8021, Currency: "EUR", Remarks: "Credit bij factuur 700", ...o.earlierHead };
+    const heads = [source, draft, ...(o.earlier ? [other] : [])];
+    const lines: Record<string, any[]> = { [guid(1)]: [l(1, 3, 300)], [draftId]: o.lines ?? [l(1, -1, -100)], [guid(5)]: o.earlier ?? [] };
+    const m = exact("results"), request = m.ctx.request;
+    const writes: any[] = [], reads: string[] = [];
+    m.ctx.request = async (q: any) => {
+      const f = String(q.query?.$filter);
+      const answer = (results: any[], more?: string) => ({ status: 200, headers: {}, data: { d: { results, ...(more ? { __next: more } : {}) } } });
+      if (q.method !== "GET") {
+        writes.push(q);
+        if (o.postError) throw Object.assign(new Error("source timed out"), { code: "timeout" });
+        Object.assign(draft, { Status: 50, InvoiceNumber: 801 }, o.after);
+        return { status: 201, headers: {}, data: { d: { Document: guid(7) } } };
+      }
+      if (!writes.length) reads.push(`${q.path.split("/").at(-1)} ${f}`);
+      if (q.path.endsWith("/SalesInvoices")) {
+        if (o.readError && writes.length) throw new Error("down");
+        if (f.startsWith("InvoiceNumber")) return answer(heads.filter((h) => f === `InvoiceNumber eq ${h.InvoiceNumber}`));
+        if (f.startsWith("InvoiceTo")) return answer(heads.filter((h) => f.includes(`Type eq ${h.Type}`)), o.next);
+        return answer(heads.filter((h) => f.includes(h.InvoiceID.toLowerCase())));
+      }
+      if (q.path.endsWith("/SalesInvoiceLines")) return answer(lines[/'(.+)'/.exec(f)![1]!]!);
+      return request(q);
+    };
+    return { ctx: m.ctx, writes, reads };
+  };
+  const seen = { item_code: "ART", description: "Uren", quantity: -1, amount_excl_vat: -100 };
+  const args = { invoice_id: draftId, expected_credits_invoice_number: 700, expected_account_code: "7", expected_invoice_date: "2026-12-01", expected_lines: [seen], expected_total_incl_vat: -121 };
+  {
+    // Twee van de drie zijn al gecrediteerd: de laatste kan nog, en het concept zelf telt niet als eerdere
+    const m = setup({ earlier: [l(1, -2, -200)] });
+    const r = await process(args, m.ctx);
+    assert.deepEqual(m.writes.map((w) => [w.method, w.path, w.body]), [["POST", "/123/salesinvoice/PrintedSalesInvoices", { InvoiceID: draftId, InvoiceDate: "2026-12-01T00:00:00",
+      SendEmailToCustomer: false, SendInvoiceToCustomerPostbox: false, SendInvoiceViaPeppol: false, SendOutputBasedOnAccount: false }]]);
+    assert.deepEqual([r.processed, r.verified, r.mismatches, r.invoice_number, r.credits_invoice_number, r.total_incl_vat, r.document_id], [true, true, [], 801, 700, "-121.00", guid(7)]);
+    assert.ok(!JSON.stringify(r).includes(P));
+    // Het concept is het laatste dat vóór het verwerken wordt gelezen
+    assert.deepEqual(m.reads.slice(-2), [`SalesInvoices InvoiceID eq guid'${draftId}'`, `SalesInvoiceLines InvoiceID eq guid'${draftId}'`]);
+    // Nog een keer: al verwerkt, niets geschreven
+    await fails(process(args, m.ctx), "conflict", /^status: this credit note is already processed/);
+    assert.equal(m.writes.length, 1);
+  }
+  for (const [o, change, code, re] of [
+    [{ draft: { Type: 8020 } }, {}, "conflict", /^type: .*expected 8021/],
+    [{ draft: { Type: 8024 } }, {}, "conflict", /^type: .*8024/],
+    [{ draft: { Status: 10 } }, {}, "conflict", /^status: .*not open/],
+    [{}, { expected_total_incl_vat: -120.99 }, "conflict", /^total: .*is not -120\.99/],
+    [{ draft: { AmountFC: 121 } }, { expected_total_incl_vat: 121 }, "conflict", /must have a negative total/],
+    [{}, { expected_invoice_date: "2026-12-02" }, "conflict", /^invoice date: /],
+    [{}, { expected_lines: [{ ...seen, quantity: -2 }] }, "conflict", /line 1 quantity/],
+    [{}, { expected_credits_invoice_number: undefined }, "invalid_input", /expected_credits_invoice_number/],
+    [{}, { expected_credits_invoice_number: 701 }, "not_found", /No sales invoice with number 701/],
+    [{ invoice: { Status: 20 } }, {}, "invalid_input", /not processed yet/],
+    // De creditnota hoort bij deze factuur
+    [{ draft: { Remarks: "Credit bij factuur 650" } }, {}, "conflict", /do not say that it credits invoice 700/],
+    [{ draft: { Remarks: null } }, {}, "conflict", /do not say that it credits invoice 700/],
+    [{ invoice: { InvoiceTo: guid(9) } }, {}, "conflict", /another customer/],
+    [{ draft: { Currency: "USD" } }, {}, "conflict", /another currency/],
+    [{ draft: { AmountFCExclVat: -90 } }, {}, "conflict", /not the sum of its lines/],
+    // Meer dan er over is, in aantal of in bedrag; ook een niet-verwerkte of directe creditnota telt mee
+    [{ earlier: [l(1, -3, -300)] }, {}, "invalid_input", /Item ART: 0 left to credit on invoice 700/],
+    [{ earlier: [l(1, -3, -300)], earlierHead: { Status: 20 } }, {}, "invalid_input", /0 left to credit/],
+    [{ earlier: [l(1, -3, -300)], earlierHead: { Type: 8024 } }, {}, "invalid_input", /0 left to credit/],
+    [{ earlier: [l(1, -1, -250)] }, {}, "invalid_input", /higher amount than invoice 700 has for this item/],
+    [{ earlier: [l(1, -1, -250, { Item: null, ItemCode: null })] }, {}, "invalid_input", /higher amount than the total/],
+    [{ lines: [l(1, -1, -100, { Item: guid(6) })] }, {}, "invalid_input", /0 left to credit/],
+    [{ next: "https://start.exactonline.nl/api/v1/123/salesinvoice/SalesInvoices?$skiptoken=1" }, {}, "conflict", /could not be read completely/],
+  ] as any[]) {
+    const m = setup(o);
+    await fails(process({ ...args, ...change }, m.ctx), code, re);
+    assert.equal(m.writes.length, 0, String(re));
+  }
+  // Na het verwerken nooit een fout; een onzekere uitkomst zegt: niet opnieuw
+  for (const [o, processed, verified] of [[{ readError: true }, null, null], [{ after: { Status: 20 } }, null, false], [{ after: { AmountFC: -120 } }, true, false]] as any[]) {
+    const m = setup(o);
+    const r = await process(args, m.ctx);
+    assert.deepEqual([r.processed, r.verified, m.writes.length], [processed, verified, 1]);
+    assert.match(r.notes.join(" "), processed ? /credit note IS processed/ : /OUTCOME UNCERTAIN.*Do NOT process it again and do not create a new credit note/);
+  }
+  const m = setup({ postError: true });
+  await fails(process(args, m.ctx), "timeout");
+  assert.equal(m.writes.length, 1);
+  // Het concept is op id te lezen, met de waarden voor de expected_-velden
+  const get = await load("get_sales_invoice");
+  const shown = await get({ invoice_id: draftId.toUpperCase() }, setup().ctx);
+  assert.deepEqual([shown.picked_by, shown.invoice.type, shown.invoice.customer.code, shown.lines[0].item_code, shown.lines[0].quantity], ["invoice_id", 8021, "7", "ART", -1]);
+  await fails(get({ invoice_id: guid(9) }, setup().ctx), "not_found", /No sales invoice with that id/);
+  await fails(get({ invoice_id: "x' or 1" }, setup().ctx), "invalid_input", /invoice_id/);
 }
 
 // Een opmerking: is de tekst net gewijzigd, dan wordt er niets geschreven; daarna moet ook de oude tekst er nog staan

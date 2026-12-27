@@ -9,7 +9,7 @@ import { planCredit, remarkFor, type CreditArgs } from "./lib/credit";
  * - Hetzelfde voorstel als preview_sales_credit_note (lib/credit), daarna één POST op SalesInvoices
  *   met Type 8021 (Sales credit note, volgens de API-documentatie van Exact) en de regels van de
  *   factuur met een negatief aantal. Exact geeft hem status 20 (open). Verwerken gebeurt pas bij
- *   printen of versturen; dat doet deze functie nooit.
+ *   printen of versturen; dat doet deze functie nooit (definitief verwerken: process_sales_credit_note).
  * - Leest de creditnota terug en vergelijkt met het voorstel. Verwijdert nooit iets.
  */
 export default async function createSalesCreditNoteDraft(args: CreditArgs, ctx: any) {
@@ -102,7 +102,7 @@ export default async function createSalesCreditNoteDraft(args: CreditArgs, ctx: 
     notes: [
       ...(dateFix === "failed" ? [`Exact did not take over the date ${args.credit_date}: Exact sets the date when the credit note is processed, and until then uses the entry date. Tell the user to enter ${args.credit_date} when processing it in Exact, and to check the due date.`] : []),
       ...(mismatches.length ? ["Exact calculated this credit note differently from the preview (see mismatches). It is NOT deleted: tell the user to check it in Exact and correct or delete it there."] : []),
-      "The credit note is entered in Exact but not processed or sent. Give the user credit_note.exact_url and invoices_to_process_url; they process or send it there. The links work for a person signed in to Exact; you cannot open them.",
+      "The credit note is entered in Exact but not processed or sent. Give the user credit_note.exact_url and invoices_to_process_url; they process it there or ask you to use process_sales_credit_note, and send it there. The links work for a person signed in to Exact; you cannot open them.",
       "Matching the credit note against the invoice (afletteren) happens in Exact, not through this function.",
     ],
   };
