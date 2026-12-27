@@ -177,9 +177,9 @@ export function register(api: PluginApi) {
     // Elke wijziging is een nieuwe versie: wie de vorige wegklikte, ziet hem weer; oude wegklikken vervallen
     onChange: (values, changed, ctx) => {
       // Voor wie en de rollen op elkaar afstemmen. Zonder rollen blijft "roles" staan (een verwijderde rol valt bij
-      // het opslaan weg): iedereen is altijd een eigen keuze.
+      // het opslaan weg, en telt dan als wijziging): iedereen is altijd een eigen keuze, en die gaat voor.
       if (storedRoles().length) {
-        if (changed.includes("audience") && values.audience === "everyone" && !changed.includes("roles")) api.settings.set("roles", []);
+        if (changed.includes("audience") && values.audience === "everyone") api.settings.set("roles", []);
         else api.settings.set("audience", "roles");
       }
       const meta: Meta = { version: randomBytes(6).toString("hex"), at: new Date().toISOString(), by: ctx.principal.name };
@@ -259,6 +259,11 @@ export function register(api: PluginApi) {
     // beheerder (dezelfde omzetter als de banner). Wijzigen gebeurt op de instellingenpagina van de kern.
     r.get("/status", (c) => {
       const m = current();
+      // Een verwijderde rol staat nog in de instelling tot de volgende keer opslaan, maar telt hier niet mee
+      if (m) {
+        const existing = new Set(api.db.all<{ id: string }>("SELECT id FROM tc_roles").map((x) => x.id));
+        m.roles = m.roles.filter((id) => existing.has(id));
+      }
       const locale = c.req.query("locale") === "en" ? "en" : "nl";
       const text = m ? (locale === "en" && m.text.en) || m.text.nl : "";
       return c.json({ announcement: m, expired: m ? expired(m) : false, dismissed: m ? dismissedCount(m) : 0, today: today(), html: text ? api.markdown.render(text) : "" });

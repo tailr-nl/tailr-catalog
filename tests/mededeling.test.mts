@@ -6,6 +6,7 @@ import { load } from "./plugin-api.mts";
 
 function setup(stored: Record<string, any>) {
   const state = { db: new DatabaseSync(":memory:"), settings: new Map<string, any>(Object.entries(stored)) };
+  state.db.exec("CREATE TABLE tc_roles (id TEXT); INSERT INTO tc_roles VALUES ('stock'), ('buying')");
   const p = load(register, state);
   const person = (...roleIds: string[]) => ({ type: "user", id: `u-${roleIds.join("-") || "none"}`, name: "x", isAdmin: false, roleIds });
   return {
@@ -39,6 +40,19 @@ const META = { version: "v1", at: "2026-01-01T00:00:00Z", by: "Ann" };
   // Everyone is a choice of the administrator
   p.save({ audience: "everyone" });
   assert.equal(p.sees(), true);
+}
+
+// The Announcement tab says so right away, not only after the next save
+{
+  const p = setup({ textNl: "Hoi", roles: ["sales"], meta: META });
+  const roles = async () => (await p.call("GET admin:/status", { isAdmin: true })).body.announcement.roles;
+  assert.deepEqual(await roles(), []);
+  p.settings.set("roles", ["sales", "stock"]);
+  assert.deepEqual(await roles(), ["stock"]);
+  // The settings page leaves out the deleted role, so choosing Everyone also changes the roles. Everyone still counts.
+  p.save({ audience: "everyone", roles: ["stock"] });
+  assert.equal(p.sees(), true);
+  assert.deepEqual(p.settings.get("roles"), []);
 }
 
 // Choosing and clearing roles

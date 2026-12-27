@@ -248,25 +248,27 @@ export function register(api: PluginApi) {
   /**
    * Per toegestane client de gegevens (revisionOf) waarvoor dat geldt. Van vóór 1.6.0 is er nog niets: dan leggen
    * we één keer vast hoe elke al toegestane client nu is, zodat die gewoon blijft werken. Is de tabel er (nog)
-   * niet, dan undefined: later opnieuw.
+   * niet, dan undefined: later opnieuw. Bij het laden (adopt) vullen we ook aan wat ontbreekt: toegestaan met een
+   * oudere versie die tussendoor draaide. Een client die er dan niet is, krijgt een lege waarde: die zag nog niemand.
    */
-  function approvedRevisions(): Record<string, string> | undefined {
+  function approvedRevisions(adopt = false): Record<string, string> | undefined {
     const stored = api.settings.get<Record<string, string>>("approved");
-    if (stored) return stored;
+    if (stored && !adopt) return stored;
     let rows: ClientRow[];
     try {
       rows = api.db.all<ClientRow>(CLIENT_SELECT);
     } catch {
       return undefined;
     }
-    const { clients } = config();
-    const baseline = Object.fromEntries(rows.filter((r) => clients[r.clientId] === "allow").map((r) => [r.clientId, revisionOf(r)]));
-    api.settings.set("approved", baseline);
-    return baseline;
+    const known = new Map(rows.map((r) => [r.clientId, r]));
+    const approved = { ...stored };
+    for (const [id, choice] of Object.entries(config().clients)) if (choice === "allow") approved[id] ??= known.has(id) ? revisionOf(known.get(id)!) : "";
+    api.settings.set("approved", approved);
+    return approved;
   }
 
   // Meteen bij het laden, niet pas bij de eerste aanroep
-  approvedRevisions();
+  approvedRevisions(true);
 
   /** Toegestaan, maar daarna veranderd? Een eigen app beheert de beheerder zelf, die telt niet mee. */
   function changedSinceAllowed(clientId: string): boolean {

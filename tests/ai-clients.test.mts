@@ -50,6 +50,17 @@ assert.equal(p.guards["auth.before"](user("old")), undefined);
 client("app", "Shop", ["https://shop.example/new"]);
 assert.equal(p.guards["auth.before"](user("app")), undefined);
 
+// Allowed while an earlier version was in use again: keeps working after the next update
+client("back", "Back", ["https://back.example/cb"]);
+state.settings.set("clients", { ...state.settings.get("clients"), back: "allow", gone: "allow" });
+p = load(register, state);
+assert.equal(p.guards["auth.before"](user("back")), undefined);
+// Allowed but not known at that moment: nobody has seen its details, so it is not adopted later either
+client("gone", "Gone", ["https://gone.example/cb"]);
+p = load(register, state);
+assert.match(p.guards["auth.before"](user("gone")).deny, /not been approved/);
+p.items.clear();
+
 // Changed after it was allowed: a new request, with the full addresses
 const long = `https://claude.example/${"x".repeat(400)}`;
 client("old", "Claude", ["https://claude.example/a?from=1", long]);
