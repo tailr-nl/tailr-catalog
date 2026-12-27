@@ -64,14 +64,14 @@
       }
     ],
     "whatsNew": {
-      "nl": "Een webhookabonnement maken is nu een functie voor beheerders, met bevestiging. Tailr Core maakt het nog steeds zelf aan als je webhooks aanzet.",
-      "en": "Creating a webhook subscription is now a function for administrators, with confirmation. Tailr Core still creates it itself when you turn webhooks on."
+      "nl": "Een track-and-tracecode toevoegen aan een zending die je al zonder code bij bol hebt gemeld, na bevestiging.",
+      "en": "Add a track and trace code to a shipment you already reported to bol without one, after confirmation."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "bol",
   "name": "bol",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "maturity": "beta",
   "description": {
     "en": "bol (Retailer API v10 and Offer API v11): offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Creates offers and changes price, stock, delivery time and more, and submits product content (title, description, attributes, images), after confirmation. Reads the catalog content and the customer ratings of an EAN, the upload report of a content submission and bol's suggested product group. Without customer names or addresses in lists. Receives bol's messages for new orders, cancellation requests, transport updates and finished processes through Tailr Core, and manages the subscriptions for them.",
@@ -1398,6 +1398,52 @@
           "in": "body",
           "type": "string",
           "description": "Eigen referentie, hooguit 90 tekens, zonder klantgegevens"
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "add_track_and_trace",
+      "title": {
+        "nl": "Track-and-trace toevoegen",
+        "en": "Add track and trace"
+      },
+      "summary": {
+        "nl": "Voegt bij bol een track-and-tracecode toe aan een zending die al gemeld is, na bevestiging.",
+        "en": "Adds a track and trace code at bol to a shipment that was already reported, after confirmation."
+      },
+      "description": "Voegt een track-and-tracecode toe aan een zending die al bij bol gemeld is zonder code. Zoek de zending met list_shipments (transport.transportId) en kijk met get_shipment of trackAndTrace nog leeg is. Staat er al een code, gebruik deze functie dan niet: bol neemt een code alleen aan als hij ontbreekt en raadt af om een code of vervoerder zo te vervangen. track_and_trace is de kale code, geen link. transporter_code is alleen nodig als de vervoerder bij de zending ontbreekt; het is een code van bol, zoals bij create_shipment. Vanaf dan krijgt de klant het nieuws over het vervoer: laat de gebruiker eerst zending, vervoerder en code zien en voeg pas toe na een uitdrukkelijk ja. Antwoord: accepted, process_status_id en status. PENDING betekent dat bol het nog verwerkt; alleen SUCCESS uit get_process_status betekent dat het gelukt is. Herhaal niet voordat je die status hebt gezien.",
+      "version": "0.1.0",
+      "level": "write",
+      "confirmationRequired": "ai",
+      "file": "tools/add_track_and_trace.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/retailer/transports/*"
+        }
+      ],
+      "params": {
+        "transport_id": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "transportId van de zending, uit list_shipments of get_shipment (niet het shipmentId)"
+        },
+        "track_and_trace": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Track-and-tracecode zonder link"
+        },
+        "transporter_code": {
+          "in": "body",
+          "type": "string",
+          "description": "Vervoerderscode van bol, bijv. TNT (PostNL) of DHL; weglaten = de vervoerder blijft zoals gemeld"
         }
       },
       "limits": {
