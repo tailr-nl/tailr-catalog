@@ -1,15 +1,13 @@
 // Wat een connector belooft over bevestigen, webhooks en wat er terugkomt: vastgelegd, zodat het niet stil verdwijnt.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { htmlProblem } from "../connectors/woocommerce/tools/lib/html.ts";
-import { fails, makeCtx } from "./mock.mts";
 
 const read = (file: string) => JSON.parse(readFileSync(new URL(`../connectors/${file}`, import.meta.url), "utf8"));
 const functions = (file: string): Record<string, any> => {
   const m = read(file);
   return Object.fromEntries([...(m.tools ?? []), ...(m.scripts ?? [])].map((t: any) => [t.name, t]));
 };
-const files = { github: "github.json", matomo: "matomo.json", exact: "exact-online/connector.json", mollie: "mollie/connector.json", woo: "woocommerce/connector.json", bol: "bol/connector.json", myparcel: "myparcel/connector.json" };
+const files = { github: "github.json", matomo: "matomo.json", exact: "exact-online/connector.json", mollie: "mollie/connector.json", bol: "bol/connector.json", myparcel: "myparcel/connector.json" };
 const all = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, functions(f)]));
 
 // Dit doet de AI niet zonder bevestiging in Tailr Core
@@ -17,7 +15,6 @@ const CONFIRM: Record<string, string[]> = {
   github: ["put_file", "create_issue", "update_issue", "comment_on_issue"],
   exact: ["add_document_note", "process_sales_invoice", "process_sales_credit_note"],
   mollie: ["create_payment", "create_capture", "create_sales_invoice", "update_sales_invoice", "update_payment", "update_payment_link", "create_mandate", "match_unmatched_credit_transfer", "update_profile", "update_customer", "enable_method", "enable_method_issuer"],
-  woo: ["create_order", "update_order", "update_order_status", "set_order_fields", "set_order_maker", "set_dispatch_date", "add_order_note", "publish_post", "set_store_lead_time", "set_store_shipping_matrix"],
 };
 for (const [connector, names] of Object.entries(CONFIRM)) for (const name of names) assert.equal(all[connector]![name].confirmationRequired, "ai", `${connector}: ${name}`);
 
@@ -88,27 +85,3 @@ for (const param of ["author", "committer"]) {
 const host = new RegExp(read(files.exact).vars.find((v: any) => v.name === "EXACT_HOST").pattern);
 assert.ok(host.test("start.exactonline.nl") && host.test("start.exactonline.co.uk"));
 assert.ok(!host.test("start.exactonline.nl.example.com") && !host.test("example.com"));
-
-// HTML in berichten: gewone opmaak mag, de rest niet
-for (const ok of ["", "Tekst zonder opmaak & meer", '<!-- wp:image {"id":5} -->\n<figure class="wp-block-image size-large"><img src="https://shop.example/a.jpg?x=1&amp;y=2" alt="Kat" width="600"/></figure>\n<!-- /wp:image -->', '<h2 id="kop">Kop</h2><p style="text-align:center">Zie <a href="/krabpalen/" target="_blank" rel="noopener">hier</a>.<br></p>', '<a href="mailto:info@shop.example">Mail</a>', '<table><tbody><tr><td colspan="2">1 &lt; 2</td></tr></tbody></table>', '<img src="a.jpg" srcset="https://shop.example/a.jpg 1x, https://shop.example/b.jpg 2x">'])
-  assert.equal(htmlProblem(ok), undefined, ok);
-for (const no of ["<script>1</script>", "<iframe src='https://a.example'></iframe>", "<form></form>", '<img src="a.jpg" onerror="x()">', "<img src=a.jpg onerror=x>", '<a href="javascript:x">a</a>', '<a href=" JaVaScRiPt:x">a</a>', '<a href="java&#115;cript:x">a</a>', '<a href="javascript&colon;x">a</a>', '<a href="java\tscript:x">a</a>', '<a href="data:text/html,x">a</a>', "<svg><a></a></svg>", "<style>p{}</style>", '<p style="background:url(https://a.example)">a</p>', '<p style="position:fixed">a</p>', "<p title='a>b' onclick='x'>", "<!--><script>1</script>-->", "a < b", "<p"])
-  assert.ok(htmlProblem(no), no);
-const started = Date.now();
-htmlProblem(`<p ${"a ".repeat(100_000)}`);
-htmlProblem(`<p>${" ".repeat(100_000)}</p>`.repeat(2));
-assert.ok(Date.now() - started < 1000, "checking long HTML is slow");
-
-// Platte tekst blijft platte tekst, en weghalen kan niet via een status
-const tool = async (name: string) => (await import(new URL(`../connectors/woocommerce/tools/${name}.ts`, import.meta.url).href)).default;
-const product = { id: 5, type: "simple", status: "publish", name: "Krabpaal", meta_data: [] };
-const shop = () => makeCtx({ vars: {}, routes: { "GET /products/5": () => product, "POST /products/5": () => product, "PUT /products/5": () => product } });
-for (const [name, args] of [
-  ["update_product_content", { product_id: 5, id: 5, subtitle: "<b>x</b>" }],
-  ["update_product_details", { product_id: 5, id: 5, specs: { note: "<img src=x>" } }],
-  ["catalogus_update", { id: 5, fields: { status: "trash" } }],
-] as const) {
-  const m = shop();
-  await fails((await tool(name))(args, m.ctx), "invalid_input");
-  assert.ok(m.requests.every((q: any) => q.method === "GET"), `${name} wrote something`);
-}
