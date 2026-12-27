@@ -190,7 +190,7 @@ import createReturn from "../connectors/myparcel/tools/create_return.ts";
   // De keuze om te mailen gaat altijd mee, want zonder keuze mailt MyParcel de klant
   for (const send_email of [true, false]) {
     const { ctx, requests, log } = make(sent);
-    assert.deepEqual(await createReturn({ ...args, send_email }, ctx), { shipment_id: 43, reference_identifier: "TEST-001-R", original_shipment_id: 42, email_requested: send_email });
+    assert.deepEqual(await createReturn({ ...args, send_email }, ctx), { shipment_id: 43, reference_identifier: "TEST-001-R", reference_confirmed: false, original_shipment_id: 42, email_requested: send_email });
     assert.deepEqual(requests.map(r => [r.method, r.path]), [["GET", "/shipments/42"], ["GET", "/shipments"], ["POST", "/shipments"]]);
     assert.deepEqual(requests[1].query, { reference_identifier: "TEST-001-R" });
     assert.deepEqual(requests[2].query, { send_return_mail: send_email ? 1 : 0 });
@@ -199,6 +199,9 @@ import createReturn from "../connectors/myparcel/tools/create_return.ts";
       name: "Test", email: "test@example.invalid", options: { package_type: 1 } }] } });
     assert.deepEqual(log, []);
   }
+  // Alleen een teruggegeven referentie geldt als bevestigd
+  const confirmed = make(sent, { data: { ids: [{ id: 43, reference_identifier: "TEST-001-R" }] } });
+  assert.equal((await createReturn(args, confirmed.ctx)).reference_confirmed, true);
   const none = make(sent);
   for (const bad of [{ confirm_costs: undefined }, { confirm_costs: "true" }, { send_email: undefined }, { send_email: 1 }, { email: "" }, { email: "geen adres" },
     { name: " " }, { name: "x".repeat(41) }, { name: "a\nb" }, { reference_identifier: ref }, { reference_identifier: "" }, { original_reference_identifier: undefined }]) {
@@ -215,7 +218,7 @@ import createReturn from "../connectors/myparcel/tools/create_return.ts";
   assert.equal(twice.requests.length, 2);
   for (const answer of [{ __status: 503, message: "private" }, {}, { data: { ids: [] } }, { data: { ids: [{ id: 42, reference_identifier: null }] } }, { data: { ids: [{ id: 43, reference_identifier: "OTHER" }] } }]) {
     const fake = make(sent, answer);
-    await fails(createReturn(args, fake.ctx), "conflict", /Do not retry/);
+    await fails(createReturn(args, fake.ctx), "conflict", /Do not retry\. Check the reference_identifier of this call/);
     assert.equal(fake.requests.length, 3);
   }
   await fails(createReturn(args, make(sent, { __status: 422, message: "private" }).ctx), "invalid_input", /^MyParcel rejected the shipment details\.$/);

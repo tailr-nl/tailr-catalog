@@ -2,7 +2,7 @@ type Row = Record<string, any>;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const UNCERTAIN = "Creation could not be verified. Do not retry. Check the original reference in MyParcel first.";
+const UNCERTAIN = "Creation could not be verified. Do not retry. Check the reference_identifier of this call in MyParcel first.";
 
 export async function request(ctx: any, req: Row) {
   try {
@@ -137,8 +137,9 @@ export async function createReturn(ctx: any, args: Row) {
     headers: { "content-type": "application/vnd.return_shipment+json;charset=utf-8" },
     body: { data: { return_shipments: [{ parent: parent.shipment_id, reference_identifier: ref, carrier: 1, name, email, options: { package_type: 1 } }] } } });
   const ids = response?.data?.data?.ids;
-  // The documented answer to a return can have an empty reference; another reference is wrong.
+  // The documented answer to a return has an empty reference, so report whether MyParcel confirmed ours.
   if (!Array.isArray(ids) || ids.length !== 1 || !Number.isSafeInteger(ids[0]?.id) || ids[0].id < 1 ||
       ids[0].id === parent.shipment_id || (ids[0].reference_identifier != null && ids[0].reference_identifier !== ref)) ctx.fail("conflict", UNCERTAIN);
-  return { shipment_id: ids[0].id, reference_identifier: ref, original_shipment_id: parent.shipment_id, email_requested: args.send_email };
+  return { shipment_id: ids[0].id, reference_identifier: ref, reference_confirmed: ids[0].reference_identifier === ref,
+    original_shipment_id: parent.shipment_id, email_requested: args.send_email };
 }

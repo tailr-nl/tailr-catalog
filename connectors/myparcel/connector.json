@@ -629,7 +629,7 @@
         "nl": "Maak na bevestiging één PostNL-retour bij een bestaande zending. MyParcel kan kosten rekenen en mailt de klant als je dat kiest.",
         "en": "After confirmation, create one PostNL return for an existing shipment. MyParcel can charge for it and emails the customer if you choose so."
       },
-      "description": "Create one PostNL return shipment for an existing, registered PostNL package. With send_email true MyParcel emails the customer how to get the return label; that email cannot be recalled. MyParcel can charge for the return. Returns the return shipment ID, no label. Check MyParcel after any uncertain result; never retry.",
+      "description": "Create one PostNL return shipment for an existing, registered PostNL package. With send_email true MyParcel emails the customer about the return; that email cannot be recalled. MyParcel can charge for the return. Returns the return shipment ID, no label. reference_confirmed false: MyParcel created the return but did not confirm your reference, so keep the ID; a lookup by reference may not find it. Check MyParcel after any uncertain result; never retry.",
       "version": "0.1.0",
       "level": "write",
       "audience": "api",

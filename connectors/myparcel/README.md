@@ -49,9 +49,11 @@ Reserveer de boeking blijvend in de app vóór het verzoek. De vervoerder kan ko
 
 - **Mail aan de klant.** MyParcel mailt de klant standaard. Daarom is `send_email` verplicht: `true` laat MyParcel mailen, `false` niet. Een verstuurde mail is niet terug te halen.
 - **Kosten.** `confirm_costs: true` is verplicht. Volgens MyParcel komt een pakket op de factuur zodra het aan de vervoerder is gegeven. Wat een retour kost en of dat bij jouw contract ook zo werkt, staat niet in de API-documentatie. Bij vooraf betalen vraagt MyParcel betaling voordat er een label komt.
-- **Label.** De functie geeft het nummer van de retour terug, geen label. Wil je het label zelf meesturen, haal het dan op met `book_package`, met het nummer en de referentie van de retour. Dat registreert de retour.
+- **Label.** De functie geeft het nummer van de retour terug, geen label. Wil je het label zelf meesturen, dan is `book_package` daarvoor bedoeld, met het nummer en de referentie van de retour. Dat registreert de retour. Met een echte retour is dit nog niet getest; het werkt alleen als MyParcel de referentie bij de retour bewaart.
 - **Terugdraaien.** Zolang er geen label is gemaakt, is de retour een concept en kun je hem in MyParcel verwijderen. Daarna niet meer.
 - **Opties.** De retour is een gewoon pakket zonder verzekering of handtekening; de standaardopties voor retouren van je winkel gelden niet.
+- **Referentie.** Bewaar altijd het nummer van de retour. `reference_confirmed: false` betekent dat de retour is gemaakt, maar dat MyParcel je referentie niet heeft bevestigd; in het voorbeeld van MyParcel is dat veld leeg. Zoeken op referentie vindt de retour dan misschien niet.
+- **Dubbele retour.** De functie weigert een referentie die MyParcel al kent. Ze kijkt niet of er bij dezelfde zending al een retour met een andere referentie is; houd dat bij in de app.
 
 Bij een onduidelijke uitkomst geldt hetzelfde als bij aanmaken: niet herhalen, maar eerst in MyParcel kijken. Pallets, zendingen met meer colli en een retour zonder oorspronkelijke zending kunnen niet.
 
