@@ -2798,7 +2798,12 @@
           "_embedded.entity.source.description",
           "_embedded.entity.destination.description",
           "_embedded.entity.remittanceInformation.unstructured",
-          "_embedded.entity.details.remainderDetails"
+          "_embedded.entity.details.remainderDetails",
+          "_embedded.entity._embedded.payment",
+          "_embedded.entity._embedded.refunds.metadata",
+          "_embedded.entity._embedded.refunds.description",
+          "_embedded.entity._embedded.captures.metadata",
+          "_embedded.entity._embedded.captures.description"
         ],
         "onError": "fail"
       }

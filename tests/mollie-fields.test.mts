@@ -63,6 +63,13 @@ for (const [kind, names] of Object.entries({
 })) for (const name of names) clean(name, list(kind, { id: "x_1", _embedded: { payment: paid } }));
 for (const name of ["get_payment_refund", "get_capture", "get_payment_chargeback"]) clean(name, { id: "x_1", _embedded: { payment: paid } });
 clean("get_webhook_event", { id: "event_1", _embedded: { entity: paid } });
+// Ook wat binnen het object van een gebeurtenis is ingesloten: de betaling, en metadata van captures en terugbetalingen
+const payer = { ...paid, description: PRIVATE, metadata, billingAddress: { givenName: PRIVATE }, details: { consumerName: PRIVATE } };
+assert.deepEqual(clean("get_webhook_event", { id: "event_1", _embedded: { entity: { id: "re_1", paymentId: "tr_1", _embedded: { payment: payer } } } })._embedded.entity, { id: "re_1", paymentId: "tr_1", _embedded: {} });
+assert.deepEqual(
+  clean("get_webhook_event", { id: "event_1", _embedded: { entity: { id: "tr_1", _embedded: { refunds: [{ id: "re_1", description: PRIVATE, metadata }], captures: [{ id: "cpt_1", description: PRIVATE, metadata }] } } } })._embedded.entity._embedded,
+  { refunds: [{ id: "re_1" }], captures: [{ id: "cpt_1" }] },
+);
 {
   const { ctx } = makeCtx({ routes: { "GET /payments": list("payments", { ...paid, mode: "live" }) } });
   assert.deepEqual((await listPayments({}, ctx))._embedded.payments[0].details, { remainderMethod: "ideal" });
