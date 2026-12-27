@@ -286,6 +286,16 @@ const toolOf = (name: string): any => [...connector.tools, ...connector.scripts]
   }
 }
 
+// Een webhook wijzigen kan wel, het adres ervan niet; geen enkele functie behalve het aanmelden neemt een webhookadres aan
+{
+  const update = toolOf("update_webhook");
+  assert.deepEqual(Object.keys(update.params), ["webhookId", "idempotency_key", "name", "eventTypes", "testmode"]);
+  // Tailr Core toetst de invoer aan het type: een lijst gebeurtenissen past alleen bij array
+  for (const name of ["create_webhook", "update_webhook"]) assert.equal(toolOf(name).params.eventTypes.type, "array", name);
+  const takesAddress = [...connector.tools, ...connector.scripts].filter((t: any) => /webhook/.test(t.name) && Object.entries<any>(t.params ?? {}).some(([name, p]) => /url|address/i.test(`${name} ${p.apiName ?? ""}`)));
+  assert.deepEqual(takesAddress.map(t => t.name), ["create_webhook"]);
+}
+
 // Adressen met een token en betaaltokens blijven uit het log bij functies die schrijven
 for (const tool of [...connector.tools, ...connector.scripts] as any[]) {
   if (tool.level === "read") continue;

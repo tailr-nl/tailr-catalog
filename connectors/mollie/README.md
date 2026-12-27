@@ -91,6 +91,8 @@ Gebruik je beide voor dezelfde betalingen, dan krijg je twee gebeurtenissen per 
 
 - **`create_webhook` is nu een code-functie** en neemt alleen het adres aan dat Tailr Core op dat moment aanmeldt. Een app of beheerder die de functie zelf aanroept, krijgt `invalid_input`. Een webhook naar een ander adres maak je in het Mollie-dashboard.
 - **`testmode` en `idempotency_key`** zijn bij `create_webhook` vervallen.
+- **`update_webhook` neemt geen `url` meer aan.** Naam en gebeurtenissen wijzigen kan nog wel. Het adres vervang je in Tailr Core (zie *Inrichten*), of in het Mollie-dashboard als de webhook niet van Tailr Core is.
+- **Een lijst van gebeurtenissen** (`eventTypes`) wordt weer geaccepteerd bij `create_webhook` en `update_webhook`. Tailr Core 0.4.8 tot en met 0.4.12 weigerde die bij eerdere versies van deze connector, waardoor webhooks aanzetten of het adres vervangen mislukte.
 - Webhooks die al aanstaan, blijven werken. Tailr Core 0.4.13 of nieuwer is nodig.
 
 ## Overstappen naar 4.4.0

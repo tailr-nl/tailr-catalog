@@ -26,8 +26,8 @@
       }
     ],
     "whatsNew": {
-      "en": "Turning on webhooks creates the webhook at Mollie only on the address that Tailr Core is registering at that moment. Creating a webhook for another address is done in the Mollie dashboard.",
-      "nl": "Bij het aanzetten van webhooks maakt de connector de webhook bij Mollie alleen op het adres dat Tailr Core op dat moment aanmeldt. Een webhook voor een ander adres maak je in het Mollie-dashboard."
+      "en": "Turning on webhooks creates the webhook at Mollie only on the address that Tailr Core is registering at that moment. Changing a webhook no longer changes its address. Use the Mollie dashboard for a webhook to another address. Turning on webhooks and choosing events works again: a list of events is accepted.",
+      "nl": "Bij het aanzetten van webhooks maakt de connector de webhook bij Mollie alleen op het adres dat Tailr Core op dat moment aanmeldt. Een webhook wijzigen verandert het adres niet meer. Een webhook naar een ander adres regel je in het Mollie-dashboard. Webhooks aanzetten en gebeurtenissen kiezen werkt weer: een lijst van gebeurtenissen wordt geaccepteerd."
     }
   },
   "$schema": "../../schemas/connector.json",
@@ -2522,10 +2522,10 @@
         "en": "Update webhook"
       },
       "summary": {
-        "nl": "Past naam, adres of gebeurtenissen van een webhook aan.",
-        "en": "Changes the name, address or events of a webhook."
+        "nl": "Past naam of gebeurtenissen van een webhook aan.",
+        "en": "Changes the name or events of a webhook."
       },
-      "description": "Wijzigt een webhook; alleen de velden die je meegeeft veranderen. Het antwoord bevat het adres niet.",
+      "description": "Wijzigt de naam of de gebeurtenissen van een webhook; alleen de velden die je meegeeft veranderen. Het adres wijzigen kan hier niet: vervang het adres in Tailr Core, of doe het in het Mollie-dashboard. Het antwoord bevat het adres niet.",
       "level": "admin",
       "confirmationRequired": true,
       "audience": "api",
@@ -2553,17 +2553,9 @@
           "description": "Nieuwe naam.",
           "apiName": "name"
         },
-        "url": {
-          "in": "body",
-          "type": "string",
-          "required": false,
-          "description": "Nieuw adres, met https://.",
-          "apiName": "url",
-          "secret": true
-        },
         "eventTypes": {
           "in": "body",
-          "type": "string",
+          "type": "array",
           "required": false,
           "description": "Nieuwe lijst gebeurtenissen.",
           "apiName": "eventTypes",
