@@ -89,6 +89,7 @@ Gebruik je beide voor dezelfde betalingen, dan krijg je twee gebeurtenissen per 
 
 ## Overstappen naar 4.4.0
 
+- **Een lijst van gebeurtenissen** (`eventTypes`) wordt weer geaccepteerd bij `create_webhook` en `update_webhook`. Tailr Core 0.4.8 en nieuwer weigerde die bij eerdere versies van deze connector, waardoor webhooks aanzetten of het adres vervangen mislukte.
 - **`create_payment` en `create_capture`** vragen bevestiging als de AI ze aanroept. Een app met een eigen sleutel heeft per functie een uitdrukkelijk *Toestaan* nodig; alleen een niveau is niet genoeg. Regel dat vóór het bijwerken.
 - **`metadata` staat niet meer in lijsten** van betalingen per uitbetaling, betaallink, klant of abonnement, van abonnementen, van verkoopfacturen en van saldo-overboekingen. Ook niet in het antwoord van `update_payment`, `cancel_payment`, `update_subscription`, `cancel_subscription` en `update_sales_invoice`, en niet bij `get_webhook_event`. Een app leest het per stuk met `get_payment`, `get_subscription`, `get_sales_invoice`, `get_transfer` of `get_connect_balance_transfer`.
 - **`list_payments` houdt het ordernummer.** Van `metadata` blijven alleen de velden `bestelling`, `order`, `order_id`, `orderId`, `order_number`, `orderNumber` en `reference` over, als er een nummer of een korte code met een cijfer in staat. De andere velden lees je met `get_payment`.

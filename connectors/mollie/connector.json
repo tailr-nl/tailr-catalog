@@ -26,8 +26,8 @@
       }
     ],
     "whatsNew": {
-      "en": "Creating a payment and capturing a reserved payment now ask for confirmation when the AI does it. Lists return less free text: your own metadata and the descriptions of transfers and bank transactions are looked up per item. The list of payments keeps the order number from the metadata. The list of sales invoices returns a fixed set of fields.",
-      "nl": "Een betaling aanmaken en een gereserveerde betaling innen vragen nu bevestiging als de AI het doet. Lijsten geven minder vrije tekst: je eigen metadata en de omschrijvingen van overboekingen en banktransacties vraag je per stuk op. De lijst van betalingen houdt het ordernummer uit de metadata. De lijst van verkoopfacturen geeft een vaste set velden."
+      "en": "Creating a payment and capturing a reserved payment now ask for confirmation when the AI does it. Lists return less free text: your own metadata and the descriptions of transfers and bank transactions are looked up per item. The list of payments keeps the order number from the metadata. The list of sales invoices returns a fixed set of fields. Turning on webhooks and choosing events works again: a list of events is accepted.",
+      "nl": "Een betaling aanmaken en een gereserveerde betaling innen vragen nu bevestiging als de AI het doet. Lijsten geven minder vrije tekst: je eigen metadata en de omschrijvingen van overboekingen en banktransacties vraag je per stuk op. De lijst van betalingen houdt het ordernummer uit de metadata. De lijst van verkoopfacturen geeft een vaste set velden. Webhooks aanzetten en gebeurtenissen kiezen werkt weer: een lijst van gebeurtenissen wordt geaccepteerd."
     }
   },
   "$schema": "../../schemas/connector.json",
@@ -2403,7 +2403,7 @@
         },
         "eventTypes": {
           "in": "body",
-          "type": "string",
+          "type": "array",
           "required": true,
           "description": "Gebeurtenissen, bijv. payment-link.paid, of * voor alles.",
           "apiName": "eventTypes",
@@ -2572,7 +2572,7 @@
         },
         "eventTypes": {
           "in": "body",
-          "type": "string",
+          "type": "array",
           "required": false,
           "description": "Nieuwe lijst gebeurtenissen.",
           "apiName": "eventTypes",

@@ -225,7 +225,6 @@ interface RequestData {
   path: string;
   via: string;
   body: unknown;
-  requesterEmail: string | null;
 }
 
 /** Een goedgekeurd verzoek dat de aanvrager zelf afmaakt op de invulpagina van Tailr Core */
@@ -257,7 +256,6 @@ interface LegacyRow {
   id: string;
   requester_id: string;
   requester_name: string;
-  requester_email: string | null;
   via: string;
   kind: Kind;
   method: string;
@@ -435,7 +433,7 @@ export function register(api: PluginApi) {
   const titleOf = (u: Unfinished) => ({ en: `Finish: ${u.subject || LABEL_EN[u.kind]}`, nl: `Afmaken: ${u.subject || LABEL[u.kind]}` });
 
   /** Een verzoek in Te bevestigen zetten. Hetzelfde verzoek dat al open staat, geeft hetzelfde id. */
-  function addRequest(requester: { id: string; name: string; email: string | null }, data: RequestData, key: string, summary: Record<string, unknown>): { id: string; fresh: boolean } {
+  function addRequest(requester: { id: string; name: string }, data: RequestData, key: string, summary: Record<string, unknown>): { id: string; fresh: boolean } {
     const existing = api.pending.open("request", key);
     if (existing) return { id: existing, fresh: false };
     const cfg = config();
@@ -467,7 +465,7 @@ export function register(api: PluginApi) {
       details: labelled(summary),
       requester: { id: requester.id, name: requester.name },
       allowSelf: cfg.allowSelf,
-      data: { ...data, requesterEmail: requester.email } satisfies RequestData,
+      data,
     });
     return { id, fresh: true };
   }
@@ -476,14 +474,17 @@ export function register(api: PluginApi) {
   for (const row of api.db.all<LegacyRow>("SELECT * FROM tp_koppelingen_goedkeuren_requests WHERE status = 'pending'")) {
     const body = api.settings.get<unknown>(`body:${row.id}`) ?? null;
     const key = `${row.requester_id}|${row.body_hash}`;
-    const { id } = addRequest({ id: row.requester_id, name: row.requester_name, email: row.requester_email }, { kind: row.kind, method: row.method, path: row.path, via: row.via, body, requesterEmail: row.requester_email }, key, JSON.parse(row.summary_json));
+    const { id } = addRequest({ id: row.requester_id, name: row.requester_name }, { kind: row.kind, method: row.method, path: row.path, via: row.via, body }, key, JSON.parse(row.summary_json));
     api.db.run("UPDATE tp_koppelingen_goedkeuren_requests SET status = 'moved', note = ? WHERE id = ?", id, row.id);
     api.settings.remove(`body:${row.id}`);
     api.log.info(`request ${row.id} is now listed under To confirm as ${id}`);
   }
 
-  async function notifyRequester(data: RequestData, approved: boolean, approver: string, note?: string, failed?: { en: string; nl: string }, finish = false) {
-    if (!api.users.mailEnabled() || !data.requesterEmail) return;
+  async function notifyRequester(requesterId: string, data: RequestData, approved: boolean, approver: string, note?: string, failed?: { en: string; nl: string }, finish = false) {
+    if (!api.users.mailEnabled()) return;
+    // Het adres van nu, niet dat van het moment van aanvragen; oudere items bevatten nog een adres, dat telt niet
+    const to = api.users.get(requesterId);
+    if (!to?.email || to.disabled) return;
     const screen = `${api.publicUrl}/plugins/koppelingen-goedkeuren`;
     // In beide talen: een plugin weet de taal van de ontvanger niet
     const subject = approved ? `Approved / Goedgekeurd: ${LABEL_EN[data.kind]}` : `Rejected / Afgewezen: ${LABEL_EN[data.kind]}`;
@@ -506,7 +507,7 @@ export function register(api: PluginApi) {
       ? `Je verzoek (${LABEL[data.kind]}) is goedgekeurd door ${approver}.\n${failed.nl}`
       : `Je verzoek (${LABEL[data.kind]}) is goedgekeurd door ${approver} en uitgevoerd.`;
     const text = `${en}\n\n${nl}\n`;
-    await api.sendMail(data.requesterEmail, subject, text).catch((e) => api.log.warn("email to the requester failed:", e));
+    await api.sendMail(to.email, subject, text).catch((e) => api.log.warn("email to the requester failed:", e));
   }
 
   /** De connector zoals Tailr Core hem nu heeft; lukt opzoeken niet, dan staat alleen het id in het verzoek */
@@ -571,7 +572,7 @@ export function register(api: PluginApi) {
     const summary = summarize(kind, body, ctx.path, await fromCatalog(kind, p.id, body), await connectionsFor(p.id, body));
     if (kind === "connector-update") Object.assign(summary, await updateOf(p.id, String(summary.connectionId)));
     // De volledige body (met eventuele tokens) staat alleen versleuteld bij het item, en is weg na de beslissing
-    const { id, fresh } = addRequest({ id: p.id, name: p.name, email: p.email ?? null }, { kind, method: ctx.method, path: ctx.path, via: p.via, body: guide ? body : ctx.body ?? null, requesterEmail: p.email ?? null }, key, summary);
+    const { id, fresh } = addRequest({ id: p.id, name: p.name }, { kind, method: ctx.method, path: ctx.path, via: p.via, body: guide ? body : ctx.body ?? null }, key, summary);
     if (fresh) api.log.info(`request ${id}: ${LABEL_EN[kind]} by ${p.name} (${p.via})`);
     return {
       deny: grantMode
@@ -589,7 +590,7 @@ export function register(api: PluginApi) {
     const data = item.data as RequestData | null;
     if (!data || !item.requester) throw new Error("The request is no longer complete (data is missing)");
     if (decision === "reject") {
-      void notifyRequester(data, false, approver.name, note);
+      void notifyRequester(item.requester.id, data, false, approver.name, note);
       return { rejected: true };
     }
     if (isGrant(data.kind, data.via)) {
@@ -599,7 +600,7 @@ export function register(api: PluginApi) {
         "INSERT INTO tp_koppelingen_goedkeuren_grants (requester_id, adapter_id, request_id, expires_at) VALUES (?, ?, ?, ?) ON CONFLICT(requester_id, adapter_id) DO UPDATE SET request_id = excluded.request_id, expires_at = excluded.expires_at",
         item.requester.id, adapterId, item.id, expires,
       );
-      void notifyRequester(data, true, approver.name);
+      void notifyRequester(item.requester.id, data, true, approver.name);
       return { grantedUntil: expires };
     }
     // Uitvoeren namens de aanvrager, met dezelfde controles als altijd
@@ -608,7 +609,7 @@ export function register(api: PluginApi) {
     const result = await carryOut(requester.id, data.method, data.path, body);
     if (result.status >= 400) {
       const message = errorOf(result.data);
-      void notifyRequester(data, true, approver.name, undefined, { en: `Carrying it out failed: ${message}`, nl: `Uitvoeren mislukte: ${message}` });
+      void notifyRequester(item.requester.id, data, true, approver.name, undefined, { en: `Carrying it out failed: ${message}`, nl: `Uitvoeren mislukte: ${message}` });
       throw new Error(`Carrying out the request failed (${result.status}): ${message}`);
     }
     const page = setupPage(result.data);
@@ -616,7 +617,7 @@ export function register(api: PluginApi) {
       const subject = what(summarize(data.kind, (data.body ?? {}) as Record<string, unknown>, data.path));
       const until = Date.now() + SETUP_GRANT_HOURS * 3_600_000;
       unfinished.set(item.id, { requesterId: requester.id, kind: data.kind, subject, request: { method: data.method, path: data.path, body }, ...page, until });
-      void notifyRequester(data, true, approver.name, undefined, undefined, true);
+      void notifyRequester(item.requester.id, data, true, approver.name, undefined, undefined, true);
       // Zonder de link: die werkt alleen voor de aanvrager
       const self = approver.id === requester.id;
       return {
@@ -631,7 +632,7 @@ export function register(api: PluginApi) {
         },
       };
     }
-    void notifyRequester(data, true, approver.name);
+    void notifyRequester(item.requester.id, data, true, approver.name);
     return { status: result.status, data: result.data };
   });
 
