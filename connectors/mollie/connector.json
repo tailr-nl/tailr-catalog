@@ -26,8 +26,8 @@
       }
     ],
     "whatsNew": {
-      "en": "Turning on webhooks creates the webhook at Mollie only on the address that Tailr Core is registering at that moment. Changing a webhook no longer changes its address. Use the Mollie dashboard for a webhook to another address.",
-      "nl": "Bij het aanzetten van webhooks maakt de connector de webhook bij Mollie alleen op het adres dat Tailr Core op dat moment aanmeldt. Een webhook wijzigen verandert het adres niet meer. Een webhook naar een ander adres regel je in het Mollie-dashboard."
+      "en": "Turning on webhooks creates the webhook at Mollie only on the address that Tailr Core is registering at that moment. Changing a webhook no longer changes its address. Use the Mollie dashboard for a webhook to another address. The steps for setting up the connection are now available in English and Dutch.",
+      "nl": "Bij het aanzetten van webhooks maakt de connector de webhook bij Mollie alleen op het adres dat Tailr Core op dat moment aanmeldt. Een webhook wijzigen verandert het adres niet meer. Een webhook naar een ander adres regel je in het Mollie-dashboard. De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels."
     }
   },
   "$schema": "../../schemas/connector.json",
@@ -64,7 +64,10 @@
       "secret": true,
       "required": true,
       "pattern": "^access_[A-Za-z0-9_-]{20,}$",
-      "patternHint": "Gebruik een Advanced access token (begint met access_). Een live_- of test_-sleutel geldt maar voor één profiel."
+      "patternHint": {
+        "en": "Use an Advanced access token (starts with access_). A live_ or test_ key only covers one profile.",
+        "nl": "Gebruik een Advanced access token (begint met access_). Een live_- of test_-sleutel geldt maar voor één profiel."
+      }
     },
     {
       "name": "PROFILE_ID",
@@ -79,7 +82,10 @@
       "secret": false,
       "required": false,
       "pattern": "^pfl_[A-Za-z0-9]{1,64}$",
-      "patternHint": "Een profiel-id begint met pfl_",
+      "patternHint": {
+        "en": "A profile ID starts with pfl_",
+        "nl": "Een profiel-id begint met pfl_"
+      },
       "chooseWith": "list_profiles"
     },
     {
@@ -106,19 +112,37 @@
   "setup": {
     "minutes": 5,
     "prerequisites": [
-      "Een Mollie-account met de rol Admin (nodig om een token te maken)"
+      {
+        "en": "A Mollie account with the Admin role (needed to create a token)",
+        "nl": "Een Mollie-account met de rol Admin (nodig om een token te maken)"
+      }
     ],
     "steps": [
       {
         "id": "token",
-        "title": "Advanced access token maken",
-        "instruction": "Open het Mollie-dashboard en ga naar Developers → API keys → Advanced access tokens. Klik op Nieuw token, kies live (of test om te proberen) en koppel het zo mogelijk aan het profiel van je webshop. Vink de rechten aan die je wilt gebruiken: alleen de .read-rechten om te lezen, of ook .write om betalingen, terugbetalingen en dergelijke te doen. Kopieer het token (begint met access_). Je plakt het straks op de invulpagina, niet in de chat.",
+        "title": {
+          "en": "Create an Advanced access token",
+          "nl": "Advanced access token maken"
+        },
+        "instruction": {
+          "en": "Open the Mollie dashboard and go to Developers → API keys → Advanced access tokens. Create a new token, choose live (or test to try it out) and link it to the profile of your shop if possible. Tick the permissions you want to use: only the .read permissions to read, or also .write to make payments, refunds and so on. Copy the token (starts with access_). You paste it on the setup page later, not in the chat.",
+          "nl": "Open het Mollie-dashboard en ga naar Developers → API keys → Advanced access tokens. Klik op Nieuw token, kies live (of test om te proberen) en koppel het zo mogelijk aan het profiel van je webshop. Vink de rechten aan die je wilt gebruiken: alleen de .read-rechten om te lezen, of ook .write om betalingen, terugbetalingen en dergelijke te doen. Kopieer het token (begint met access_). Je plakt het straks op de invulpagina, niet in de chat."
+        },
         "url": "https://my.mollie.com/dashboard",
         "copy": {
-          "Alleen lezen": "balance-transfers.read balances.read business-account-draft-transfers.read business-account-transfers.read business-accounts.read clients.read customers.read events.read invoices.read mandates.read onboarding.read organizations.read payment-links.read payments.read payouts.read profiles.read refunds.read sales-invoices.read sessions.read settlements.read subscriptions.read terminals.read unmatched-credit-transfers.read webhooks.read",
-          "Ook schrijven": "balance-transfers.write business-account-draft-transfers.write business-account-payee-verifications.write business-account-transfers.write clients.write customers.write mandates.write onboarding.write payment-links.write payments.write payouts.write profiles.write refunds.write sales-invoices.write sessions.write subscriptions.write terminals.write unmatched-credit-transfers.write webhooks.write"
+          "en": {
+            "Read only": "balance-transfers.read balances.read business-account-draft-transfers.read business-account-transfers.read business-accounts.read clients.read customers.read events.read invoices.read mandates.read onboarding.read organizations.read payment-links.read payments.read payouts.read profiles.read refunds.read sales-invoices.read sessions.read settlements.read subscriptions.read terminals.read unmatched-credit-transfers.read webhooks.read",
+            "Also write": "balance-transfers.write business-account-draft-transfers.write business-account-payee-verifications.write business-account-transfers.write clients.write customers.write mandates.write onboarding.write payment-links.write payments.write payouts.write profiles.write refunds.write sales-invoices.write sessions.write subscriptions.write terminals.write unmatched-credit-transfers.write webhooks.write"
+          },
+          "nl": {
+            "Alleen lezen": "balance-transfers.read balances.read business-account-draft-transfers.read business-account-transfers.read business-accounts.read clients.read customers.read events.read invoices.read mandates.read onboarding.read organizations.read payment-links.read payments.read payouts.read profiles.read refunds.read sales-invoices.read sessions.read settlements.read subscriptions.read terminals.read unmatched-credit-transfers.read webhooks.read",
+            "Ook schrijven": "balance-transfers.write business-account-draft-transfers.write business-account-payee-verifications.write business-account-transfers.write clients.write customers.write mandates.write onboarding.write payment-links.write payments.write payouts.write profiles.write refunds.write sales-invoices.write sessions.write subscriptions.write terminals.write unmatched-credit-transfers.write webhooks.write"
+          }
         },
-        "note": "Tailr Core weigert live_- en test_-sleutels: die gelden maar voor één profiel en geven geen toegang tot onder meer uitbetalingen, saldi en facturen. Geef het token alleen de rechten die je echt gebruikt; de rollen in Tailr Core bepalen daarna per gebruiker wat mag."
+        "note": {
+          "en": "Tailr Core refuses live_ and test_ keys: they only cover one profile and give no access to settlements, balances and invoices, among other things. Give the token only the permissions you really use; the roles in Tailr Core then decide what each user may do.",
+          "nl": "Tailr Core weigert live_- en test_-sleutels: die gelden maar voor één profiel en geven geen toegang tot onder meer uitbetalingen, saldi en facturen. Geef het token alleen de rechten die je echt gebruikt; de rollen in Tailr Core bepalen daarna per gebruiker wat mag."
+        }
       }
     ],
     "testWith": "get_balance"

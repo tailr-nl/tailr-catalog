@@ -36,14 +36,15 @@
       }
     ],
     "whatsNew": {
-      "en": "Pinterest: when Pinterest returns no boards while the account has them (for example because the connection uses the sandbox), the board list now says why instead of showing an empty list.",
-      "nl": "Pinterest: geeft Pinterest geen borden terwijl het account ze wel heeft (bijvoorbeeld omdat de koppeling op de sandbox staat), dan zegt de lijst met borden nu waarom, in plaats van een lege lijst."
+      "en": "The steps for setting up the connection are now available in English and Dutch.",
+      "nl": "De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "pinterest",
   "name": "Pinterest",
-  "version": "0.3.3",
+  "version": "0.3.4",
+  "minCore": "0.4.13",
   "maturity": "beta",
   "description": {
     "en": "Pinterest (API v5): boards, your own pins, placing a pin with an image from your shop after confirmation, and impressions, saves and clicks per pin or for the account.",
@@ -65,7 +66,10 @@
       "secret": false,
       "required": true,
       "pattern": "^[0-9]+$",
-      "patternHint": "Only the digits of the App ID, e.g. 1234567"
+      "patternHint": {
+        "en": "Only the digits of the App ID, e.g. 1234567",
+        "nl": "Alleen de cijfers van de App-id, bijv. 1234567"
+      }
     },
     {
       "name": "CLIENT_SECRET",
@@ -92,7 +96,10 @@
       "secret": false,
       "required": false,
       "pattern": "^[0-9]+$",
-      "patternHint": "The id of a board (digits), chosen from list_boards",
+      "patternHint": {
+        "en": "The id of a board (digits), chosen from list_boards",
+        "nl": "Het id van een bord (cijfers), gekozen uit list_boards"
+      },
       "chooseWith": "list_boards"
     },
     {
@@ -108,7 +115,10 @@
       "secret": false,
       "required": false,
       "pattern": "^[a-z0-9.-]+(\\s*,\\s*[a-z0-9.-]+)*$",
-      "patternHint": "Domains in lower case, separated by commas, e.g. example.com,cdn.example.com"
+      "patternHint": {
+        "en": "Domains in lower case, separated by commas, e.g. example.com,cdn.example.com",
+        "nl": "Domeinen in kleine letters, gescheiden door komma's, bijv. voorbeeld.nl,cdn.voorbeeld.nl"
+      }
     },
     {
       "name": "PINTEREST_API",
@@ -145,30 +155,62 @@
     "minutes": 15,
     "testWith": "get_user_account",
     "prerequisites": [
-      "Een zakelijk Pinterest-account (gratis; een persoonlijk account zet je om via Instellingen → Accountbeheer)",
-      "Een app op developers.pinterest.com; een nieuwe app begint met Trial-toegang"
+      {
+        "en": "A Pinterest business account (free; you convert a personal account under Settings → Account management)",
+        "nl": "Een zakelijk Pinterest-account (gratis; een persoonlijk account zet je om via Instellingen → Accountbeheer)"
+      },
+      {
+        "en": "An app on developers.pinterest.com; a new app starts with Trial access",
+        "nl": "Een app op developers.pinterest.com; een nieuwe app begint met Trial-toegang"
+      }
     ],
     "steps": [
       {
         "id": "create-app",
-        "title": "App maken op developers.pinterest.com",
-        "instruction": "Log in met het zakelijke Pinterest-account, open My apps en klik op Connect app. Vul de naam in (bijv. Tailr Core), de website van je organisatie en een korte omschrijving, accepteer de voorwaarden en dien de aanvraag in. Pinterest beoordeelt de aanvraag; de app begint met Trial-toegang.",
+        "title": {
+          "en": "Create an app on developers.pinterest.com",
+          "nl": "App maken op developers.pinterest.com"
+        },
+        "instruction": {
+          "en": "Sign in with the Pinterest business account, open My apps and click Connect app. Enter the name (e.g. Tailr Core), the website of your organization and a short description, accept the terms and submit the request. Pinterest reviews the request; the app starts with Trial access.",
+          "nl": "Log in met het zakelijke Pinterest-account, open My apps en klik op Connect app. Vul de naam in (bijv. Tailr Core), de website van je organisatie en een korte omschrijving, accepteer de voorwaarden en dien de aanvraag in. Pinterest beoordeelt de aanvraag; de app begint met Trial-toegang."
+        },
         "url": "https://developers.pinterest.com/apps/",
-        "note": "Met Trial-toegang kan de app lezen, maar geen pins plaatsen op je echte account: Pinterest weigert dat met 403. Testen kan in de sandbox (instelling Pinterest-API = api-sandbox); die pins komen niet op je echte account. Voor echte pins vraag je op de pagina van de app Standard access aan; Pinterest vraagt dan een korte video waarin de app een pin plaatst (die kun je in de sandbox opnemen)."
+        "note": {
+          "en": "With Trial access the app can read, but not place pins on your real account: Pinterest refuses that with 403. You can test in the sandbox (setting Pinterest environment = Sandbox); those pins do not appear on your real account. For real pins, request Standard access on the page of the app; Pinterest then asks for a short video in which the app places a pin (you can record it in the sandbox).",
+          "nl": "Met Trial-toegang kan de app lezen, maar geen pins plaatsen op je echte account: Pinterest weigert dat met 403. Testen kan in de sandbox (instelling Pinterest-omgeving = Sandbox); die pins komen niet op je echte account. Voor echte pins vraag je op de pagina van de app Standard access aan; Pinterest vraagt dan een korte video waarin de app een pin plaatst (die kun je in de sandbox opnemen)."
+        }
       },
       {
         "id": "redirect-uri",
-        "title": "Terugkeeradres toevoegen",
-        "instruction": "Open de app (Manage), voeg het adres hieronder toe bij Redirect URIs en sla op. Kopieer de App-id; de App secret key plak je straks op de invulpagina in Tailr Core.",
+        "title": {
+          "en": "Add the redirect address",
+          "nl": "Terugkeeradres toevoegen"
+        },
+        "instruction": {
+          "en": "Open the app (Manage), add the address below under Redirect URIs and save. Copy the App ID; you paste the App secret key on the setup page in Tailr Core later.",
+          "nl": "Open de app (Manage), voeg het adres hieronder toe bij Redirect URIs en sla op. Kopieer de App-id; de App secret key plak je straks op de invulpagina in Tailr Core."
+        },
         "url": "https://developers.pinterest.com/apps/",
         "copy": {
-          "Redirect URI": "{{redirectUri}}"
+          "en": {
+            "Redirect URI": "{{redirectUri}}"
+          },
+          "nl": {
+            "Redirect URI": "{{redirectUri}}"
+          }
         }
       },
       {
         "id": "default-board",
-        "title": "Standaardbord kiezen",
-        "instruction": "Kies na het inloggen bij Pinterest het bord waar nieuwe pins standaard op komen. De AI kan per pin een ander bord kiezen.",
+        "title": {
+          "en": "Choose the default board",
+          "nl": "Standaardbord kiezen"
+        },
+        "instruction": {
+          "en": "After signing in to Pinterest, choose the board where new pins go by default. The AI can choose another board for each pin.",
+          "nl": "Kies na het inloggen bij Pinterest het bord waar nieuwe pins standaard op komen. De AI kan per pin een ander bord kiezen."
+        },
         "afterConnect": true
       }
     ]

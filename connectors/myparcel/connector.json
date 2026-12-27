@@ -2,8 +2,8 @@
   "$schema": "../../schemas/connector.json",
   "presentation": {
     "whatsNew": {
-      "en": "Turning on webhooks registers only the address that Tailr Core is registering at that moment at MyParcel.",
-      "nl": "Bij het aanzetten van webhooks meldt de connector bij MyParcel alleen het adres aan dat Tailr Core op dat moment aanmeldt."
+      "en": "Turning on webhooks registers only the address that Tailr Core is registering at that moment at MyParcel. The steps for setting up the connection are now available in English and Dutch.",
+      "nl": "Bij het aanzetten van webhooks meldt de connector bij MyParcel alleen het adres aan dat Tailr Core op dat moment aanmeldt. De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels."
     }
   },
   "id": "myparcel",
@@ -52,15 +52,27 @@
   "setup": {
     "minutes": 5,
     "prerequisites": [
-      "Een MyParcel-account met toegang tot de instellingen van de winkel"
+      {
+        "en": "A MyParcel account with access to the shop settings",
+        "nl": "Een MyParcel-account met toegang tot de instellingen van de winkel"
+      }
     ],
     "steps": [
       {
         "id": "api-key",
-        "title": "API-sleutel maken in MyParcel",
-        "instruction": "Open de link en log in op de backoffice van MyParcel. Ga naar de instellingen van je winkel en open het onderdeel Integratie. Genereer daar de API-sleutel en kopieer hem. Je plakt hem straks op de invulpagina, niet in de chat.",
+        "title": {
+          "en": "Create an API key in MyParcel",
+          "nl": "API-sleutel maken in MyParcel"
+        },
+        "instruction": {
+          "en": "Open the link and sign in to the MyParcel backoffice. Go to the settings of your shop and open the Integration section. Generate the API key there and copy it. You paste it on the setup page later, not in the chat.",
+          "nl": "Open de link en log in op de backoffice van MyParcel. Ga naar de instellingen van je winkel en open het onderdeel Integratie. Genereer daar de API-sleutel en kopieer hem. Je plakt hem straks op de invulpagina, niet in de chat."
+        },
         "url": "https://backoffice.myparcel.nl/settings/integration/",
-        "note": "Gebruikt een ander systeem deze winkel al? Maak dan niet zomaar een nieuwe sleutel: volgens MyParcel maak je een sleutel ongeldig door hem opnieuw te genereren. Plak de sleutel zoals MyParcel hem toont; Tailr Core codeert hem zelf."
+        "note": {
+          "en": "Does another system already use this shop? Then do not just create a new key: according to MyParcel, generating a key again makes the old one invalid. Paste the key as MyParcel shows it; Tailr Core encodes it itself.",
+          "nl": "Gebruikt een ander systeem deze winkel al? Maak dan niet zomaar een nieuwe sleutel: volgens MyParcel maak je een sleutel ongeldig door hem opnieuw te genereren. Plak de sleutel zoals MyParcel hem toont; Tailr Core codeert hem zelf."
+        }
       }
     ],
     "testWith": "list_subscriptions"

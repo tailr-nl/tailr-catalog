@@ -27,8 +27,8 @@
       }
     ],
     "whatsNew": {
-      "en": "The token now goes in the request body instead of the URL, so “Only allow secure requests” can be on in Matomo. Errors from Matomo now show up as errors. Needs the final address of your Matomo: an address that redirects no longer works.",
-      "nl": "Het token gaat nu mee in de inhoud van het verzoek in plaats van in het adres, dus 'Alleen beveiligde verzoeken toestaan' mag in Matomo aan. Een fout van Matomo is nu ook als fout te zien. Vul het uiteindelijke adres van je Matomo in: een adres dat doorstuurt werkt niet meer."
+      "en": "The token now goes in the request body instead of the URL, so “Only allow secure requests” can be on in Matomo. Errors from Matomo now show up as errors. Needs the final address of your Matomo: an address that redirects no longer works. The steps for setting up the connection are now available in English and Dutch.",
+      "nl": "Het token gaat nu mee in de inhoud van het verzoek in plaats van in het adres, dus 'Alleen beveiligde verzoeken toestaan' mag in Matomo aan. Een fout van Matomo is nu ook als fout te zien. Vul het uiteindelijke adres van je Matomo in: een adres dat doorstuurt werkt niet meer. De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels."
     }
   },
   "$schema": "../schemas/connector.json",
@@ -55,7 +55,10 @@
       },
       "secret": false,
       "pattern": "^https://[^/]+(/[^?#]*[^/?#])?$",
-      "patternHint": "Een https-adres zonder / aan het eind, bijv. https://mijnbedrijf.matomo.cloud"
+      "patternHint": {
+        "en": "An https address without a trailing slash, e.g. https://example.matomo.cloud",
+        "nl": "Een https-adres zonder / aan het eind, bijv. https://mijnbedrijf.matomo.cloud"
+      }
     },
     {
       "name": "TOKEN",
@@ -87,7 +90,10 @@
         "label": "name"
       },
       "pattern": "^[0-9]*$",
-      "patternHint": "Alleen cijfers"
+      "patternHint": {
+        "en": "Digits only",
+        "nl": "Alleen cijfers"
+      }
     }
   ],
   "limits": {
@@ -125,15 +131,30 @@
   "setup": {
     "minutes": 5,
     "prerequisites": [
-      "Het uiteindelijke adres van je Matomo, zonder omleiding: open Matomo in je browser en neem het adres over dat er dan staat, zonder index.php",
-      "Een Matomo-gebruiker met alleen 'Bekijken'-rechten op de website(s); maak er zo nodig een aan"
+      {
+        "en": "The final address of your Matomo, without a redirect: open Matomo in your browser and copy the address you see there, without index.php",
+        "nl": "Het uiteindelijke adres van je Matomo, zonder omleiding: open Matomo in je browser en neem het adres over dat er dan staat, zonder index.php"
+      },
+      {
+        "en": "A Matomo user with only 'View' access to the website(s); create one if needed",
+        "nl": "Een Matomo-gebruiker met alleen 'Bekijken'-rechten op de website(s); maak er zo nodig een aan"
+      }
     ],
     "steps": [
       {
         "id": "token",
-        "title": "Token maken in Matomo",
-        "instruction": "Log in in Matomo als de gebruiker met alleen Bekijken-rechten. Ga naar Beheer (tandwiel) → Persoonlijk → Beveiliging → Authenticatietokens en klik op Nieuw token aanmaken. 'Alleen beveiligde verzoeken toestaan' mag aan blijven. Kopieer het token. Je plakt het straks op de invulpagina, niet in de chat.",
-        "note": "Tailr Core stuurt het token mee in de inhoud van elk verzoek, niet in het adres."
+        "title": {
+          "en": "Create a token in Matomo",
+          "nl": "Token maken in Matomo"
+        },
+        "instruction": {
+          "en": "Sign in to Matomo as the user with only View access. Go to Administration (gear icon) → Personal → Security → Auth tokens and click Create new token. 'Only allow secure requests' can stay on. Copy the token. You paste it on the setup page later, not in the chat.",
+          "nl": "Log in in Matomo als de gebruiker met alleen Bekijken-rechten. Ga naar Beheer (tandwiel) → Persoonlijk → Beveiliging → Authenticatietokens en klik op Nieuw token aanmaken. 'Alleen beveiligde verzoeken toestaan' mag aan blijven. Kopieer het token. Je plakt het straks op de invulpagina, niet in de chat."
+        },
+        "note": {
+          "en": "Tailr Core sends the token in the body of each request, not in the address.",
+          "nl": "Tailr Core stuurt het token mee in de inhoud van elk verzoek, niet in het adres."
+        }
       }
     ]
   },

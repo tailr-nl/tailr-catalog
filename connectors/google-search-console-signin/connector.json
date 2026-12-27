@@ -45,19 +45,20 @@
       }
     ],
     "whatsNew": {
-      "en": "Sitemap status, URL inspection (is this page indexed, and why not?), Discover and Google News performance, fresh data from the last few days, and search performance beyond 25,000 rows.",
-      "nl": "Sitemapstatus, URL-inspectie (staat deze pagina in Google, en zo niet waarom niet?), prestaties in Discover en Google Nieuws, verse cijfers van de laatste dagen, en zoekprestaties voorbij 25.000 rijen."
+      "en": "The steps for setting up the connection are now available in English and Dutch.",
+      "nl": "De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "google-search-console-signin",
   "name": "Google Search Console (sign in)",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "variantOf": "google-search-console",
   "variantTitle": {
     "en": "Sign in with your own Google account",
     "nl": "Inloggen met je eigen Google-account"
   },
+  "minCore": "0.4.13",
   "description": {
     "en": "Google Search Console, read only: search performance (clicks, impressions, click-through rate and position by query, page, country, device or date, also for Discover and Google News), sitemap status and URL inspection. Signed in with your own Google account instead of a service account.",
     "nl": "Google Search Console, alleen lezen: zoekprestaties (klikken, vertoningen, doorklikratio en positie per zoekopdracht, pagina, land, apparaat of dag, ook voor Discover en Google Nieuws), sitemapstatus en URL-inspectie. Ingelogd met je eigen Google-account in plaats van een serviceaccount."
@@ -77,7 +78,10 @@
       },
       "secret": false,
       "pattern": "\\.apps\\.googleusercontent\\.com$",
-      "patternHint": "Een Client-id van Google eindigt op .apps.googleusercontent.com"
+      "patternHint": {
+        "en": "A Google Client ID ends with .apps.googleusercontent.com",
+        "nl": "Een Client-id van Google eindigt op .apps.googleusercontent.com"
+      }
     },
     {
       "name": "CLIENT_SECRET",
@@ -112,34 +116,69 @@
   "setup": {
     "minutes": 10,
     "prerequisites": [
-      "Een Google-account dat de website in Search Console kan zien",
-      "Toegang tot Google Cloud Console (een nieuw project mag; gebruik je al een client voor Google Analytics, dan kun je die hergebruiken)"
+      {
+        "en": "A Google account that can see the website in Search Console",
+        "nl": "Een Google-account dat de website in Search Console kan zien"
+      },
+      {
+        "en": "Access to Google Cloud Console (a new project is fine; you can reuse a client you already have for Google Analytics)",
+        "nl": "Toegang tot Google Cloud Console (een nieuw project mag; gebruik je al een client voor Google Analytics, dan kun je die hergebruiken)"
+      }
     ],
     "steps": [
       {
         "id": "enable-api",
-        "title": "Search Console API inschakelen",
-        "instruction": "Open de link, kies bovenaan je project (of maak er een) en klik op Inschakelen.",
+        "title": {
+          "en": "Enable the Search Console API",
+          "nl": "Search Console API inschakelen"
+        },
+        "instruction": {
+          "en": "Open the link, choose your project at the top (or create one) and click Enable.",
+          "nl": "Open de link, kies bovenaan je project (of maak er een) en klik op Inschakelen."
+        },
         "url": "https://console.cloud.google.com/apis/library/searchconsole.googleapis.com"
       },
       {
         "id": "consent",
-        "title": "Toestemmingsscherm instellen",
-        "instruction": "Al gedaan voor een andere Google-koppeling in hetzelfde project? Dan kun je deze stap overslaan. Anders: open de link en vul een app-naam (bijv. Tailr Core) en je e-mailadres in. Kies bij Doelgroep: Extern, en zet de publicatiestatus op In productie.",
+        "title": {
+          "en": "Set up the consent screen",
+          "nl": "Toestemmingsscherm instellen"
+        },
+        "instruction": {
+          "en": "Already done for another Google connection in the same project? Then you can skip this step. Otherwise: open the link and enter an app name (e.g. Tailr Core) and your email address. Under Audience, choose External, and set the publishing status to In production.",
+          "nl": "Al gedaan voor een andere Google-koppeling in hetzelfde project? Dan kun je deze stap overslaan. Anders: open de link en vul een app-naam (bijv. Tailr Core) en je e-mailadres in. Kies bij Doelgroep: Extern, en zet de publicatiestatus op In productie."
+        },
         "url": "https://console.cloud.google.com/auth/branding",
-        "note": "Laat je het op Testen staan, dan verloopt de login na 7 dagen."
+        "note": {
+          "en": "If you leave it on Testing, the sign-in expires after 7 days.",
+          "nl": "Laat je het op Testen staan, dan verloopt de login na 7 dagen."
+        }
       },
       {
         "id": "client",
-        "title": "OAuth-client aanmaken",
-        "instruction": "Open de link, klik op Client maken en kies Webapplicatie. Voeg het adres hieronder toe bij Geautoriseerde omleidings-URI's en klik op Maken. Heb je al een client voor Tailr Core in dit project, dan kun je die gebruiken.",
+        "title": {
+          "en": "Create an OAuth client",
+          "nl": "OAuth-client aanmaken"
+        },
+        "instruction": {
+          "en": "Open the link, click Create client and choose Web application. Add the address below under Authorized redirect URIs and click Create. If you already have a client for Tailr Core in this project, you can use that one.",
+          "nl": "Open de link, klik op Client maken en kies Webapplicatie. Voeg het adres hieronder toe bij Geautoriseerde omleidings-URI's en klik op Maken. Heb je al een client voor Tailr Core in dit project, dan kun je die gebruiken."
+        },
         "url": "https://console.cloud.google.com/auth/clients",
         "copy": {
-          "Geautoriseerde omleidings-URI": "{{redirectUri}}"
+          "en": {
+            "Authorized redirect URI": "{{redirectUri}}"
+          },
+          "nl": {
+            "Geautoriseerde omleidings-URI": "{{redirectUri}}"
+          }
         }
       }
     ],
-    "loginNote": "Google toont dan mogelijk 'Google heeft deze app niet geverifieerd'. Dat is normaal voor je eigen app: klik op Geavanceerd en daarna op Ga naar Tailr Core."
+    "loginNote": {
+      "en": "Google may then show 'Google hasn't verified this app'. That is normal for your own app: click Advanced and then Go to Tailr Core.",
+      "nl": "Google toont dan mogelijk 'Google heeft deze app niet geverifieerd'. Dat is normaal voor je eigen app: klik op Geavanceerd en daarna op Ga naar Tailr Core."
+    }
   },
   "limits": {
     "perMinute": 600,

@@ -64,8 +64,8 @@
       }
     ],
     "whatsNew": {
-      "en": "Turning on webhooks creates the subscription at bol only on the address that Tailr Core is registering at that moment.",
-      "nl": "Bij het aanzetten van webhooks maakt de connector het abonnement bij bol alleen op het adres dat Tailr Core op dat moment aanmeldt."
+      "en": "Turning on webhooks creates the subscription at bol only on the address that Tailr Core is registering at that moment. The steps for setting up the connection are now available in English and Dutch.",
+      "nl": "Bij het aanzetten van webhooks maakt de connector het abonnement bij bol alleen op het adres dat Tailr Core op dat moment aanmeldt. De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels."
     }
   },
   "$schema": "../../schemas/connector.json",
@@ -94,7 +94,10 @@
       "secret": false,
       "required": true,
       "pattern": "^[A-Za-z0-9-]{8,100}$",
-      "patternHint": "De Client-ID zoals bol hem toont, zonder spaties"
+      "patternHint": {
+        "en": "The Client ID exactly as bol shows it, without spaces",
+        "nl": "De Client-ID zoals bol hem toont, zonder spaties"
+      }
     },
     {
       "name": "CLIENT_SECRET",
@@ -113,16 +116,31 @@
     "minutes": 5,
     "testWith": "list_offers",
     "prerequisites": [
-      "Een verkopersaccount bij bol met toegang tot het verkopersdashboard (Seller Dashboard)",
-      "Toestemming om API-gegevens te maken (de hoofdgebruiker van het account)"
+      {
+        "en": "A seller account at bol with access to the Seller Dashboard",
+        "nl": "Een verkopersaccount bij bol met toegang tot het verkopersdashboard (Seller Dashboard)"
+      },
+      {
+        "en": "Permission to create API credentials (the main user of the account)",
+        "nl": "Toestemming om API-gegevens te maken (de hoofdgebruiker van het account)"
+      }
     ],
     "steps": [
       {
         "id": "api-credentials",
-        "title": "API-gegevens maken in het verkopersdashboard",
-        "instruction": "Log in op het verkopersdashboard van bol, open je profiel en kies Instellingen → Diensten → API-instellingen. Vul eerst een technisch contactpersoon in en sla op. Klik daarna bij Client credentials voor de Retailer API op Aanmaken, geef een naam (bijv. Tailr Core) en klik op Aanmaken. Klik onder de nieuwe Client-ID op Toon secret: de Client-ID en het secret plak je op de invulpagina.",
+        "title": {
+          "en": "Create API credentials in the Seller Dashboard",
+          "nl": "API-gegevens maken in het verkopersdashboard"
+        },
+        "instruction": {
+          "en": "Sign in to bol's Seller Dashboard, open your profile and choose Settings → Services → API settings. First enter a technical contact and save. Then click Create under Client credentials for the Retailer API, enter a name (e.g. Tailr Core) and click Create. Click Show secret below the new Client ID: you paste the Client ID and the secret on the setup page.",
+          "nl": "Log in op het verkopersdashboard van bol, open je profiel en kies Instellingen → Diensten → API-instellingen. Vul eerst een technisch contactpersoon in en sla op. Klik daarna bij Client credentials voor de Retailer API op Aanmaken, geef een naam (bijv. Tailr Core) en klik op Aanmaken. Klik onder de nieuwe Client-ID op Toon secret: de Client-ID en het secret plak je op de invulpagina."
+        },
         "url": "https://partner.bol.com/sdd/preferences/services/api",
-        "note": "API-gegevens met client credentials mogen bij bol alles, ook wijzigen. Deze koppeling leest, en wijzigt alleen waar ze een functie voor heeft (na bevestiging); behandel het secret als een wachtwoord."
+        "note": {
+          "en": "At bol, API credentials of this type can do everything, including making changes. This connection reads, and only changes what it has a function for (after confirmation); treat the secret like a password.",
+          "nl": "API-gegevens met client credentials mogen bij bol alles, ook wijzigen. Deze koppeling leest, en wijzigt alleen waar ze een functie voor heeft (na bevestiging); behandel het secret als een wachtwoord."
+        }
       }
     ]
   },

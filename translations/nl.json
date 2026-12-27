@@ -9,8 +9,8 @@
       "nl": "Tailr Core is beschikbaar in het Nederlands. Kies je taal in het accountmenu."
     },
     "whatsNew": {
-      "en": "See in the Log which calls came from a webhook or a plugin identity, and read why a webhook failed.",
-      "nl": "Zie in het Log welke aanroepen van een webhook of plugin-identiteit kwamen, en lees waarom een webhook mislukte."
+      "en": "See on Connections when something new can be chosen at the source.",
+      "nl": "Zie op Koppelingen wanneer er bij de bron iets nieuws te kiezen is."
     }
   },
   "messages": {
@@ -3037,6 +3037,16 @@
     "The sender of this message was not checked when it came in, and this webhook now only accepts checked messages.": "De afzender van dit bericht is bij binnenkomst niet gecontroleerd, en deze webhook accepteert nu alleen gecontroleerde berichten.",
     "Change the name, email address and language of a user in the admin environment (browser).": "Wijzig naam, e-mailadres en taal van een gebruiker in de beheeromgeving (browser).",
     "Another user already has this email address.": "Een andere gebruiker heeft dit e-mailadres al.",
-    "The source returned an empty list of keys.": "De bron gaf een lege lijst met sleutels."
+    "The source returned an empty list of keys.": "De bron gaf een lege lijst met sleutels.",
+    "Nothing to choose at the source yet": "Bij de bron is nog niets te kiezen",
+    "New at the source: 1 option, {chosen} chosen": "Nieuw bij de bron: 1 mogelijkheid, {chosen} gekozen",
+    "New at the source: {options} options, {chosen} chosen": "Nieuw bij de bron: {options} mogelijkheden, {chosen} gekozen",
+    "{items} and {n} more": "{items} en nog {n}",
+    "New at the source: {items}.": "Nieuw bij de bron: {items}.",
+    "1 option, {chosen} chosen.": "1 mogelijkheid, {chosen} gekozen.",
+    "{options} options, {chosen} chosen.": "{options} mogelijkheden, {chosen} gekozen.",
+    "Got it": "Begrepen",
+    "There is nothing to choose yet: the source returned no options. Give this connection access at the source, then try again.": "Er is nog niets te kiezen: de bron gaf geen keuzes terug. Geef deze koppeling toegang bij de bron en probeer het opnieuw.",
+    "One of: {options}": "Een van: {options}"
   }
 }
