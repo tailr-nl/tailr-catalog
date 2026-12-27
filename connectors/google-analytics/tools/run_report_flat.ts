@@ -30,8 +30,8 @@ const BODY_KEYS = [
   "currencyCode",
   "returnPropertyQuota",
 ] as const;
-// Eigen dimensies die naar hun naam één persoon aanwijzen; dezelfde woorden als in het patroon bij dimensions in connector.json
-const IDENTIFIES = /^custom\w+:.*((user|customer|client|klant|member|visitor|account|login|person|contact|subscriber|crm|first|last|full)[_-]?(id|nr|number|nummer|name|naam|key|hash)|mail([_-]?address)?|(phone|telefoon)([_-]?(nr|number|nummer))?)([_-]?hash)?$|^custom\w+:(.*[_-])?uid$/i;
+// Eigen dimensies die naar hun naam één persoon aanwijzen; gelijk aan het patroon bij dimensions in connector.json (een test bewaakt dat)
+const ALLOWED = new RegExp("^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)");
 const INTEGER_TYPES = new Set(["TYPE_INTEGER"]);
 
 function propertyOf(args: Row, ctx: any): string {
@@ -60,7 +60,7 @@ function identifyingName(value: unknown): string | undefined {
   if (!value || typeof value !== "object") return undefined;
   for (const [key, v] of Object.entries(value as Row)) {
     const names = /^(name|field_?name|dimension_?names?)$/i.test(key) ? (Array.isArray(v) ? v : [v]) : [];
-    const hit = names.find((n) => typeof n === "string" && IDENTIFIES.test(n.trim()));
+    const hit = names.find((n) => typeof n === "string" && !ALLOWED.test(n.trim()));
     if (hit) return hit as string;
     const found = identifyingName(v);
     if (found) return found;

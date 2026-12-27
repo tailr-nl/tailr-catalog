@@ -27,8 +27,8 @@
       }
     ],
     "whatsNew": {
-      "en": "Commits now show the GitHub username of the author instead of the name. Reading a file no longer returns a download address; the contents are in the answer. A saved file is always committed as the account of the token.",
-      "nl": "Commits tonen nu de GitHub-gebruikersnaam van de maker in plaats van de naam. Een bestand lezen geeft geen downloadadres meer; de inhoud staat in het antwoord. Een opgeslagen bestand komt altijd op naam van het account van het token."
+      "en": "Commits now show the GitHub username of the author instead of the name. Reading a file no longer returns a download address; the contents are in the answer for files up to 1 MB. A saved file is always committed as the account of the token.",
+      "nl": "Commits tonen nu de GitHub-gebruikersnaam van de maker in plaats van de naam. Een bestand lezen geeft geen downloadadres meer; de inhoud staat bij bestanden tot 1 MB in het antwoord. Een opgeslagen bestand komt altijd op naam van het account van het token."
     }
   },
   "$schema": "../schemas/connector.json",

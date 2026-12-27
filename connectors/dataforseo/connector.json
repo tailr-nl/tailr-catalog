@@ -35,8 +35,8 @@
       }
     ],
     "whatsNew": {
-      "en": "Search operators such as site: are now recognised anywhere in a keyword, also after a quote, bracket or minus sign.",
-      "nl": "Zoekoperatoren zoals site: worden nu overal in een zoekwoord herkend, ook na een aanhalingsteken, haakje of minteken."
+      "en": "Search operators such as site: are now also recognised after a quote, bracket or minus sign.",
+      "nl": "Zoekoperatoren zoals site: worden nu ook na een aanhalingsteken, haakje of minteken herkend."
     }
   },
   "$schema": "../../schemas/connector.json",

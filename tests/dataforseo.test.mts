@@ -154,7 +154,7 @@ for (const [fn, args] of [
   [volume, { keywords: [5], ...NL }],
   [volume, { keywords: ["a"], ...NL, history_months: 48 }],
   [top, { keyword: "site:example.com stoel", ...NL }],
-  ...['"site:example.com"', "(intitle:stoel)", "-site:example.com", "stoel|inurl:x", "website:x", "SITE : x", "site：x"].map((keyword) => [top, { keyword, ...NL }]),
+  ...['"site:example.com"', "(intitle:stoel)", "-site:example.com", "stoel|inurl:x", "SITE:x", "site：x", "definition:stoel"].map((keyword) => [top, { keyword, ...NL }]),
   [top, { keyword: "a", location_code: 2528 }],
   [top, { keyword: "a", language_code: "nl" }],
   [top, { keyword: "a", ...NL, depth: 200 }],
@@ -168,8 +168,9 @@ for (const [fn, args] of [
   assert.equal(requests.length, 0);
 }
 
-// Een dubbele punt zonder zoekoperator mag gewoon.
-await run(top, { keyword: "kast 2:1 schaal", ...NL }, SERP, answer([{ items: [] }]));
+// Een dubbele punt, koppelteken of aanhalingsteken zonder zoekoperator mag gewoon, ook als een woord op een operator eindigt.
+for (const keyword of ["kast 2:1 schaal", "android: app", "website: maken", "krabpaal info : prijs", '"krab-paal" xl', "vidéo: chat"])
+  await run(top, { keyword, ...NL }, SERP, answer([{ items: [] }]));
 
 // Alles wat geld kost is nooit leesniveau, wordt nooit herhaald en doet één verzoek.
 {

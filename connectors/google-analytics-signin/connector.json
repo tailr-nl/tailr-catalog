@@ -65,8 +65,8 @@
       }
     ],
     "whatsNew": {
-      "en": "Reports no longer accept a custom dimension whose name points at one person, such as a customer number or email address; an app can use the new function run_report_with_identifiers for that. The data access report now needs admin level and confirmation. The connection makes at most 1,400 requests per hour and 20,000 per day.",
-      "nl": "Rapporten accepteren geen eigen dimensie meer die naar haar naam één persoon aanwijst, zoals een klantnummer of e-mailadres; een app kan daarvoor de nieuwe functie run_report_with_identifiers gebruiken. Het toegangsrapport vraagt nu beheerniveau en bevestiging. De koppeling doet hooguit 1.400 verzoeken per uur en 20.000 per dag."
+      "en": "Reports can no longer be split by a custom dimension whose name points at one person, such as a customer number or email address; an app can use the new function run_report_with_identifiers for that. The data access report now needs admin level and confirmation. The connection makes at most 1,400 requests per hour and 20,000 per day.",
+      "nl": "Rapporten zijn niet meer uit te splitsen naar een eigen dimensie die naar haar naam één persoon aanwijst, zoals een klantnummer of e-mailadres; een app kan daarvoor de nieuwe functie run_report_with_identifiers gebruiken. Het toegangsrapport vraagt nu beheerniveau en bevestiging. De koppeling doet hooguit 1.400 verzoeken per uur en 20.000 per dag."
     }
   },
   "$schema": "../../schemas/connector.json",
@@ -677,7 +677,7 @@
               "properties": {
                 "name": {
                   "type": "string",
-                  "pattern": "^(?!custom\\w+:.*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm]|[Ff]irst|[Ll]ast|[Ff]ull)[_-]?(?:[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[Pp]hone|[Tt]elefoon)(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:.*[_-])?[Uu][Ii][Dd]$)"
+                  "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
                 },
                 "dimensionExpression": {
                   "type": "object",
@@ -687,7 +687,7 @@
                       "properties": {
                         "dimensionName": {
                           "type": "string",
-                          "pattern": "^(?!custom\\w+:.*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm]|[Ff]irst|[Ll]ast|[Ff]ull)[_-]?(?:[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[Pp]hone|[Tt]elefoon)(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:.*[_-])?[Uu][Ii][Dd]$)"
+                          "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
                         }
                       },
                       "additionalProperties": false
@@ -697,7 +697,7 @@
                       "properties": {
                         "dimensionName": {
                           "type": "string",
-                          "pattern": "^(?!custom\\w+:.*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm]|[Ff]irst|[Ll]ast|[Ff]ull)[_-]?(?:[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[Pp]hone|[Tt]elefoon)(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:.*[_-])?[Uu][Ii][Dd]$)"
+                          "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
                         }
                       },
                       "additionalProperties": false
@@ -709,7 +709,7 @@
                           "type": "array",
                           "items": {
                             "type": "string",
-                            "pattern": "^(?!custom\\w+:.*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm]|[Ff]irst|[Ll]ast|[Ff]ull)[_-]?(?:[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[Pp]hone|[Tt]elefoon)(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:.*[_-])?[Uu][Ii][Dd]$)"
+                            "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
                           }
                         },
                         "delimiter": {
@@ -1110,7 +1110,7 @@
               "properties": {
                 "name": {
                   "type": "string",
-                  "pattern": "^(?!custom\\w+:.*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm]|[Ff]irst|[Ll]ast|[Ff]ull)[_-]?(?:[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[Pp]hone|[Tt]elefoon)(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:.*[_-])?[Uu][Ii][Dd]$)"
+                  "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
                 }
               },
               "required": [
@@ -1267,7 +1267,7 @@
               "properties": {
                 "name": {
                   "type": "string",
-                  "pattern": "^(?!custom\\w+:.*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm]|[Ff]irst|[Ll]ast|[Ff]ull)[_-]?(?:[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[Pp]hone|[Tt]elefoon)(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:.*[_-])?[Uu][Ii][Dd]$)"
+                  "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
                 }
               },
               "required": [
@@ -1419,7 +1419,7 @@
                     "properties": {
                       "name": {
                         "type": "string",
-                        "pattern": "^(?!custom\\w+:.*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm]|[Ff]irst|[Ll]ast|[Ff]ull)[_-]?(?:[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[Pp]hone|[Tt]elefoon)(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:.*[_-])?[Uu][Ii][Dd]$)"
+                        "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
                       },
                       "dimensionExpression": {
                         "type": "object",
@@ -1429,7 +1429,7 @@
                             "properties": {
                               "dimensionName": {
                                 "type": "string",
-                                "pattern": "^(?!custom\\w+:.*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm]|[Ff]irst|[Ll]ast|[Ff]ull)[_-]?(?:[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[Pp]hone|[Tt]elefoon)(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:.*[_-])?[Uu][Ii][Dd]$)"
+                                "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
                               }
                             },
                             "additionalProperties": false
@@ -1439,7 +1439,7 @@
                             "properties": {
                               "dimensionName": {
                                 "type": "string",
-                                "pattern": "^(?!custom\\w+:.*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm]|[Ff]irst|[Ll]ast|[Ff]ull)[_-]?(?:[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[Pp]hone|[Tt]elefoon)(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:.*[_-])?[Uu][Ii][Dd]$)"
+                                "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
                               }
                             },
                             "additionalProperties": false
@@ -1451,7 +1451,7 @@
                                 "type": "array",
                                 "items": {
                                   "type": "string",
-                                  "pattern": "^(?!custom\\w+:.*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm]|[Ff]irst|[Ll]ast|[Ff]ull)[_-]?(?:[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[Pp]hone|[Tt]elefoon)(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:.*[_-])?[Uu][Ii][Dd]$)"
+                                  "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
                                 }
                               },
                               "delimiter": {
@@ -1717,7 +1717,7 @@
                 "properties": {
                   "name": {
                     "type": "string",
-                    "pattern": "^(?!custom\\w+:.*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm]|[Ff]irst|[Ll]ast|[Ff]ull)[_-]?(?:[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[Pp]hone|[Tt]elefoon)(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:.*[_-])?[Uu][Ii][Dd]$)"
+                    "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
                   }
                 },
                 "required": [
@@ -1746,7 +1746,7 @@
                 "properties": {
                   "name": {
                     "type": "string",
-                    "pattern": "^(?!custom\\w+:.*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm]|[Ff]irst|[Ll]ast|[Ff]ull)[_-]?(?:[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[Pp]hone|[Tt]elefoon)(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:.*[_-])?[Uu][Ii][Dd]$)"
+                    "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
                   }
                 },
                 "required": [

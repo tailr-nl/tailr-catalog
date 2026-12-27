@@ -44,8 +44,8 @@ const code = async (path: string) => (await import(new URL(`../connectors/${path
 }
 
 // Google Analytics: geen eigen dimensie die één persoon aanwijst, wel elke andere
-const NAMED = ["customUser:customer_id", "customEvent:userId", "customEvent:login_email", "customUser:emailAddress", "customUser:klantnummer", "customUser:phone_number", "customUser:full_name", "customUser:user_id_hash", "customUser:crm_id", "customUser:uid", "customUser:shop_uid"];
-const GROUP = ["date", "pagePath", "transactionId", "customEvent:author", "customEvent:email_campaign", "customUser:membership_level", "customItem:color", "customEvent:page_name", "customEvent:liquid"];
+const NAMED = ["customUser:customer_id", "customEvent:userId", "customEvent:login_email", "customUser:emailAddress", "customUser:klantnummer", "customUser:phone_number", "customUser:full_name", "customUser:user_id_hash", "customUser:crm_id", "customUser:uid", "customUser:user_uid", "customUser:USER_ID", "customUser:phone", "customUser:userPhone", "customUser:lastName"];
+const GROUP = ["date", "pagePath", "transactionId", "customEvent:author", "customEvent:email_campaign", "customUser:membership_level", "customItem:color", "customEvent:page_name", "customEvent:liquid", "customEvent:product_id", "customItem:headphone", "customEvent:smartphone", "customEvent:blast_id", "customEvent:page_uid", "customEvent:login_method", "customEvent:form_name"];
 for (const id of ["google-analytics", "google-analytics-signin"]) {
   const m = read(`${id}/connector.json`);
   const t = byName(m);
@@ -66,6 +66,11 @@ for (const id of ["google-analytics", "google-analytics-signin"]) {
   assert.deepEqual([app.audience, app.level, app.path], ["api", "read", t.run_report.path]);
   assert.deepEqual([t.run_access_report.level, t.run_access_report.audience], ["admin", "api"]);
   assert.ok(m.limits.perHour > 0 && m.limits.perDay > 0);
+
+  const patterns = new Set([...JSON.stringify(m).matchAll(/"pattern":("\^\(\?!custom(?:[^"\\]|\\.)*")/g)].map((x) => x[1]));
+  assert.equal(patterns.size, 1, "one rule for every dimension");
+  const source = readFileSync(new URL(`../connectors/${id}/tools/run_report_flat.ts`, import.meta.url), "utf8");
+  assert.ok(source.includes(`new RegExp(${[...patterns][0]})`), "run_report_flat uses the same rule");
 
   const flat = await code(`${id}/tools/run_report_flat`);
   const report = (extra: any) => {
