@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Tailr Core plugin",
   "description": "plugin.json of a Tailr Core plugin. See docs/plugins-maken.md.",
-  "x-tailr-version": "0.1.0",
+  "x-tailr-version": "0.4.12",
   "type": "object",
   "properties": {
     "$schema": {
@@ -226,10 +226,10 @@
           "additionalProperties": false
         }
       ],
-      "description": "Name on the Plugins page (Installed, Available) and the plugin page: a string (English), or per language { \"en\": \"…\", \"nl\": \"…\" }. English is the default."
+      "description": "Name shown under Plugins (Installed and Available): a string (English), or per language { \"en\": \"…\", \"nl\": \"…\" }. English is the default."
     },
     "summary": {
-      "description": "One sentence for the Plugins page (Available) and the plugin page: a string (English), or { \"en\": \"…\", \"nl\": \"…\" }.",
+      "description": "One sentence shown under Plugins → Available: a string (English), or { \"en\": \"…\", \"nl\": \"…\" }.",
       "anyOf": [
         {
           "type": "string"
@@ -254,7 +254,7 @@
       "type": "string"
     },
     "hooks": {
-      "description": "For the Plugins page (Available): where the plugin hooks in, e.g. \"guard tool.before\", \"screen\" or \"tool\".",
+      "description": "Shown under Plugins (technical details): where the plugin hooks in, e.g. \"guard tool.before\", \"screen\" or \"tool\".",
       "maxItems": 30,
       "type": "array",
       "items": {

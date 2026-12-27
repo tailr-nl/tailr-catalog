@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Tailr Core translation index",
   "description": "translations/index.json of a translation source for Tailr Core.",
-  "x-tailr-version": "0.1.0",
+  "x-tailr-version": "0.4.12",
   "type": "object",
   "properties": {
     "$schema": {
