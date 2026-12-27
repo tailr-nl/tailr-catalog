@@ -65,6 +65,11 @@ const TEXTS_NL: Record<string, string> = {
   "Sent to: {destinations}": "Verstuurd naar: {destinations}",
   "Nothing was sent: set a destination first, or see the error below": "Niets verstuurd: stel eerst een bestemming in, of bekijk de fout hieronder",
   "No reports yet": "Nog geen meldingen",
+  "Delete all": "Alles verwijderen",
+  "Delete all reported answers?": "Alle meldingen verwijderen?",
+  "All reports are deleted from Tailr Core, also the ones not shown here. This cannot be undone.": "Alle meldingen worden uit Tailr Core verwijderd, ook die hier niet staan. Dit kun je niet ongedaan maken.",
+  "Reports deleted": "Meldingen verwijderd",
+  "The maximum of {n} reports has been reached. New reports are refused until you delete the current ones.": "Het maximum van {n} meldingen is bereikt. Nieuwe meldingen worden geweigerd tot je de huidige verwijdert.",
   "What users report through their AI appears here.": "Wat gebruikers via hun AI melden, komt hier te staan.",
 };
 
@@ -75,6 +80,24 @@ function problems(cfg: Config): { field: keyof Config; nl: string; en: string }[
   if (cfg.webhookUrl && !/^https?:\/\/\S+$/.test(cfg.webhookUrl)) out.push({ field: "webhookUrl", nl: "De webhook moet een http- of https-adres zijn.", en: "The webhook must be an http or https address." });
   if (cfg.syslog && !/^[^:\s]+(:\d{1,5})?$/.test(cfg.syslog)) out.push({ field: "syslog", nl: "Syslog: gebruik host of host:poort.", en: "Syslog: use host or host:port." });
   return out;
+}
+
+/** Meldingen: per gebruiker in 24 uur, en in totaal. Er verdwijnt nooit vanzelf een melding: daarboven slaan we niets nieuws op. */
+const MAX_FEEDBACK_PER_DAY = 20;
+const MAX_FEEDBACK = 10_000;
+
+/**
+ * Een te groot syslog-bericht, ingekort tot wat in één UDP-pakket past, nog steeds geldige JSON: van args alleen
+ * de namen, en lange teksten afgekapt.
+ */
+export function shorten(entry: Entry): Entry {
+  const cut = (value: unknown) => (typeof value === "string" && value.length > 500 ? `${value.slice(0, 500)}…` : value);
+  const names = Array.isArray(entry.args) ? entry.args.map(String) : entry.args && typeof entry.args === "object" ? Object.keys(entry.args) : undefined;
+  return {
+    ...(Object.fromEntries(Object.entries(entry).map(([key, value]) => [key, cut(value)])) as Entry),
+    ...(names ? { args: names.slice(0, 50).map((name) => name.slice(0, 60)) } : {}),
+    truncated: true,
+  };
 }
 
 type Entry = Record<string, unknown> & { type: "call" | "admin" | "test" | "feedback"; at: string };
@@ -129,7 +152,7 @@ export function register(api: PluginApi) {
         name: "syslog",
         type: "text",
         label: { en: "Syslog (UDP)", nl: "Syslog (UDP)" },
-        description: { en: "host or host:port (default port 514).", nl: "host of host:poort (standaard poort 514)." },
+        description: { en: "host or host:port (default port 514). A line that does not fit in one UDP packet is sent shortened.", nl: "host of host:poort (standaard poort 514). Een regel die niet in één UDP-pakket past, wordt ingekort verstuurd." },
         placeholder: "syslog.example.nl:514",
         maxLength: 260,
         group: where,
@@ -198,9 +221,14 @@ export function register(api: PluginApi) {
       const [host, port = "514"] = cfg.syslog.split(":");
       // RFC 5424, facility local0 (16), severity info (6) of warning (4) bij een fout
       const pri = 16 * 8 + (entry.status === "error" ? 4 : 6);
-      const msg = `<${pri}>1 ${entry.at} ${hostname()} tailr-core - ${entry.type} - ${line}`;
+      const sendLine = (json: string) =>
+        new Promise<void>((resolve, reject) => syslogSocket.send(`<${pri}>1 ${entry.at} ${hostname()} tailr-core - ${entry.type} - ${json}`, Number(port), host, (e) => (e ? reject(e) : resolve())));
       jobs.push(
-        new Promise<void>((resolve, reject) => syslogSocket.send(msg, Number(port), host, (e) => (e ? reject(e) : resolve()))).then(
+        // Past het niet in één UDP-pakket, dan de ingekorte regel: die komt wel aan
+        sendLine(line).catch((e: NodeJS.ErrnoException) => {
+          if (e.code !== "EMSGSIZE") throw e;
+          return sendLine(JSON.stringify(shorten(entry)));
+        }).then(
           () => void done.push("syslog"),
           (e) => fail("syslog", e),
         ),
@@ -243,6 +271,8 @@ export function register(api: PluginApi) {
     void send({ type: "admin", at: e.at, user: { id: e.principal.id, name: e.principal.name, email: e.principal.email }, authVia: e.principal.via, method: e.method, path: e.path, status: e.status }, cfg);
   });
 
+  const feedbackCount = () => api.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM tp_extra_logging_feedback")?.n ?? 0;
+
   // "Klopt niet": de AI meldt namens de gebruiker dat een antwoord niet klopt (use case 1)
   api.tools.register({
     name: "feedback",
@@ -256,6 +286,10 @@ export function register(api: PluginApi) {
     },
     handler: (args, ctx) => {
       const at = new Date().toISOString();
+      const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
+      if ((api.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM tp_extra_logging_feedback WHERE user_id = ? AND at > ?", ctx.principal.id, since)?.n ?? 0) >= MAX_FEEDBACK_PER_DAY)
+        throw api.tools.error("conflict", `This user already sent ${MAX_FEEDBACK_PER_DAY} reports in the last 24 hours, the maximum. This report was not saved. Try again tomorrow, or tell the administrator directly.`);
+      if (feedbackCount() >= MAX_FEEDBACK) throw api.tools.error("conflict", "The list of reports is full, so this report was not saved. Ask the administrator to delete the old reports under Extra logging.");
       const tool = String(args.tool).slice(0, 200);
       const comment = String(args.comment).slice(0, 2_000);
       api.db.run("INSERT INTO tp_extra_logging_feedback (at, user_id, user_name, tool, comment) VALUES (?, ?, ?, ?, ?)", at, ctx.principal.id, ctx.principal.name, tool, comment);
@@ -266,6 +300,11 @@ export function register(api: PluginApi) {
 
   api.adminRoutes((r) => {
     r.get("/feedback", (c) => c.json(api.db.all("SELECT id, at, user_name AS userName, tool, comment FROM tp_extra_logging_feedback ORDER BY id DESC LIMIT 100")));
+    r.delete("/feedback", (c) => {
+      api.db.run("DELETE FROM tp_extra_logging_feedback");
+      api.log.info(`${c.get("principal").name} deleted all reported answers`);
+      return c.json({ ok: true });
+    });
     // Voor het scherm: wat er nu heen gaat en wat er niet klopt. De instellingen zelf staan op de
     // pagina van de kern; het geheim gaat nooit terug naar de browser.
     r.get("/status", (c) => {
@@ -280,6 +319,7 @@ export function register(api: PluginApi) {
         destinations: { file: ok("file"), webhook: ok("webhookUrl"), webhookSigned: ok("webhookUrl") && Boolean(cfg.webhookSecret), syslog: ok("syslog") },
         problems: wrong,
         stats,
+        feedback: { full: feedbackCount() >= MAX_FEEDBACK, max: MAX_FEEDBACK },
       });
     });
     r.post("/test", async (c) => {

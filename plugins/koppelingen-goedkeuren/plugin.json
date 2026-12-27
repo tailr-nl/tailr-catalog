@@ -6,13 +6,13 @@
       "nl": "Controleer koppelingen en bronnen die via AI zijn aangevraagd onder Koppelingen goedkeuren voordat je ze beschikbaar maakt."
     },
     "whatsNew": {
-      "en": "The approver now sees what a connector does: functions, code, webhooks, files, sign-in and explanation for the AI, which version an update replaces, and which connection is made and what it uses. Changing the address of a Git source needs approval too, and a zip file with a connector is refused. Approval for a guide also covers its next steps, for 24 hours.",
-      "nl": "De goedkeurder ziet nu wat een connector doet: functies, code, webhooks, bestanden, inloggen en uitleg voor de AI, welke versie een update vervangt, en welke koppeling er ontstaat en wat die gebruikt. Ook het adres van een Git-bron wijzigen vraagt goedkeuring, en een zipbestand met een connector wordt geweigerd. Goedkeuring voor een stappenplan geldt ook voor de volgende stappen, 24 uur lang."
+      "en": "The email about the decision goes to the requester's current address, also after a change of address. A requester who has been removed or blocked gets no email.",
+      "nl": "De mail over de beslissing gaat naar het huidige adres van de aanvrager, ook na een adreswijziging. Een aanvrager die is verwijderd of geblokkeerd krijgt geen mail."
     }
   },
   "$schema": "../../schemas/plugin.json",
   "id": "koppelingen-goedkeuren",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "api": "1.8",
   "title": {
     "en": "Approve connections",

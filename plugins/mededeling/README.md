@@ -8,7 +8,7 @@ A short announcement at the top of every page of Tailr Core, for example *"From 
 
 - **Text in markdown,** in Dutch and optionally in English. Without an English text, everyone sees the Dutch one. Below the text is who wrote it and when.
 - **End date** (optional): up to and including that day, in the time zone of the server. After that nobody sees it anymore; the *Announcement* tab then shows *Expired*.
-- **Audience:** everyone, or only certain roles.
+- **Audience:** everyone, or only certain roles. If a chosen role is deleted and no other is left, nobody sees the announcement until you choose again; the *Announcement* tab says so.
 - **Colour:** information, good news or warning.
 - **Dismissing** (on by default): whoever clicks *Dismiss* no longer sees this announcement. If you change it, everyone sees it again.
 - Administrators see an *Edit* button with the announcement.
@@ -26,7 +26,8 @@ The announcement is shown in the `banner` slot (`api.slots`). Tailr Core draws t
 | Text (Dutch) | empty | markdown, at most 2000 characters; empty = no announcement |
 | Text (English) | empty | without an English text, everyone sees the Dutch one |
 | End date | empty | `YYYY-MM-DD` (or `DD-MM-YYYY`), up to and including that day; empty = no end. If the date is not valid, nobody sees the announcement; this is shown on the *Announcement* tab and in the log |
-| For whom | nothing selected = everyone | roles |
+| For whom | everyone | everyone, or only the roles below. Choosing a role sets this to the roles; to show it to everyone again, choose *Everyone* |
+| Roles | nothing selected | the roles that see it |
 | Colour | information | information, good news or warning |
 | Allow dismissing | on | |
 
@@ -38,7 +39,7 @@ Turning the plugin off (*Turn off* in the menu of the plugin page or of its row 
 
 | Route | Who | What |
 | --- | --- | --- |
-| `GET`/`PUT /api/admin/plugins/mededeling/settings` | administrator | the *Settings* tab of Tailr Core: `PUT` with `{ values: { textNl, textEn, until, roles, tone, dismissible } }` |
+| `GET`/`PUT /api/admin/plugins/mededeling/settings` | administrator | the *Settings* tab of Tailr Core: `PUT` with `{ values: { textNl, textEn, until, audience, roles, tone, dismissible } }` |
 | `GET /api/admin/p/mededeling/status?locale=nl` | administrator | `{ announcement, expired, dismissed, today, html }` for the screen |
 | `POST /api/p/mededeling/dismiss` | user | dismiss this version |
 

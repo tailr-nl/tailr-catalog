@@ -43,6 +43,6 @@ Alpha-functies (Google kan deze API's nog veranderen):
 - Bij een quotafout: get_quota toont per potje (rapporten, realtime, trechters) wat er per uur en per dag nog over is.
 - Krijg je bij een van deze functies een onverwachte fout, zeg dan dat het een alpha-functie van Google is die kan zijn veranderd, en gebruik waar mogelijk een gewone functie (bijv. run_report_flat met eventName in plaats van de trechter).
 
-Persoonsgegevens: GA-rapporten bevatten geen gegevens van individuele personen, alleen tellingen over groepen bezoekers. Uitzondering: een eigen (custom) dimensie kan iets persoonlijks bevatten, zoals een klant- of gebruikers-id. Vraag die niet per persoon op en noem zulke waarden niet in een antwoord.
+Persoonsgegevens: GA-rapporten bevatten geen gegevens van individuele personen, alleen tellingen over groepen bezoekers. Uitzondering: een eigen (custom) dimensie kan iets persoonlijks bevatten, zoals een klant- of gebruikers-id. De rapporten weigeren een eigen dimensie die naar haar naam één persoon aanwijst; zoek dan geen omweg, maar kies een dimensie die een groep beschrijft. Vraag zulke waarden niet per persoon op en noem zulke waarden niet in een antwoord.
 
 Tailr Core wijzigt niets in Google Analytics: alle functies lezen alleen.

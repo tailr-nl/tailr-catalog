@@ -6,14 +6,14 @@
       "nl": "Stel aanvullende logging naar een bestand, webhook of syslog in via Extra logging."
     },
     "whatsNew": {
-      "en": "The webhook address is now checked: redirects are not followed, and an internal address only works if the server administrator lists it in OUTBOUND_ALLOWED_HOSTS. If you use an internal log server, add it there before you update.",
-      "nl": "Het adres van de webhook wordt nu gecontroleerd: een doorverwijzing wordt niet gevolgd, en een intern adres werkt alleen als de serverbeheerder het in OUTBOUND_ALLOWED_HOSTS zet. Gebruik je een interne logserver, zet die er dan op vóór je bijwerkt."
+      "en": "Large write actions now also reach syslog, shortened. There is a maximum number of reported answers, and you can delete them all at once. If you come from a version before 1.4.0 and use an internal log server, first add it to OUTBOUND_ALLOWED_HOSTS.",
+      "nl": "Grote schrijfacties komen nu ook bij syslog aan, ingekort. Er geldt een maximum aan meldingen, en je kunt ze in één keer verwijderen. Kom je van een versie vóór 1.4.0 en gebruik je een interne logserver, zet die dan eerst in OUTBOUND_ALLOWED_HOSTS."
     }
   },
   "$schema": "../../schemas/plugin.json",
   "id": "extra-logging",
-  "version": "1.4.0",
-  "api": "1.8",
+  "version": "1.5.0",
+  "api": "1.9",
   "title": {
     "en": "Extra logging",
     "nl": "Extra logging"

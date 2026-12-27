@@ -1,3 +1,24 @@
+/** metadata is vrije tekst van de eigen software. Alleen het ordernummer eruit gaat mee; de rest staat bij get_payment. */
+const ORDER_KEYS = ["bestelling", "order", "order_id", "orderId", "order_number", "orderNumber", "reference"];
+const ORDER = /^(?=.*[0-9])[A-Za-z0-9#][A-Za-z0-9#._-]{0,63}$/;
+
+function orderOnly(metadata: unknown): unknown {
+  let source = metadata;
+  if (typeof source === "string") {
+    try {
+      source = JSON.parse(source);
+    } catch {
+      return undefined;
+    }
+  }
+  if (!source || typeof source !== "object" || Array.isArray(source)) return undefined;
+  const found = Object.entries(source).filter(([key, value]) =>
+    ORDER_KEYS.includes(key) && (typeof value === "string" ? ORDER.test(value) : Number.isSafeInteger(value)));
+  if (!found.length) return undefined;
+  const out = Object.fromEntries(found);
+  return typeof metadata === "string" ? JSON.stringify(out) : out;
+}
+
 // Controleer de hele pagina vóór vrijgave, ook als het token een vaste modus heeft.
 export default async function listPayments(args: any, ctx: any) {
   if (args.testmode !== undefined && typeof args.testmode !== "boolean") {
@@ -20,8 +41,11 @@ export default async function listPayments(args: any, ctx: any) {
       ctx.fail("source_error", "Payment mode mismatch. Check the Mollie token and testmode. No payments returned.");
     }
     for (const key of ["webhookUrl", "redirectUrl", "cancelUrl", "_links", "billingAddress", "shippingAddress"]) delete payment[key];
+    const order = orderOnly(payment.metadata);
+    if (order === undefined) delete payment.metadata;
+    else payment.metadata = order;
     if (payment.details) {
-      for (const key of ["consumerName", "consumerAccount", "cardHolder", "cardNumber", "cardFingerprint", "paypalPayerId", "shippingAddress"]) {
+      for (const key of ["consumerName", "consumerAccount", "cardHolder", "cardNumber", "cardFingerprint", "paypalPayerId", "shippingAddress", "remainderDetails"]) {
         delete payment.details[key];
       }
     }

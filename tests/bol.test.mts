@@ -18,6 +18,7 @@ const getSpec = (await import(tools + "get_invoice_specification.ts")).default;
 const createOffer = (await import(tools + "create_offer.ts")).default;
 const updateOffer = (await import(tools + "update_offer.ts")).default;
 const createShipment = (await import(tools + "create_shipment.ts")).default;
+const addTrack = (await import(tools + "add_track_and_trace.ts")).default;
 const listOperators = (await import(tools + "list_economic_operators.ts")).default;
 const listProfiles = (await import(tools + "list_delivery_profiles.ts")).default;
 
@@ -775,7 +776,24 @@ for (const bad of [
 ]) await fails(createShipment({ items: [{ order_item_id: "1" }], transporter_code: "TNT", ...bad }, ship.ctx), "invalid_input");
 assert.equal(ship.requests.length, shipCalls, "ongeldige invoer mag bol niet bereiken");
 
-// --- manifest: alleen create_offer, update_offer, submit_product_content en create_shipment schrijven; al het andere is lezen met GET
+// --- add_track_and_trace: één PUT in v10 op het transport, bol verwerkt het later
+const later = makeCtx({ routes: {
+  "PUT /retailer/transports/312778947": { processStatusId: "ps-10", eventType: "CHANGE_TRANSPORT", status: "PENDING" },
+  "PUT /retailer/transports/1": { __status: 400, body: { title: "Bad request", detail: "Track and trace already present" } },
+} });
+r = await addTrack({ transport_id: "312778947", track_and_trace: " 3STEST0000002 " }, later.ctx);
+assert.deepEqual(r, { accepted: true, process_status_id: "ps-10", status: "PENDING", error: null });
+assert.deepEqual(later.requests[0]!.body, { trackAndTrace: "3STEST0000002" });
+assert.equal((later.requests[0] as any).headers["content-type"], V10);
+assert.equal((later.requests[0] as any).headers.accept, V10);
+await addTrack({ transport_id: "312778947", track_and_trace: "3STEST0000002", transporter_code: "tnt" }, later.ctx);
+assert.deepEqual(later.requests[1]!.body, { trackAndTrace: "3STEST0000002", transporterCode: "TNT" });
+await fails(addTrack({ transport_id: "1", track_and_trace: "3STEST0000002" }, later.ctx), "invalid_input", /already present/);
+for (const bad of [{ transport_id: "" }, { transport_id: "../orders" }, { track_and_trace: "" }, { track_and_trace: undefined }, { track_and_trace: "https://postnl.nl/x" }, { transporter_code: "POSTNL" }])
+  await fails(addTrack({ transport_id: "312778947", track_and_trace: "3STEST0000002", ...bad }, later.ctx), "invalid_input");
+assert.equal(later.requests.length, 3, "ongeldige invoer mag bol niet bereiken");
+
+// --- manifest: alleen create_offer, update_offer, submit_product_content, create_shipment en add_track_and_trace schrijven; al het andere is lezen met GET
 // (behalve get_chunk_recommendations: bol wil die vraag als POST, er verandert niets)
 assert.equal(manifest.headers.Accept, V10);
 assert.equal(manifest.auth.flow, "client_credentials");
@@ -786,6 +804,7 @@ const WRITES: Record<string, string[]> = {
   update_offer: ["GET /retailer/offers/*", "PATCH /retailer/offers/*"],
   submit_product_content: ["POST /retailer/content/products"],
   create_shipment: ["POST /retailer/shipments"],
+  add_track_and_trace: ["PUT /retailer/transports/*"],
   create_subscription: ["GET /retailer/subscriptions", "POST /retailer/subscriptions", "POST /retailer/subscriptions/with-removal-token"],
   test_subscription: ["POST /retailer/subscriptions/test/*"],
 };

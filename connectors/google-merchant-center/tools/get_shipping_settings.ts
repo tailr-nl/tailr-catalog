@@ -9,7 +9,7 @@ export default async function getShippingSettings(args: Row, ctx: any) {
     rethrow(ctx, e);
   }
   if (!data || !Array.isArray(data.services ?? [])) ctx.fail("source_error", "Invalid shipping settings");
-  // Only service and rate information, never warehouse addresses.
+  // Only service and rate information, never warehouse addresses or the postal code a carrier rate starts from.
   const services = (data.services ?? []).map((s: Row) => ({
     name: s.serviceName, active: s.active === true, countries: s.deliveryCountries ?? [],
     currency: s.currencyCode, minimum: priceOf(s.minimumOrderValue),
@@ -17,7 +17,11 @@ export default async function getShippingSettings(args: Row, ctx: any) {
     rates: (s.rateGroups ?? []).map((g: Row) => ({
       labels: g.applicableShippingLabels ?? [], price: priceOf(g.singleValue?.flatRate),
       rule: g.singleValue ?? null, table: g.mainTable ?? null,
-      subtables: g.subtables ?? [], carriers: g.carrierRates ?? [],
+      subtables: g.subtables ?? [],
+      carriers: (g.carrierRates ?? []).map((c: Row) => ({
+        name: c.name, carrier: c.carrier, carrierService: c.carrierService,
+        percentageAdjustment: c.percentageAdjustment, flatAdjustment: c.flatAdjustment,
+      })),
     })),
   }));
   return { account, services };

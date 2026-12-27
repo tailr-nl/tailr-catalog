@@ -2,10 +2,12 @@ import { Decimal } from "@tailr/connector";
 import { collect, dayNumber, exactDate, money, salesInvoiceUrl, sum, type Row } from "./exact";
 import { dec, fraction, rejectUnknown, round2, text } from "./plan";
 import { INVOICE_FIELDS, readInvoice, STATUS } from "./sales";
+import { CREDIT_TYPES, sameGuid } from "./shop";
 
 /**
  * Het voorstel voor een creditnota bij een verwerkte verkoopfactuur. Alleen lezen; gedeeld door
- * preview_sales_credit_note en create_sales_credit_note_draft.
+ * preview_sales_credit_note en create_sales_credit_note_draft. De grenzen (creditRoom, checkRoom) gelden ook
+ * voor process_sales_credit_note, vlak voor het verwerken.
  *
  * Volgens de API-documentatie van Exact is een creditnota een SalesInvoice met Type 8021. Er is geen
  * veld dat naar de oorspronkelijke factuur wijst. Daarom:
@@ -13,7 +15,8 @@ import { INVOICE_FIELDS, readInvoice, STATUS } from "./sales";
  *   negatief aantal, zoals Exact zelf een creditnota toont. Bedragen sluiten zo aan op de factuur, ook
  *   als de webshop met meer decimalen rekende;
  * - Remarks krijgt "Credit bij factuur <nummer>": zo vinden we eerdere creditnota's bij deze factuur
- *   terug en wordt nooit meer gecrediteerd dan er gefactureerd is;
+ *   terug en wordt nooit meer gecrediteerd dan er gefactureerd is, in aantal en in bedrag. Ook directe
+ *   creditnota's (soort 8024) tellen mee, en een onvolledige lijst is een weigering;
  * - omschrijving, referentie, dagboek, betalingsconditie en valuta komen van de factuur.
  */
 
@@ -52,12 +55,124 @@ export function refersTo(h: Row, invoiceNumber: number, invoiceRef: string | nul
   return invoiceRef !== null && typeof h.YourRef === "string" && h.YourRef.trim() === invoiceRef;
 }
 
+/**
+ * Zoals refersTo, maar niet als Remarks precies een andere factuur noemt: klanten met een vaste
+ * referentie hebben die op elke factuur, en een creditnota neemt haar over.
+ */
+function creditsInvoice(h: Row, invoiceNumber: number, invoiceRef: string | null): boolean {
+  const own = /^Credit bij factuur (\d+)$/.exec(String(h.Remarks ?? "").trim());
+  return refersTo(h, invoiceNumber, own && Number(own[1]) !== invoiceNumber ? null : invoiceRef);
+}
+
 function itemKey(l: Row): string {
   return String(l.Item ?? "").toLowerCase();
 }
 
 function quantityOk(q: unknown): q is number {
   return typeof q === "number" && Number.isFinite(q) && q > 0 && q <= 100000 && dec(q).eq(round2(dec(q)));
+}
+
+/** Wat creditregels samen crediteren, per artikel en in totaal, positief geteld. */
+function tally(ctx: any, n: number, lines: Row[]) {
+  const quantity = new Map<string, Decimal>();
+  const net = new Map<string, Decimal>();
+  let total = new Decimal(0);
+  let count = 0;
+  for (const l of lines) {
+    const empty = l.AmountFC === null || l.AmountFC === undefined || l.AmountFC === "";
+    // Een tekstregel zonder aantal en bedrag (leeg of 0) crediteert niets
+    if (!Number(l.Quantity ?? 0) && !Number(l.AmountFC ?? 0)) continue;
+    if (empty) ctx.fail("source_error", `A credit note for invoice ${n} has a line without an amount; handle this credit note in Exact`);
+    const k = itemKey(l);
+    const amount = new Decimal(String(l.AmountFC)).neg();
+    const q = new Decimal(String(l.Quantity ?? 0));
+    // Een positief aantal met een negatieve prijs is ook gecrediteerd; een positieve regel geeft geen ruimte terug
+    const credited = q.lt(0) ? q.neg() : amount.gt(0) ? q : new Decimal(0);
+    quantity.set(k, (quantity.get(k) ?? new Decimal(0)).plus(credited));
+    net.set(k, (net.get(k) ?? new Decimal(0)).plus(amount));
+    total = total.plus(amount);
+    count++;
+  }
+  return { quantity, net, total, count };
+}
+
+/** De verwerkte factuur met wat er al van is gecrediteerd. `except`: het concept dat nu wordt verwerkt telt niet als eerdere. */
+export async function creditRoom(ctx: any, n: number, except?: string) {
+  // --- de oorspronkelijke factuur
+  const found = await collect(ctx, "salesinvoice/SalesInvoices", INVOICE_FIELDS, `InvoiceNumber eq ${n}`, { maxRows: 5, maxPages: 1 });
+  const invoices = found.items.filter((h) => h.Type === 8020);
+  if (invoices.length === 0) ctx.fail("not_found", found.items.length ? `${n} is not a sales invoice (it is ${found.items[0]!.TypeDescription ?? "another type"})` : `No sales invoice with number ${n}`);
+  if (invoices.length > 1) ctx.fail("invalid_input", `More than one sales invoice has number ${n}`);
+  const invoice = invoices[0]!;
+  if (invoice.Status !== 50) ctx.fail("invalid_input", `Invoice ${n} is not processed yet (${STATUS[invoice.Status] ?? "unknown"}): change or delete it in Exact instead of crediting it`);
+  const invoiceId = String(invoice.InvoiceID).toLowerCase();
+  const full = await readInvoice(ctx, invoiceId);
+  if (!full || !full.complete) ctx.fail("source_error", `The lines of invoice ${n} could not be read completely`);
+  const invLines = full!.lines;
+
+  // Een korting op de hele factuur zit niet in de regels: dan klopt een creditnota uit de regels niet.
+  const linesNet = sum(invLines.map((l) => new Decimal(String(l.AmountFC ?? 0))));
+  if (invoice.AmountFCExclVat !== null && invoice.AmountFCExclVat !== undefined && money(linesNet) !== money(new Decimal(String(invoice.AmountFCExclVat)))) {
+    ctx.fail("invalid_input", `Invoice ${n} has a discount or charge outside its lines (lines ${money(linesNet)}, invoice ${money(new Decimal(String(invoice.AmountFCExclVat)))} excl. VAT); handle this credit note in Exact`);
+  }
+
+  // --- eerdere creditnota's bij deze factuur
+  const customerId = String(invoice.InvoiceTo).toLowerCase();
+  const invoiceRef = typeof invoice.YourRef === "string" && invoice.YourRef.trim() ? invoice.YourRef.trim() : null;
+  const credits = await collect(ctx, "salesinvoice/SalesInvoices", INVOICE_FIELDS, `InvoiceTo eq guid'${customerId}' and (${CREDIT_TYPES.map((t) => `Type eq ${t}`).join(" or ")})`, { maxRows: 2000, maxPages: 40 });
+  // Zonder de hele lijst is niet te zien wat er al is gecrediteerd
+  if (!credits.complete) ctx.fail("conflict", `The list of earlier credit notes of this customer could not be read completely (${credits.incompleteReason}), so what is left to credit on invoice ${n} is unknown; nothing was written. Handle this credit note in Exact`);
+  const creditNotes = credits.items.filter((h) => CREDIT_TYPES.includes(h.Type));
+  const earlier = creditNotes.filter((h) => !sameGuid(h.InvoiceID, except) && creditsInvoice(h, n, invoiceRef));
+  if (earlier.length > MAX_EARLIER) ctx.fail("invalid_input", `Invoice ${n} already has more than ${MAX_EARLIER} credit notes; check them in Exact`);
+  const earlierLines: Row[] = [];
+  const earlierOut = [];
+  for (const h of earlier) {
+    const c = await readInvoice(ctx, String(h.InvoiceID).toLowerCase());
+    if (!c || !c.complete) ctx.fail("source_error", `Credit note ${h.InvoiceNumber ?? h.InvoiceID} could not be read completely`);
+    if (h.Currency && invoice.Currency && h.Currency !== invoice.Currency) ctx.fail("conflict", `An earlier credit note for invoice ${n} is in another currency, so what is left to credit cannot be compared; handle this credit note in Exact`);
+    earlierLines.push(...c!.lines);
+    earlierOut.push({
+      invoice_id: String(h.InvoiceID).toLowerCase(),
+      invoice_number: h.InvoiceNumber ?? null,
+      date_in_exact: exactDate(h.InvoiceDate),
+      total_incl_vat: h.AmountFC !== null && h.AmountFC !== undefined ? money(new Decimal(String(h.AmountFC))) : null,
+      status_label: STATUS[h.Status] ?? "unknown",
+      exact_url: salesInvoiceUrl(ctx, String(h.InvoiceID ?? "")),
+    });
+  }
+
+  const credited = tally(ctx, n, earlierLines);
+
+  // Wat er per artikel nog te crediteren is: gefactureerd min eerder gecrediteerd.
+  const invoicedByItem = new Map<string, Decimal>();
+  for (const l of invLines) {
+    const k = itemKey(l);
+    invoicedByItem.set(k, (invoicedByItem.get(k) ?? new Decimal(0)).plus(new Decimal(String(l.Quantity ?? 0))));
+  }
+  const left = new Map<string, Decimal>();
+  for (const [k, q] of invoicedByItem) left.set(k, q.minus(credited.quantity.get(k) ?? new Decimal(0)));
+  return { n, invoice, invoiceId, invLines, linesNet, customerId, invoiceRef, creditNotes, earlierOut, credited, left };
+}
+
+/** Samen met de eerdere creditnota's nooit meer dan de factuur, in aantal en in bedrag. */
+export function checkRoom(ctx: any, room: Awaited<ReturnType<typeof creditRoom>>, lines: Row[]) {
+  const { n, invLines, linesNet, credited, left } = room;
+  const asked = tally(ctx, n, lines);
+  const code = (k: string) => String(lines.find((l) => itemKey(l) === k)?.ItemCode ?? "").trim() || "(no item)";
+  for (const [k, q] of asked.quantity) {
+    const l = left.get(k) ?? new Decimal(0);
+    if (q.gt(l)) ctx.fail("invalid_input", `Item ${code(k)}: ${l.toFixed()} left to credit on invoice ${n} (earlier credit notes count, also unprocessed ones), you asked ${q.toFixed()}; nothing was written`);
+  }
+  // Ook in bedrag: per artikel (dezelfde artikelen kunnen op de factuur een andere prijs hebben) en in
+  // totaal (kortingsregels, en creditregels zonder artikel). Een deel van een regel is afgerond op de
+  // cent; daarvoor hoogstens een halve cent ruimte per creditregel.
+  const slack = new Decimal("0.005").times(credited.count + asked.count);
+  for (const [k, net] of asked.net) {
+    const invoiced = sum(invLines.filter((l) => itemKey(l) === k).map((l) => new Decimal(String(l.AmountFC ?? 0))));
+    if ((credited.net.get(k) ?? new Decimal(0)).plus(net).gt(invoiced.plus(slack))) ctx.fail("invalid_input", `Item ${code(k)}: with the earlier credit notes this is a higher amount than invoice ${n} has for this item; nothing was written. Choose other lines or a lower quantity, or handle this credit note in Exact`);
+  }
+  if (credited.total.plus(asked.total).gt(linesNet.plus(slack))) ctx.fail("invalid_input", `With the earlier credit notes this is a higher amount than the total of invoice ${n} (discount lines count); nothing was written. Handle this credit note in Exact`);
 }
 
 export async function planCredit(args: CreditArgs, ctx: any) {
@@ -82,57 +197,8 @@ export async function planCredit(args: CreditArgs, ctx: any) {
   const descriptionIn = text(ctx, args.description, "description", 60);
   const yourRefIn = text(ctx, args.your_ref, "your_ref", 30);
 
-  // --- de oorspronkelijke factuur
-  const found = await collect(ctx, "salesinvoice/SalesInvoices", INVOICE_FIELDS, `InvoiceNumber eq ${n}`, { maxRows: 5, maxPages: 1 });
-  const invoices = found.items.filter((h) => h.Type === 8020);
-  if (invoices.length === 0) ctx.fail("not_found", found.items.length ? `${n} is not a sales invoice (it is ${found.items[0]!.TypeDescription ?? "another type"})` : `No sales invoice with number ${n}`);
-  if (invoices.length > 1) ctx.fail("invalid_input", `More than one sales invoice has number ${n}`);
-  const invoice = invoices[0]!;
-  if (invoice.Status !== 50) ctx.fail("invalid_input", `Invoice ${n} is not processed yet (${STATUS[invoice.Status] ?? "unknown"}): change or delete it in Exact instead of crediting it`);
-  const invoiceId = String(invoice.InvoiceID).toLowerCase();
-  const full = await readInvoice(ctx, invoiceId);
-  if (!full || !full.complete) ctx.fail("source_error", `The lines of invoice ${n} could not be read completely`);
-  const invLines = full!.lines;
-
-  // Een korting op de hele factuur zit niet in de regels: dan klopt een creditnota uit de regels niet.
-  const linesNet = sum(invLines.map((l) => new Decimal(String(l.AmountFC ?? 0))));
-  if (invoice.AmountFCExclVat !== null && invoice.AmountFCExclVat !== undefined && money(linesNet) !== money(new Decimal(String(invoice.AmountFCExclVat)))) {
-    ctx.fail("invalid_input", `Invoice ${n} has a discount or charge outside its lines (lines ${money(linesNet)}, invoice ${money(new Decimal(String(invoice.AmountFCExclVat)))} excl. VAT); make this credit note in Exact`);
-  }
-
-  // --- eerdere creditnota's bij deze factuur
-  const customerId = String(invoice.InvoiceTo).toLowerCase();
-  const invoiceRef = typeof invoice.YourRef === "string" && invoice.YourRef.trim() ? invoice.YourRef.trim() : null;
-  const credits = await collect(ctx, "salesinvoice/SalesInvoices", INVOICE_FIELDS, `InvoiceTo eq guid'${customerId}' and Type eq 8021`, { maxRows: 2000, maxPages: 40 });
-  const earlier = credits.items.filter((h) => refersTo(h, n, invoiceRef));
-  if (earlier.length > MAX_EARLIER) ctx.fail("invalid_input", `Invoice ${n} already has more than ${MAX_EARLIER} credit notes; check them in Exact`);
-  const creditedByItem = new Map<string, Decimal>();
-  const earlierOut = [];
-  for (const h of earlier) {
-    const c = await readInvoice(ctx, String(h.InvoiceID).toLowerCase());
-    if (!c || !c.complete) ctx.fail("source_error", `Credit note ${h.InvoiceNumber ?? h.InvoiceID} could not be read completely`);
-    for (const l of c!.lines) {
-      const k = itemKey(l);
-      creditedByItem.set(k, (creditedByItem.get(k) ?? new Decimal(0)).plus(new Decimal(String(l.Quantity ?? 0)).neg()));
-    }
-    earlierOut.push({
-      invoice_id: String(h.InvoiceID).toLowerCase(),
-      invoice_number: h.InvoiceNumber ?? null,
-      date_in_exact: exactDate(h.InvoiceDate),
-      total_incl_vat: h.AmountFC !== null && h.AmountFC !== undefined ? money(new Decimal(String(h.AmountFC))) : null,
-      status_label: STATUS[h.Status] ?? "unknown",
-      exact_url: salesInvoiceUrl(ctx, String(h.InvoiceID ?? "")),
-    });
-  }
-
-  // Wat er per artikel nog te crediteren is: gefactureerd min eerder gecrediteerd.
-  const invoicedByItem = new Map<string, Decimal>();
-  for (const l of invLines) {
-    const k = itemKey(l);
-    invoicedByItem.set(k, (invoicedByItem.get(k) ?? new Decimal(0)).plus(new Decimal(String(l.Quantity ?? 0))));
-  }
-  const left = new Map<string, Decimal>();
-  for (const [k, q] of invoicedByItem) left.set(k, q.minus(creditedByItem.get(k) ?? new Decimal(0)));
+  const room = await creditRoom(ctx, n);
+  const { invoice, invoiceId, invLines, customerId, invoiceRef, creditNotes, earlierOut, left } = room;
 
   // --- regels kiezen
   const wanted: { line: Row; quantity: Decimal }[] = [];
@@ -161,16 +227,6 @@ export async function planCredit(args: CreditArgs, ctx: any) {
       const take = w.quantity !== undefined && w.quantity !== null ? dec(w.quantity) : q;
       if (take.gt(q)) ctx.fail("invalid_input", `lines[${i}]: line ${w.line_number} was invoiced ${q.toString()} times; you cannot credit ${take.toString()}`);
       wanted.push({ line: l!, quantity: take });
-    }
-    // Samen per artikel niet meer dan wat er nog over is.
-    const asked = new Map<string, Decimal>();
-    for (const w of wanted) asked.set(itemKey(w.line), (asked.get(itemKey(w.line)) ?? new Decimal(0)).plus(w.quantity));
-    for (const [k, q] of asked) {
-      const l = left.get(k) ?? new Decimal(0);
-      if (q.gt(l)) {
-        const code = String(wanted.find((w) => itemKey(w.line) === k)!.line.ItemCode ?? "").trim();
-        ctx.fail("invalid_input", `Item ${code}: ${l.toString()} left to credit on invoice ${n} (earlier credit notes count), you asked ${q.toString()}`);
-      }
     }
   }
 
@@ -208,6 +264,9 @@ export async function planCredit(args: CreditArgs, ctx: any) {
   });
 
   const totalNet = sum(planned.map((p) => p.net));
+
+  // Samen met eerdere creditnota's niet meer dan de factuur
+  checkRoom(ctx, room, planned.map((p) => ({ Item: p.line.Item, ItemCode: p.line.ItemCode, Quantity: p.quantity.neg().toFixed(), AmountFC: p.net.toFixed() })));
   const totalVat = sum(planned.map((p) => p.vat));
   const totalIncl = money(totalNet.plus(totalVat));
 
@@ -216,11 +275,11 @@ export async function planCredit(args: CreditArgs, ctx: any) {
   const yourRef = yourRefIn ?? (typeof invoice.YourRef === "string" && invoice.YourRef.trim() ? invoice.YourRef.trim() : undefined);
 
   // Mogelijk dubbel: een niet-verwerkte creditnota bij deze factuur, of met hetzelfde totaal.
-  const possibleDuplicates = credits.items
+  const possibleDuplicates = creditNotes
     .filter((h) => h.Status !== 50)
     .map((h) => {
       const matched: string[] = [];
-      if (refersTo(h, n, invoiceRef)) matched.push("same_invoice");
+      if (creditsInvoice(h, n, invoiceRef)) matched.push("same_invoice");
       if (h.AmountFC !== null && h.AmountFC !== undefined && money(new Decimal(String(h.AmountFC))) === totalIncl) matched.push("total_incl_vat");
       return { h, matched };
     })

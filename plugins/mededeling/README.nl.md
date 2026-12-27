@@ -6,7 +6,7 @@ Een korte mededeling bovenaan elke pagina van Tailr Core, bijvoorbeeld *"Vanaf m
 
 - **Tekst in markdown,** in het Nederlands en eventueel in het Engels. Zonder Engelse tekst ziet iedereen de Nederlandse. Onder de tekst staat wie hem schreef en wanneer.
 - **Einddatum** (optioneel): tot en met die dag, in de tijdzone van de server. Daarna ziet niemand hem meer; op het tabblad *Mededeling* staat dan *Verlopen*.
-- **Doelgroep:** iedereen, of alleen bepaalde rollen.
+- **Doelgroep:** iedereen, of alleen bepaalde rollen. Wordt een gekozen rol verwijderd en blijft er geen over, dan ziet niemand de mededeling tot je opnieuw kiest; dat staat op het tabblad *Mededeling*.
 - **Kleur:** informatie, goed nieuws of waarschuwing.
 - **Wegklikken** (standaard aan): wie op *Sluiten* drukt, ziet deze mededeling niet meer. Wijzig je hem, dan ziet iedereen hem weer.
 - Beheerders zien bij de mededeling een knop *Aanpassen*.
@@ -24,7 +24,8 @@ De mededeling staat op de plek `banner` (haakje F, `api.slots`). De kern tekent 
 | Tekst (Nederlands) | leeg | markdown, hooguit 2000 tekens; leeg = geen mededeling |
 | Tekst (Engels) | leeg | zonder Engelse tekst ziet iedereen de Nederlandse |
 | Einddatum | leeg | `JJJJ-MM-DD` (of `DD-MM-JJJJ`), tot en met die dag; leeg = geen einde. Klopt de datum niet, dan ziet niemand de mededeling en staat dat op het tabblad *Mededeling* en in de log |
-| Voor wie | niemand aangevinkt = iedereen | rollen |
+| Voor wie | iedereen | iedereen, of alleen de rollen hieronder. Kies je een rol, dan gaat dit naar de rollen; wil je hem weer aan iedereen tonen, kies dan *Iedereen* |
+| Rollen | niets aangevinkt | de rollen die hem zien |
 | Kleur | informatie | informatie, goed nieuws of waarschuwing |
 | Wegklikken toestaan | aan | |
 
@@ -36,7 +37,7 @@ Uitzetten (*Uitzetten* in het menu van de pluginpagina of van zijn rij op *Plugi
 
 | Route | Wie | Wat |
 | --- | --- | --- |
-| `GET`/`PUT /api/admin/plugins/mededeling/settings` | beheerder | het tabblad *Instellingen* van de kern: `PUT` met `{ values: { textNl, textEn, until, roles, tone, dismissible } }` |
+| `GET`/`PUT /api/admin/plugins/mededeling/settings` | beheerder | het tabblad *Instellingen* van de kern: `PUT` met `{ values: { textNl, textEn, until, audience, roles, tone, dismissible } }` |
 | `GET /api/admin/p/mededeling/status?locale=nl` | beheerder | `{ announcement, expired, dismissed, today, html }` voor het scherm |
 | `POST /api/p/mededeling/dismiss` | gebruiker | deze versie wegklikken |
 

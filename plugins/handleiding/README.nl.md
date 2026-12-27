@@ -12,7 +12,7 @@ Een handleiding voor iedereen in je organisatie, onder *Handleiding* in het menu
   | Placeholder | Wordt |
   | --- | --- |
   | `{{organisatie}}` (`{{organisation}}`) | de naam van de organisatie uit het beheerscherm, anders "je organisatie" |
-  | `{{beheerder}}` (`{{admin}}`) | het contact uit het beheerscherm, anders de beheerders met hun e-mailadres |
+  | `{{beheerder}}` (`{{admin}}`) | het contact uit het beheerscherm, anders de beheerders met hun e-mailadres (een app, of een AI-tool zonder toegang tot `handleiding__read`, krijgt "je beheerder") |
   | `{{koppelingen}}` (`{{connections}}`) | de koppelingen waar de lezer bij kan, met zijn niveau en tot twee voorbeeldvragen per koppeling |
 
   `{{koppelingen}}` komt uit `api.users.tools`: precies wat de AI-tool van de lezer krijgt, met zijn rollen en uitzonderingen. Mijn functies en functies van plugins staan er niet in.

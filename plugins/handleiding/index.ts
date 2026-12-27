@@ -220,10 +220,11 @@ export function register(api: PluginApi) {
 
   const organisationName = (l: Lang) => api.settings.get<string>("orgName")?.trim() || (l === "nl" ? "je organisatie" : "your organisation");
 
-  /** Contact uit de instellingen, anders de namen en e-mailadressen van de beheerders. */
-  function adminContact(l: Lang): string {
+  /** Contact uit de instellingen, anders de namen en e-mailadressen van de beheerders; die alleen voor een collega (showAdmins). */
+  function adminContact(l: Lang, showAdmins: boolean): string {
     const contact = api.settings.get<string>("contact")?.trim();
     if (contact) return contact;
+    if (!showAdmins) return l === "nl" ? "je beheerder" : "your administrator";
     const admins = api.users.list().filter((u) => u.isAdmin && !u.disabled);
     if (!admins.length) return l === "nl" ? "je beheerder" : "your administrator";
     return admins.map((u) => `${u.name} (${u.email})`).join(l === "nl" ? " of " : " or ");
@@ -261,16 +262,16 @@ export function register(api: PluginApi) {
       : "_You do not have access to any connections yet. Your administrator can give you a role._";
   }
 
-  const values = async (userId: string | null, l: Lang): Promise<GuideValues> => ({
+  const values = async (userId: string | null, l: Lang, showAdmins: boolean): Promise<GuideValues> => ({
     organisation: organisationName(l),
-    admin: adminContact(l),
+    admin: adminContact(l, showAdmins),
     connections: await connectionsList(userId, l),
   });
 
   /** De handleiding voor deze lezer: markdown met ingevulde placeholders. */
-  async function guideFor(userId: string | null, l: Lang) {
+  async function guideFor(userId: string | null, l: Lang, showAdmins: boolean) {
     const src = source(l);
-    return { locale: l, markdown: fillPlaceholders(src.text, await values(userId, l)), customized: src.customized };
+    return { locale: l, markdown: fillPlaceholders(src.text, await values(userId, l, showAdmins)), customized: src.customized };
   }
 
   /** Wat de editor per taal nodig heeft, met de verschillen als de standaard nieuwer is dan de basis. */
@@ -297,9 +298,10 @@ export function register(api: PluginApi) {
   const readerId = (p: { type: string; id: string }) => (p.type === "user" ? p.id : null);
 
   api.routes((r) => {
-    // Lezen: iedere ingelogde gebruiker, met zijn eigen rechten voor {{koppelingen}}
+    // Lezen: iedere ingelogde gebruiker, met zijn eigen rechten voor {{koppelingen}}. Een app of AI-tool komt hier zonder
+    // recht op handleiding__read, dus zonder de namen en e-mailadressen van de beheerders.
     r.get("/guide", async (c) => {
-      const guide = await guideFor(readerId(c.get("principal")), lang(c.req.query("locale")));
+      const guide = await guideFor(readerId(c.get("principal")), lang(c.req.query("locale")), c.get("principal").via === "session");
       return c.json({ ...guide, html: api.markdown.render(guide.markdown), canEdit: c.get("principal").isAdmin });
     });
 
@@ -311,7 +313,7 @@ export function register(api: PluginApi) {
       if (typeof body.text !== "string" || body.text.length > MAX_LENGTH) return c.json({ error: `text is required (max ${MAX_LENGTH} characters)` }, 400);
       const l = body.locale === undefined ? "nl" : body.locale;
       if (!isLang(l)) return c.json({ error: "Unknown language. Use nl or en." }, 400);
-      return c.json({ html: api.markdown.render(fillPlaceholders(body.text, await values(readerId(c.get("principal")), l))) });
+      return c.json({ html: api.markdown.render(fillPlaceholders(body.text, await values(readerId(c.get("principal")), l, c.get("principal").via === "session"))) });
     });
   });
 
@@ -373,7 +375,7 @@ export function register(api: PluginApi) {
       "The guide of this organisation for the current user, in markdown: what Tailr Core is for, the connections this user can use with example questions, and who to ask. Read it when the user asks what they can do or ask, or needs ideas.",
     level: "read",
     params: { language: { type: "string", enum: ["nl", "en"], description: "Language of the guide: nl (default) or en" } },
-    handler: async (args, ctx) => (await guideFor(ctx.principal.type === "user" ? ctx.principal.id : null, args.language === "en" ? "en" : "nl")).markdown,
+    handler: async (args, ctx) => (await guideFor(ctx.principal.type === "user" ? ctx.principal.id : null, args.language === "en" ? "en" : "nl", ctx.principal.type === "user")).markdown,
   });
   api.help.instructions("The organisation's guide (what to ask, example questions per connection, who to contact) is available: read it with handleiding__read when the user asks what they can do or needs ideas.");
 

@@ -10,6 +10,9 @@ Employees let their AI tool (for example Claude.ai, without installing anything)
 2. The dashboard is listed in *My dashboards* under **To confirm**. The employee sees which functions it uses, can view the code and a preview without data, and confirms it (only in the admin environment, not through the AI).
 3. After that they open it under *My dashboards*. It runs in the sandboxed frame of Tailr Core: no normal network requests, no cookies, no access to the admin environment. A browser frame does not stop everything: only confirm a dashboard you asked for. Data only comes through `tailr.call(...)`, only for functions in `uses`, and with the permissions of the viewer.
 4. A new version (the AI saves again with the same name) must be confirmed first as well. You can restore older confirmed versions. You can turn dashboards off and delete them.
+5. At most 50 dashboards per person and 100 versions per dashboard. Dashboards and versions you already have above that stay and keep working; only saving a new one is refused. *Delete old versions* in the menu of a dashboard makes room: the active version, the newest version and a version awaiting confirmation are kept.
+
+An app or AI tool that signs in for you only reads your dashboards if it may use `dashboards__list` and `dashboards__get`.
 
 ## Setting up
 

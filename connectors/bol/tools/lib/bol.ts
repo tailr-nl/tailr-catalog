@@ -149,10 +149,10 @@ export async function getFile(ctx: any, path: string, accept: string): Promise<{
 }
 
 /**
- * Een schrijfverzoek (POST, PATCH) naar bol. Content-Type en Accept zijn het mediatype van de
+ * Een schrijfverzoek (POST, PUT, PATCH) naar bol. Content-Type en Accept zijn het mediatype van de
  * versie; bol weigert een gewone application/json.
  */
-export async function send(ctx: any, method: "POST" | "PATCH", path: string, body: Row, conflict: string, type: string = V11): Promise<Row> {
+export async function send(ctx: any, method: "POST" | "PUT" | "PATCH", path: string, body: Row, conflict: string, type: string = V11): Promise<Row> {
   try {
     const res = await ctx.request({ method, path, body, headers: { accept: type, "content-type": type } });
     return { status: Number(res?.status ?? 0), data: (res?.data && typeof res.data === "object" ? res.data : {}) as Row };

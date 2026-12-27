@@ -40,6 +40,7 @@
       if (!m) text = t("There is no announcement right now.");
       else if (m.badDate) text = t("The end date {date} is not valid: nobody sees the announcement. Use YYYY-MM-DD, e.g. 2026-12-31.", { date: m.badDate });
       else if (state.expired) text = t("Expired on {date}: nobody sees it anymore.", { date: date(m.until) });
+      else if (m.audience === "roles" && !m.roles.length) text = t("No role is selected, for example because the role was deleted: nobody sees the announcement. Choose a role or Everyone on the Settings tab.");
       else {
         text = m.roles.length ? t("Visible to {n} role(s).", { n: m.roles.length }) : t("Visible to everyone.");
         if (m.until) text += " " + t("Up to and including {date}.", { date: date(m.until) });
@@ -47,7 +48,7 @@
         if (m.by) text += " " + t("Message from {name}, {date}", { name: m.by, date: date(m.at) });
       }
       $("status-text").textContent = text;
-      $("status-text").className = `alert ${m && state.expired ? "alert-warning" : "alert-info"}`;
+      $("status-text").className = `alert ${m && (state.expired || (m.audience === "roles" && !m.roles.length)) ? "alert-warning" : "alert-info"}`;
       $("status").hidden = false;
       // Het voorbeeld in de kleur van de mededeling, met dezelfde omzetter als de banner
       $("preview").className = `alert alert-${m ? m.tone : "info"}`;

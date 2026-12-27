@@ -1,17 +1,7 @@
 import { V10, send, type Row } from "./lib/bol";
+import { trackOf, transporterOf } from "./lib/transport";
 
 const ORDER_ITEM_ID = /^[0-9A-Za-z-]{1,64}$/;
-const TRACK = /^[0-9A-Za-z-]{4,64}$/;
-
-/**
- * Alle vervoerderscodes uit de documentatie van bol (Retailer API v10). bol mengt streepjes en
- * liggende streepjes; de lijst voorkomt dat een bijna goede code pas later als FAILURE terugkomt.
- */
-export const TRANSPORTERS = [
-  "TNT", "TNT_BRIEF", "TNT-EXTRA", "TNT-EXPRESS", "BPOST_BE", "BPOST_BRIEF", "BRIEFPOST", "BUDBEE", "COURIER", "CYCLOON",
-  "DHL", "DHL_DE", "DHL-GLOBAL-MAIL", "DHL-SD", "DHLFORYOU", "DPD-BE", "DPD-NL", "DRAGONFLY", "DYL", "FEDEX_BE", "FEDEX_NL",
-  "GLS", "GOFO", "HERMES", "OTHER", "PACKS", "PARCEL-NL", "PES", "TRANSMISSION", "TRUNKRS", "TSN", "UPS",
-];
 
 /**
  * Een zending melden (Retailer API v10, POST /retailer/shipments). Eén verzoek, voor regels van
@@ -34,14 +24,9 @@ export default async function createShipment(args: Row, ctx: any) {
     return { orderItemId: id, quantity: item.quantity };
   });
 
-  const transporterCode = String(args.transporter_code ?? "").trim().toUpperCase();
-  if (!TRANSPORTERS.includes(transporterCode)) ctx.fail("invalid_input", `transporter_code must be one of ${TRANSPORTERS.join(", ")}`);
-  const transport: Row = { transporterCode };
-  const track = String(args.track_and_trace ?? "").trim();
-  if (track) {
-    if (!TRACK.test(track)) ctx.fail("invalid_input", "track_and_trace must be the bare tracking code (4 to 64 letters, digits or dashes), not a link");
-    transport.trackAndTrace = track;
-  }
+  const transport: Row = { transporterCode: transporterOf(ctx, args.transporter_code) };
+  const track = trackOf(ctx, args.track_and_trace);
+  if (track) transport.trackAndTrace = track;
   const body: Row = { orderItems, transport };
   const reference = String(args.shipment_reference ?? "").trim();
   if (reference.length > 90) ctx.fail("invalid_input", "shipment_reference must be at most 90 characters");

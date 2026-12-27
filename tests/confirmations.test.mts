@@ -15,8 +15,8 @@ const all = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, functio
 // Dit doet de AI niet zonder bevestiging in Tailr Core
 const CONFIRM: Record<string, string[]> = {
   github: ["put_file", "create_issue", "update_issue", "comment_on_issue"],
-  exact: ["add_document_note"],
-  mollie: ["create_sales_invoice", "update_sales_invoice", "update_payment", "update_payment_link", "create_mandate", "match_unmatched_credit_transfer", "update_profile", "update_customer", "enable_method", "enable_method_issuer"],
+  exact: ["add_document_note", "process_sales_invoice", "process_sales_credit_note"],
+  mollie: ["create_payment", "create_capture", "create_sales_invoice", "update_sales_invoice", "update_payment", "update_payment_link", "create_mandate", "match_unmatched_credit_transfer", "update_profile", "update_customer", "enable_method", "enable_method_issuer"],
   woo: ["create_order", "update_order", "update_order_status", "set_order_fields", "set_order_maker", "set_dispatch_date", "add_order_note", "publish_post", "set_store_lead_time", "set_store_shipping_matrix"],
 };
 for (const [connector, names] of Object.entries(CONFIRM)) for (const name of names) assert.equal(all[connector]![name].confirmationRequired, "ai", `${connector}: ${name}`);
@@ -69,6 +69,9 @@ for (const [name, lookup, ...fields] of [
   // Een ruimer pad ernaast zou nieuwe velden ongemerkt doorlaten
   for (const parent of ["_embedded", "_embedded.payment", "_embedded.refunds", "_embedded.captures", "_embedded.chargebacks"]) assert.ok(!(parent in privacy.sensitivity), `${name}: ${parent}`);
 }
+
+// Bij een klant afschrijven vraagt altijd bevestiging, ook voor een app
+assert.equal(all.mollie!.create_customer_payment.confirmationRequired, true);
 
 const allowed = (t: any, param: string, value: string) => new RegExp(t.params[param].schema.pattern, "u").test(value);
 // Matomo: filteren op kenmerken, niet op een persoon; ook niet als tweede voorwaarde of gecodeerd
