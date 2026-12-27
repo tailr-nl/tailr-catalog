@@ -64,14 +64,14 @@
       }
     ],
     "whatsNew": {
-      "nl": "Een webhookabonnement maken is nu een functie voor beheerders, met bevestiging. Tailr Core maakt het nog steeds zelf aan als je webhooks aanzet.",
-      "en": "Creating a webhook subscription is now a function for administrators, with confirmation. Tailr Core still creates it itself when you turn webhooks on."
+      "en": "The AI now sees the name of a pickup point as a pseudonym, like the other address details of an order. Apps still get the real name.",
+      "nl": "De AI ziet de naam van een afhaalpunt nu als schuilnaam, net als de andere adresgegevens van een bestelling. Apps krijgen de echte naam."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "bol",
   "name": "bol",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "maturity": "beta",
   "description": {
     "en": "bol (Retailer API v10 and Offer API v11): offers with price, stock, delivery promise and why they are not for sale, orders with the latest delivery date, shipments, returns, invoices with their specification, commission per EAN and price, visitors and buy box per offer, search volumes, performance indicators, competing offers, price star boundaries and the status of a process. Creates offers and changes price, stock, delivery time and more, and submits product content (title, description, attributes, images), after confirmation. Reads the catalog content and the customer ratings of an EAN, the upload report of a content submission and bol's suggested product group. Without customer names or addresses in lists. Receives bol's messages for new orders, cancellation requests, transport updates and finished processes through Tailr Core, and manages the subscriptions for them.",
@@ -159,7 +159,7 @@
         "nl": "Eén bestelling bij bol met regels, prijzen, commissie en uiterste leverdatum; de klant als schuilnaam, zonder e-mail, telefoon en straat.",
         "en": "One bol order with lines, prices, commission and latest delivery date; the customer as a pseudonym, without email, phone and street."
       },
-      "description": "Eén bestelling op orderId. orderItems met per regel orderItemId, product (ean, title), offer (offerId, reference), quantity, quantityShipped, quantityCancelled, unitPrice en totalPrice (inclusief btw), commission, cancellationRequest en fulfilment: method (FBR = de winkel verstuurt, FBB = bol verstuurt), distributionParty, latestDeliveryDate (uiterlijk bij de klant), exactDeliveryDate (bij een afspraak), expiryDate (daarna annuleert bol de regel) en timeFrameType. Van de klant alleen naam, postcode, plaats en land, als schuilnaam; e-mail, telefoon, straat en huisnummer zitten er niet in. Kiest de klant voor verbergen, dan geeft bol ANONYMISED. Voor een overzicht van open bestellingen: list_orders.",
+      "description": "Eén bestelling op orderId. orderItems met per regel orderItemId, product (ean, title), offer (offerId, reference), quantity, quantityShipped, quantityCancelled, unitPrice en totalPrice (inclusief btw), commission, cancellationRequest en fulfilment: method (FBR = de winkel verstuurt, FBB = bol verstuurt), distributionParty, latestDeliveryDate (uiterlijk bij de klant), exactDeliveryDate (bij een afspraak), expiryDate (daarna annuleert bol de regel) en timeFrameType. Van de klant alleen naam, postcode, plaats en de naam van een afhaalpunt, als schuilnaam, en het land; e-mail, telefoon, straat en huisnummer zitten er niet in. Kiest de klant voor verbergen, dan geeft bol ANONYMISED. Voor een overzicht van open bestellingen: list_orders.",
       "level": "read",
       "method": "GET",
       "path": "/retailer/orders/{order-id}",
@@ -197,7 +197,7 @@
           "pickupPoint": "none",
           "orderPlacedDateTime": "none",
           "orderItems": "none",
-          "shipmentDetails.pickupPointName": "none",
+          "shipmentDetails.pickupPointName": "personal",
           "shipmentDetails.salutation": "personal",
           "shipmentDetails.firstName": "personal",
           "shipmentDetails.surname": "personal",
@@ -346,7 +346,7 @@
         "sensitivity": {
           "order_id": "none",
           "pickup_point": "none",
-          "pickup_point_name": "none",
+          "pickup_point_name": "personal",
           "shipping_salutation": "personal",
           "shipping_first_name": "personal",
           "shipping_last_name": "personal",

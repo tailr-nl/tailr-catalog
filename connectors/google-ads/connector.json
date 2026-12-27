@@ -2,7 +2,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "google-ads",
   "name": "Google Ads",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "maturity": "beta",
   "category": "Marketing",
   "description": {
@@ -24,7 +24,11 @@
           "list_conversion_actions"
         ]
       }
-    ]
+    ],
+    "whatsNew": {
+      "en": "Conversion actions are always read from the advertising account in the settings.",
+      "nl": "Conversieacties komen altijd uit het advertentieaccount van de instellingen."
+    }
   },
   "vars": [
     {
@@ -127,7 +131,7 @@
       }
     ]
   },
-  "baseUrl": "https://googleads.googleapis.com",
+  "baseUrl": "https://googleads.googleapis.com/v26/customers/{{CUSTOMER_ID}}",
   "hosts": [
     "oauth2.googleapis.com"
   ],
@@ -183,7 +187,7 @@
       "description": "Alleen direct toegankelijke advertentieaccounts, zonder onderliggende accounts.",
       "method": "GET",
       "level": "read",
-      "path": "/v26/customers:listAccessibleCustomers",
+      "path": "https://googleads.googleapis.com/v26/customers:listAccessibleCustomers",
       "params": {}
     },
     {
@@ -196,21 +200,17 @@
         "nl": "Lees één pagina conversieacties.",
         "en": "Read one page of conversion actions."
       },
-      "description": "Interne leesfunctie voor list_conversion_actions. Alleen de vaste GAQL-zoekopdracht voor conversieacties.",
+      "description": "Interne leesfunctie voor list_conversion_actions. Alleen de vaste GAQL-zoekopdracht voor conversieacties. Leest altijd het advertentieaccount uit de instellingen.",
       "level": "read",
       "method": "POST",
       "readsWithPost": true,
-      "path": "/v26/customers/{account}/googleAds:search",
+      "path": "/googleAds:search",
       "params": {
-        "account": {
-          "in": "path",
-          "required": true,
-          "description": "Advertentieaccount zonder streepjes"
-        },
         "manager": {
           "in": "header",
           "apiName": "login-customer-id",
-          "description": "Optioneel beheeraccount zonder streepjes"
+          "description": "Optioneel beheeraccount zonder streepjes; standaard dat uit de instellingen",
+          "default": "{{LOGIN_CUSTOMER_ID}}"
         },
         "query": {
           "in": "body",

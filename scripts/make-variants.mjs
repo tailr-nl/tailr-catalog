@@ -53,7 +53,7 @@ const googleAuth = (scopes) => ({
   type: "oauth2",
   authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
   tokenUrl: "https://oauth2.googleapis.com/token",
-  authorizeParams: { access_type: "offline", prompt: "consent", include_granted_scopes: "true" },
+  authorizeParams: { access_type: "offline", prompt: "consent" },
   scopes,
 });
 const googleConsentStep = {

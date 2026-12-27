@@ -27,6 +27,7 @@ Scope: `https://www.googleapis.com/auth/analytics.readonly`.
 | `list_properties` | Accounts en properties met hun id (Admin API) | iedereen |
 | `run_report_flat` | Rapport over een periode, als gewone tabel (code-functie) | iedereen, aanbevolen voor de AI |
 | `run_report` | Hetzelfde rapport in de ruwe vorm van Google | iedereen |
+| `run_report_with_identifiers` | Ruw rapport, ook met eigen dimensies die één persoon aanwijzen | alleen *Apps (API)* |
 | `run_realtime_report` | Bezoekers van de laatste 30 minuten, nooit uit de cache | iedereen |
 | `run_pivot_report` | Draaitabel, bijvoorbeeld pagina's tegen apparaattype | iedereen |
 | `batch_run_reports` | Tot vijf rapporten in één aanroep | iedereen |
@@ -47,7 +48,7 @@ Inrichting van de property (Admin API v1beta, `analyticsadmin.googleapis.com`):
 | `list_custom_metrics` | Eigen metrics met eenheid | iedereen |
 | `list_google_ads_links` | Gekoppelde Google Ads-accounts (zonder e-mailadres van de maker) | iedereen |
 | `list_firebase_links` | De Firebase-koppeling, als die er is | iedereen |
-| `run_access_report` | Wie wanneer rapportgegevens opvroeg (toegangslog) | alleen *Apps (API)* |
+| `run_access_report` | Wie wanneer rapportgegevens opvroeg (toegangslog) | alleen *Apps (API)*, beheerniveau |
 
 Alpha-API's (Data API v1alpha en Admin API v1alpha). Kanttekening: Google noemt deze onderdelen *alpha* en kan paden, velden en gedrag zonder aankondiging veranderen. Elke `description` voor de AI begint daarom met "Alpha-API van Google: kan veranderen.", en `context.md` vraagt de AI bij een onverwachte fout te zeggen dat het om een alpha-functie gaat. Breekt Google iets, dan is het een patch in deze catalogus.
 
@@ -65,7 +66,7 @@ Alpha-API's (Data API v1alpha en Admin API v1alpha). Kanttekening: Google noemt 
 | `list_event_create_rules` | Regels die uit een gebeurtenis een nieuwe maken | iedereen |
 | `list_event_edit_rules` | Regels die gebeurtenissen hernoemen of parameters aanpassen | iedereen |
 
-Alle functies zijn `read`. De scope blijft `analytics.readonly`; de Admin API-functies en de alpha-functies gebruiken een volledige URL in `path`, de hosts staan in `hosts` (of zijn de host van `baseUrl`).
+Alle functies zijn `read`, behalve `run_access_report` (`admin`). Die vraagt daarom ook bij een app bevestiging; de beheerder kan dat voor deze functie uitzetten. De scope blijft `analytics.readonly`; de Admin API-functies en de alpha-functies gebruiken een volledige URL in `path`, de hosts staan in `hosts` (of zijn de host van `baseUrl`).
 
 ## Code-functies
 
@@ -78,13 +79,13 @@ De code ziet de sleutel van het serviceaccount niet: Tailr Core voegt de login t
 
 ## Persoonsgegevens
 
-GA-rapporten bevatten tellingen over groepen bezoekers, geen gegevens van individuele personen. Google laat bovendien kleine aantallen weg (*thresholding*). Een eigen dimensie kan wel iets persoonlijks bevatten, zoals een klant-id; `context.md` vraagt de AI zulke waarden niet per persoon op te vragen. Doelgroep-exports met gebruikers-id's (`audienceExports`) zitten bewust niet in deze connector.
+GA-rapporten bevatten tellingen over groepen bezoekers, geen gegevens van individuele personen. Google laat bovendien kleine aantallen weg (*thresholding*). Een eigen dimensie kan wel iets persoonlijks bevatten, zoals een klant-id. De rapporten weigeren daarom een eigen dimensie die naar haar naam één persoon aanwijst: een nummer, sleutel of naam van een gebruiker, klant, lid of account, een e-mailadres of een telefoonnummer (bijvoorbeeld `customUser:customer_id`). `run_report_flat` kijkt ook in filters en vergelijkingen; de andere rapporten alleen in de dimensies. Een app die zo'n dimensie nodig heeft, gebruikt `run_report_with_identifiers`. Tailr Core ziet alleen de naam: heet een dimensie met persoonsgegevens anders, dan geldt alleen de vraag in `context.md` aan de AI om zulke waarden niet per persoon op te vragen. Doelgroep-exports met gebruikers-id's (`audienceExports`) zitten bewust niet in deze connector.
 
 De Admin API gaat wel over mensen: de collega's die de property gebruiken. Het toegangsrapport (`run_access_report`) bevat hun e-mailadres (`userEmail`) en is daarom alleen voor *Apps (API)* (`audience: "api"`): een dashboard of tool kan het tonen, de AI ziet het niet. Een `privacy`-markering werkt per veldnaam, en in Googles rijvorm (`rows[].dimensionValues[].value`) staat het e-mailadres op een positie, niet onder een naam; de markering zou dan elke cel tot schuilnaam maken en het rapport onbruikbaar. Bij `list_google_ads_links` wordt het e-mailadres van wie de koppeling maakte (`creatorEmailAddress`) weggelaten met `transform.exclude`. Measurement Protocol-geheimen en toegangsrechten (access bindings) zitten niet in de connector. De alpha-antwoorden (doelgroepen, kanaalgroepen, berekende metrics, annotaties, BigQuery-koppelingen, instellingen en regels) bevatten volgens het schema van Google geen e-mailadressen of andere gegevens van collega's; titels en beschrijvingen van annotaties zijn vrije tekst die een collega schreef.
 
 ## Quota
 
-Een standaard property heeft 200.000 tokens per dag en 40.000 per uur (en 14.000 per uur per Google Cloud-project), en hoogstens 10 gelijktijdige verzoeken. Een gewoon rapport kost 1 tot 10 tokens. Realtime en trechterrapporten hebben elk een eigen, even groot potje; het toegangsrapport (`run_access_report`) telt bij Google mee met de gewone rapporten. `get_quota` toont de stand van alle drie. Tailr Core bewaart rapporten en trechters 5 minuten in de cache, `check_compatibility` een uur en `get_metadata` een dag; realtime en `get_quota` nooit. De Admin API (inrichting van de property) heeft een eigen quotum, los van de tokens: 1.200 verzoeken per minuut per project en 600 per minuut per gebruiker; de inrichtingsfuncties en de alpha-lijsten staan een uur in de cache, het toegangsrapport 5 minuten.
+Een standaard property heeft 200.000 tokens per dag en 40.000 per uur (en 14.000 per uur per Google Cloud-project), en hoogstens 10 gelijktijdige verzoeken. Een gewoon rapport kost 1 tot 10 tokens. Realtime en trechterrapporten hebben elk een eigen, even groot potje; het toegangsrapport (`run_access_report`) telt bij Google mee met de gewone rapporten. `get_quota` toont de stand van alle drie. De connector houdt 1.400 verzoeken per uur en 20.000 per dag aan; één gebruiker of app mag daarvan standaard een kwart per dag gebruiken (*Settings → System & diagnostics*). Tailr Core bewaart rapporten en trechters 5 minuten in de cache, `check_compatibility` een uur en `get_metadata` een dag; realtime en `get_quota` nooit. De Admin API (inrichting van de property) heeft een eigen quotum, los van de tokens: 1.200 verzoeken per minuut per project en 600 per minuut per gebruiker; de inrichtingsfuncties en de alpha-lijsten staan een uur in de cache, het toegangsrapport niet.
 
 Google laat lege lijsten weg: een `list_*`-functie geeft dan een leeg object `{}` terug. Elke `description` en `context.md` zeggen dat dat "er zijn er geen" betekent, zodat de AI het niet als fout leest.
 

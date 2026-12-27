@@ -65,14 +65,14 @@
       }
     ],
     "whatsNew": {
-      "en": "AI can now also use get_metadata: the complete list of dimensions and metrics of the property. To find one name, find_dimensions_metrics remains the best choice. If a role or app may only use separate functions, allow get_metadata next to find_dimensions_metrics: both make the same request.",
-      "nl": "De AI kan nu ook get_metadata gebruiken: de volledige lijst van dimensies en metrics van de property. Voor het zoeken van één naam blijft find_dimensions_metrics de beste keuze. Mag een rol of app alleen losse functies, geef dan naast find_dimensions_metrics ook get_metadata: die functies doen hetzelfde verzoek."
+      "en": "Reports can no longer be split by a custom dimension whose name points at one person, such as a customer number or email address; an app can use the new function run_report_with_identifiers for that. The data access report now needs admin level and confirmation. The connection makes at most 1,400 requests per hour and 20,000 per day.",
+      "nl": "Rapporten zijn niet meer uit te splitsen naar een eigen dimensie die naar haar naam één persoon aanwijst, zoals een klantnummer of e-mailadres; een app kan daarvoor de nieuwe functie run_report_with_identifiers gebruiken. Het toegangsrapport vraagt nu beheerniveau en bevestiging. De koppeling doet hooguit 1.400 verzoeken per uur en 20.000 per dag."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "google-analytics-signin",
   "name": "Google Analytics 4 (sign in)",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "variantOf": "google-analytics",
   "variantTitle": {
     "en": "Sign in with your own Google account",
@@ -172,9 +172,11 @@
     "loginNote": "Google toont dan mogelijk 'Google heeft deze app niet geverifieerd'. Dat is normaal voor je eigen app: klik op Geavanceerd en daarna op Ga naar Tailr Core."
   },
   "limits": {
+    "perHour": 1400,
+    "perDay": 20000,
     "concurrency": 5,
     "cacheTtlSeconds": 300,
-    "note": "GA4 Data API (standaard property): 200.000 tokens per dag en 40.000 per uur per property (14.000 per uur per project), hoogstens 10 gelijktijdige verzoeken; een gewoon rapport kost 1 tot 10 tokens. Realtime en trechterrapporten (alpha) hebben elk een eigen, even groot potje; het toegangsrapport telt mee met de gewone rapporten; get_quota (alpha) toont de stand van alle drie. De Admin API (inrichting van de property) heeft een eigen quotum: 1.200 verzoeken per minuut per project en 600 per minuut per gebruiker. Bron: developers.google.com/analytics/devguides/reporting/data/v1/quotas en developers.google.com/analytics/devguides/config/admin/v1/quotas"
+    "note": "GA4 Data API (standaard property): 200.000 tokens per dag en 40.000 per uur per property (14.000 per uur per project), hoogstens 10 gelijktijdige verzoeken; een gewoon rapport kost 1 tot 10 tokens, dus hier hooguit 1.400 verzoeken per uur en 20.000 per dag, waarvan één gebruiker of app standaard een kwart mag gebruiken. Realtime en trechterrapporten (alpha) hebben elk een eigen, even groot potje; het toegangsrapport telt mee met de gewone rapporten; get_quota (alpha) toont de stand van alle drie. De Admin API (inrichting van de property) heeft een eigen quotum: 1.200 verzoeken per minuut per project en 600 per minuut per gebruiker. Bron: developers.google.com/analytics/devguides/reporting/data/v1/quotas en developers.google.com/analytics/devguides/config/admin/v1/quotas"
   },
   "type": "rest",
   "baseUrl": "https://analyticsdata.googleapis.com/v1beta",
@@ -189,8 +191,7 @@
     "tokenUrl": "https://oauth2.googleapis.com/token",
     "authorizeParams": {
       "access_type": "offline",
-      "prompt": "consent",
-      "include_granted_scopes": "true"
+      "prompt": "consent"
     },
     "scopes": [
       "https://www.googleapis.com/auth/analytics.readonly"
@@ -491,13 +492,11 @@
         "nl": "Wie wanneer rapportgegevens van deze property heeft opgevraagd; alleen voor apps en dashboards, omdat het over collega's gaat.",
         "en": "Who retrieved report data of this property and when; only for apps and dashboards, because it is about colleagues."
       },
-      "description": "Toegangslog van de property: welke gebruiker wanneer en via welke weg rapportgegevens heeft opgevraagd. Dimensies (dimensionName) bijv. userEmail, accessedPropertyId, accessMechanism, accessorAppName, reportType, dataApiQuotaCategory, epochTimeMicros (elke opvraging apart) of mostRecentAccessEpochTimeMicros (de laatste keer per gebruiker); metric (metricName) accessCount. Antwoord in de ruwe vorm van Google: dimensionHeaders, metricHeaders, rows met dimensionValues en metricValues (als tekst), rowCount, en quota als returnEntityQuota aanstaat. Alleen voor Apps (API): het rapport bevat e-mailadressen van collega's en komt niet in een gesprek.",
-      "level": "read",
+      "description": "Toegangslog van de property: welke gebruiker wanneer en via welke weg rapportgegevens heeft opgevraagd. Dimensies (dimensionName) bijv. userEmail, accessedPropertyId, accessMechanism, accessorAppName, reportType, dataApiQuotaCategory, epochTimeMicros (elke opvraging apart) of mostRecentAccessEpochTimeMicros (de laatste keer per gebruiker); metric (metricName) accessCount. Antwoord in de ruwe vorm van Google: dimensionHeaders, metricHeaders, rows met dimensionValues en metricValues (als tekst), rowCount, en quota als returnEntityQuota aanstaat. Alleen voor Apps (API): het rapport bevat e-mailadressen van collega's en komt niet in een gesprek. Vraagt beheerniveau.",
+      "level": "admin",
       "method": "POST",
-      "readsWithPost": true,
       "path": "https://analyticsadmin.googleapis.com/v1beta/properties/{property}:runAccessReport",
       "audience": "api",
-      "cacheTtlSeconds": 300,
       "params": {
         "property": {
           "in": "path",
@@ -629,6 +628,257 @@
       },
       "description": "Rapport met dimensies en metrics over een periode, in de ruwe vorm van de Data API (dimensionHeaders, metricHeaders, rows met dimensionValues en metricValues als tekst). Voor analyses in een gesprek is run_report_flat handiger: zelfde invoer, rijen als gewone objecten. Voorbeeld: dimensions [{\"name\":\"sessionDefaultChannelGroup\"}], metrics [{\"name\":\"sessions\"},{\"name\":\"keyEvents\"}], dateRanges [{\"startDate\":\"28daysAgo\",\"endDate\":\"yesterday\"}]. Twijfel je over een naam, zoek hem eerst op met find_dimensions_metrics.",
       "level": "read",
+      "method": "POST",
+      "readsWithPost": true,
+      "path": "/properties/{property}:runReport",
+      "params": {
+        "property": {
+          "in": "path",
+          "description": "Property-id (alleen het nummer); standaard de ingestelde property",
+          "default": "{{PROPERTY_ID}}"
+        },
+        "dateRanges": {
+          "in": "body",
+          "type": "array",
+          "required": true,
+          "description": "Eén of meer perioden, elk {startDate, endDate, name?}. Datums als JJJJ-MM-DD, of today, yesterday, NdaysAgo (bijv. 7daysAgo). Bij meer perioden krijgt elke rij een dateRange-dimensie.",
+          "schema": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "properties": {
+                "startDate": {
+                  "type": "string"
+                },
+                "endDate": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "startDate",
+                "endDate"
+              ]
+            }
+          }
+        },
+        "dimensions": {
+          "in": "body",
+          "type": "array",
+          "description": "Waarnaar je uitsplitst: [{name}], bijv. date, sessionDefaultChannelGroup, sessionSource, pagePath, landingPagePlusQueryString, country, deviceCategory, eventName. Hoogstens 9. Een eigen dimensie die naar haar naam één persoon aanwijst (zoals customUser:customer_id of een e-mailadres) kan niet.",
+          "schema": {
+            "type": "array",
+            "maxItems": 9,
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
+                },
+                "dimensionExpression": {
+                  "type": "object",
+                  "properties": {
+                    "lowerCase": {
+                      "type": "object",
+                      "properties": {
+                        "dimensionName": {
+                          "type": "string",
+                          "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "upperCase": {
+                      "type": "object",
+                      "properties": {
+                        "dimensionName": {
+                          "type": "string",
+                          "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "concatenate": {
+                      "type": "object",
+                      "properties": {
+                        "dimensionNames": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
+                          }
+                        },
+                        "delimiter": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "metrics": {
+          "in": "body",
+          "type": "array",
+          "required": true,
+          "description": "Wat je telt: [{name}], bijv. activeUsers, sessions, engagedSessions, screenPageViews, averageSessionDuration, keyEvents, totalRevenue. Hoogstens 10. Een eigen berekening kan met {name, expression}, bijv. expression \"eventCount/totalUsers\".",
+          "schema": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "expression": {
+                  "type": "string"
+                },
+                "invisible": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          }
+        },
+        "dimensionFilter": {
+          "in": "body",
+          "type": "object",
+          "description": "Alleen rijen die aan een voorwaarde op een dimensie voldoen (FilterExpression). Voorbeeld: {\"filter\":{\"fieldName\":\"country\",\"stringFilter\":{\"matchType\":\"EXACT\",\"value\":\"Netherlands\"}}}. Combineren met andGroup / orGroup {expressions:[…]} of notExpression. matchType: EXACT, BEGINS_WITH, ENDS_WITH, CONTAINS, FULL_REGEXP, PARTIAL_REGEXP; inListFilter {values:[…]} voor meerdere waarden."
+        },
+        "metricFilter": {
+          "in": "body",
+          "type": "object",
+          "description": "Alleen rijen waarvan een metric aan een voorwaarde voldoet, zelfde vorm als dimensionFilter maar met numericFilter {operation, value:{int64Value|doubleValue}} (operation: EQUAL, LESS_THAN, LESS_THAN_OR_EQUAL, GREATER_THAN, GREATER_THAN_OR_EQUAL) of betweenFilter {fromValue, toValue}. Voorbeeld: sessies boven 100."
+        },
+        "orderBys": {
+          "in": "body",
+          "type": "array",
+          "description": "Sortering: [{metric:{metricName}, desc:true}] of [{dimension:{dimensionName, orderType}}] (orderType: ALPHANUMERIC, CASE_INSENSITIVE_ALPHANUMERIC, NUMERIC). Zonder sortering komt de volgorde van Google.",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "metric": {
+                  "type": "object",
+                  "properties": {
+                    "metricName": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "dimension": {
+                  "type": "object",
+                  "properties": {
+                    "dimensionName": {
+                      "type": "string"
+                    },
+                    "orderType": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "desc": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        },
+        "limit": {
+          "in": "body",
+          "type": "integer",
+          "description": "Maximaal aantal rijen (standaard 10.000, hoogstens 250.000). Houd het klein in een gesprek, bijv. 20 tot 100."
+        },
+        "offset": {
+          "in": "body",
+          "type": "integer",
+          "description": "Bladeren: sla zoveel rijen over (eerste rij is 0). Voor de tweede pagina: offset = limit van de eerste. rowCount in het antwoord is het totaal."
+        },
+        "metricAggregations": {
+          "in": "body",
+          "type": "array",
+          "description": "Totaalregels over alle rijen: TOTAL, MINIMUM, MAXIMUM en/of COUNT. Komen terug in totals, minimums, maximums.",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "TOTAL",
+                "MINIMUM",
+                "MAXIMUM",
+                "COUNT"
+              ]
+            }
+          }
+        },
+        "keepEmptyRows": {
+          "in": "body",
+          "type": "boolean",
+          "description": "true: ook rijen waarvan alle metrics 0 zijn (bijv. dagen zonder bezoek in een reeks per datum). Standaard worden die weggelaten."
+        },
+        "comparisons": {
+          "in": "body",
+          "type": "array",
+          "description": "Segmenten naast elkaar: elk {name, dimensionFilter} (ad hoc) of {comparison:\"comparisons/123\"} (opgeslagen in GA). Elke vergelijking geeft eigen rijen met de dimensie comparison.",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "dimensionFilter": {
+                  "type": "object"
+                },
+                "comparison": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "currencyCode": {
+          "in": "body",
+          "description": "Valuta voor omzetmetrics (ISO 4217, bijv. EUR). Standaard de valuta van de property."
+        },
+        "returnPropertyQuota": {
+          "in": "body",
+          "type": "boolean",
+          "description": "true: geef ook de quotastand van de property mee (propertyQuota: tokens per dag en per uur, verbruikt en resterend)."
+        }
+      }
+    },
+    {
+      "name": "run_report_with_identifiers",
+      "title": {
+        "nl": "Rapport met herkenbare dimensies",
+        "en": "Report with identifying dimensions"
+      },
+      "summary": {
+        "nl": "Hetzelfde als het ruwe rapport, ook met een eigen dimensie die één persoon aanwijst, zoals een klantnummer; alleen voor apps en dashboards.",
+        "en": "The same as the raw report, also with a custom dimension that points at one person, such as a customer number; only for apps and dashboards."
+      },
+      "description": "Zelfde invoer en antwoord als run_report, maar ook met eigen dimensies die naar hun naam één persoon aanwijzen, zoals customUser:customer_id. Alleen voor Apps (API): zulke waarden komen niet in een gesprek.",
+      "level": "read",
+      "audience": "api",
       "method": "POST",
       "readsWithPost": true,
       "path": "/properties/{property}:runReport",
@@ -851,7 +1101,7 @@
         "dimensions": {
           "in": "body",
           "type": "array",
-          "description": "[{name}] uit de realtime-set, bijv. unifiedScreenName, country, city, deviceCategory, eventName, minutesAgo",
+          "description": "[{name}] uit de realtime-set, bijv. unifiedScreenName, country, city, deviceCategory, eventName, minutesAgo. Een eigen dimensie die naar haar naam één persoon aanwijst (zoals customUser:customer_id of een e-mailadres) kan niet.",
           "schema": {
             "type": "array",
             "maxItems": 9,
@@ -859,12 +1109,14 @@
               "type": "object",
               "properties": {
                 "name": {
-                  "type": "string"
+                  "type": "string",
+                  "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
                 }
               },
               "required": [
                 "name"
-              ]
+              ],
+              "additionalProperties": false
             }
           }
         },
@@ -1007,19 +1259,21 @@
           "in": "body",
           "type": "array",
           "required": true,
-          "description": "Alle dimensies van de tabel, [{name}]; elke dimensie moet ook in een pivot (of in een filter) voorkomen",
+          "description": "Alle dimensies van de tabel, [{name}]; elke dimensie moet ook in een pivot (of in een filter) voorkomen. Een eigen dimensie die naar haar naam één persoon aanwijst (zoals customUser:customer_id of een e-mailadres) kan niet.",
           "schema": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "name": {
-                  "type": "string"
+                  "type": "string",
+                  "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
                 }
               },
               "required": [
                 "name"
-              ]
+              ],
+              "additionalProperties": false
             }
           }
         },
@@ -1159,7 +1413,62 @@
                   "type": "array"
                 },
                 "dimensions": {
-                  "type": "array"
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
+                      },
+                      "dimensionExpression": {
+                        "type": "object",
+                        "properties": {
+                          "lowerCase": {
+                            "type": "object",
+                            "properties": {
+                              "dimensionName": {
+                                "type": "string",
+                                "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          "upperCase": {
+                            "type": "object",
+                            "properties": {
+                              "dimensionName": {
+                                "type": "string",
+                                "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          "concatenate": {
+                            "type": "object",
+                            "properties": {
+                              "dimensionNames": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
+                                }
+                              },
+                              "delimiter": {
+                                "type": "string"
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
                 },
                 "metrics": {
                   "type": "array"
@@ -1407,12 +1716,14 @@
                 "type": "object",
                 "properties": {
                   "name": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
                   }
                 },
                 "required": [
                   "name"
-                ]
+                ],
+                "additionalProperties": false
               },
               "limit": {
                 "type": "integer"
@@ -1434,12 +1745,14 @@
                 "type": "object",
                 "properties": {
                   "name": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^(?!custom\\w+(?=:).*(?:(?:[Uu]ser|[Cc]ustomer|[Cc]lient|[Kk]lant|[Mm]ember|[Vv]isitor|[Aa]ccount|[Ll]ogin|[Pp]erson|[Cc]ontact|[Ss]ubscriber|[Cc][Rr][Mm])[_-]?(?:[Uu]?[Ii][Dd]|[Nn](?:r|umber|ummer|ame|aam)|[Kk]ey|[Hh]ash)|(?:[Ff]irst|[Ll]ast|[Ff]ull)[_-]?[Nn](?:ame|aam)|[Mm]ail(?:[_-]?[Aa]ddress)?|(?:[:_-][Pp]|[a-z]P)hone(?:[_-]?[Nn](?:r|umber|ummer))?|[Tt]elefoon(?:[_-]?[Nn](?:r|umber|ummer))?)(?:[_-]?[Hh]ash)?$|custom\\w+:(?:[Uu][Ii][Dd]|[A-Z_]*(?:(?:USER|CUSTOMER|CLIENT|KLANT|MEMBER|VISITOR|ACCOUNT)_?ID|MAIL))$)"
                   }
                 },
                 "required": [
                   "name"
-                ]
+                ],
+                "additionalProperties": false
               },
               "limit": {
                 "type": "integer"
@@ -1864,7 +2177,7 @@
         },
         "dimensions": {
           "type": "array",
-          "description": "Waarnaar je uitsplitst: [{name}], bijv. date, sessionDefaultChannelGroup, sessionSource, pagePath, landingPagePlusQueryString, country, deviceCategory, eventName. Hoogstens 9.",
+          "description": "Waarnaar je uitsplitst: [{name}], bijv. date, sessionDefaultChannelGroup, sessionSource, pagePath, landingPagePlusQueryString, country, deviceCategory, eventName. Hoogstens 9. Een eigen dimensie die naar haar naam één persoon aanwijst (zoals customUser:customer_id of een e-mailadres) kan niet.",
           "schema": {
             "type": "array",
             "maxItems": 9,
