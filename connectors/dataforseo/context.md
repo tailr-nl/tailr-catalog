@@ -1,6 +1,8 @@
 DataForSEO (API v3), zoekgegevens per betaalde opvraging:
-- Alles behalve get_account en list_locations kost geld. Noem vóór een opvraging wat hij kost (prijzen uit get_account) en wacht op een uitdrukkelijk ja. Herhaal een opvraging nooit uit jezelf, ook niet na een time-out: er kan al zijn afgeschreven.
+- Alles behalve get_account, list_locations en de collect_-functies kost geld. Noem vóór een opvraging wat hij kost (prijzen uit get_account) en wacht op een uitdrukkelijk ja. Herhaal een opvraging nooit uit jezelf, ook niet na een time-out: er kan al zijn afgeschreven.
 - Bundel zoekwoorden: get_search_volume kost per opvraging evenveel voor 1 als voor 1000 woorden. get_top_results betaal je per zoekwoord en land.
+- Twee manieren: get_search_volume en get_top_results (Live) geven meteen antwoord. request_… plaatst dezelfde vraag goedkoper in de wachtrij; het resultaat haal je later gratis op met collect_… en de task_id. Gebruik Live voor een directe vraag in een gesprek, request_… voor grotere of terugkerende metingen zonder haast.
+- Na request_…: bewaar de task_id's en geef ze aan de gebruiker. status pending betekent nog niet klaar; haal later opnieuw op en plaats niet opnieuw. Ophalen kan 30 dagen.
 - environment "sandbox" betekent verzonnen gegevens. Gebruik die nooit als echt cijfer.
 - volume is het gemiddelde aantal zoekopdrachten per maand in Google in het hele land, afgerond door Google. Het zegt niets over bezoek aan de eigen site. Eigen vertoningen en klikken komen uit Google Search Console; tel of vergelijk ze niet door elkaar.
 - null is onbekend, niet nul. Zeg dat er ook bij.

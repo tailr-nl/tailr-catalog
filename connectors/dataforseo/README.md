@@ -4,7 +4,7 @@
 
 Search volumes per month, keyword suggestions, Google's results per country and keywords a competitor ranks for. Based on the public [DataForSEO API v3](https://docs.dataforseo.com/v3/); all descriptions are our own text.
 
-**This connector spends money.** Every request except `get_account` and `list_locations` is charged to the balance at DataForSEO. There is no subscription.
+**This connector spends money.** Every request except `get_account`, `list_locations` and the `collect_` functions is charged to the balance at DataForSEO. There is no subscription.
 
 ## What you need to create
 
@@ -23,16 +23,36 @@ Search volumes per month, keyword suggestions, Google's results per country and 
 | `list_locations` | read | free | Countries and languages with their codes. |
 | `get_search_volume` (code) | write | per request | Search volume per month from Google Ads for 1 to 1000 keywords, up to 47 months back. |
 | `get_top_results` (code) | write | per 10 results | Google's ordinary results for one keyword, with position, domain, page and title. |
+| `request_search_volume` (code) | write | per request | Places one task for the search volume of 1 to 1000 keywords (Standard). |
+| `collect_search_volume` (code) | read | free | Collects that task, in the form of `get_search_volume`. |
+| `request_top_results` (code) | write | per keyword and per 10 results | Places tasks for 1 to 100 keywords in one request (Standard). |
+| `collect_top_results` (code) | read | free | Collects one task, in the form of `get_top_results`. |
 | `get_keyword_suggestions` (code) | write | per request and per result | Keywords that contain a word, most searched first. |
 | `get_competitor_keywords` (code) | write | per request and per result | Keywords a competitor ranks for and your own domain does not. |
 
 The paid functions change nothing, but are at **write** because they cost money: that way they are never repeated automatically or served from a cache. A call by the AI always asks for confirmation (`confirmationRequired: "ai"`). An app that the administrator explicitly sets to Allow makes the request directly; that app then guards the budget itself.
 
-Indicative prices in USD, read on 19 December 2026 at [dataforseo.com/pricing](https://dataforseo.com/pricing): search volume 0.09 per request, Google results 0.002 per 10 results, suggestions and competitors 0.012 per request plus 0.00012 per result. `get_account` returns the prices of your own account.
+Indicative prices in USD, read on 19 December 2026 at [dataforseo.com/pricing](https://dataforseo.com/pricing): search volume 0.09 per request, Google results 0.002 per 10 results, suggestions and competitors 0.012 per request plus 0.00012 per result. `get_account` returns the prices of your own account. A price that DataForSEO does not give (in the expected form) is `null`. The Standard prices come from `serp.task_post` and `keywords_data.google_ads.search_volume.task_post` of `/appendix/user_data`.
+
+## Live or Standard
+
+- **Live** (`get_search_volume`, `get_top_results`): an immediate answer. For a single question that someone is waiting for.
+- **Standard** (`request_…`, later `collect_…`): cheaper, but the result is not there right away. For larger or recurring measurements without haste, such as a weekly position check. Placing is paid; collecting is free and possible for 30 days, as often as needed. The caller stores the `task_id`s itself.
+
+Indicative prices in USD, [dataforseo.com](https://dataforseo.com/pricing), 28 December 2026:
+
+| What | Live | Standard |
+| --- | --- | --- |
+| Google results, per 10 results | 0.002 | 0.0006 (`normal`), 0.0012 (`high`) |
+| Search volume, per request or task (up to 1000 keywords) | 0.09 | 0.06 |
+
+With `normal`, `request_top_results` has Google's redirects resolved (`resolve_goto_urls`); with `high` it does not. A task that is not ready yet returns `status: "pending"` (DataForSEO 40601 or 40602). Do not place it again. An expired or unknown task is `failed` with code 40403 or 40401. After a timeout while placing, you cannot see whether tasks were created and paid for; do not simply place them again.
+
+When placing, it is not the response as a whole that has a `status`, but each item: `created` (with `task_id`) or `failed` (with `error`). A duplicate keyword in `request_top_results` is placed and paid for twice.
 
 ## Responses
 
-Every paid response has `status`:
+Every response of a paid Live request and of `collect_…` has `status`:
 
 - `ok`: succeeded; `partial`: the source returned only a part; `no_results`: the source knows no results;
 - `failed`: the source could not carry out the task, with `error.code` and `error.message`. A sign-in error or an outage gives an ordinary Tailr Core error. If DataForSEO refuses with HTTP 402 (balance too low), the message says so.
@@ -47,7 +67,7 @@ The connector deliberately does not send `resolve_goto_urls`. That DataForSEO op
 
 ## Limits
 
-Search volume from Google Ads is allowed 12 times per minute per account; the connector applies that to all functions. Each call sends exactly one request to DataForSEO. Search operators such as `site:` are refused, also after a quotation mark, bracket or minus sign (so also `"site:`; an ordinary word with a colon, such as `website:`, is allowed), because DataForSEO charges a higher price for them. `resolve_poisoned_results` is deliberately off: that option costs an extra page.
+DataForSEO allows Google Ads Live search volume 12 times per minute per account. Tailr Core only has a limit for the whole connector, so 12 per minute also applies to the other functions: collecting 100 tasks therefore takes at least 8 minutes. Each call sends exactly one request to DataForSEO. Search operators such as `site:` are refused, also after a quotation mark, bracket or minus sign (so also `"site:`; an ordinary word with a colon, such as `website:`, is allowed), because DataForSEO charges a higher price for them. `resolve_poisoned_results` is deliberately off, for Live and Standard: that option costs an extra page. A `task_id` must have the form of a DataForSEO id (UUID) before it goes into the address.
 
 ## What the code may do (manifest)
 
@@ -56,6 +76,10 @@ Search volume from Google Ads is allowed 12 times per minute per account; the co
 - `get_account`: `GET /appendix/user_data`.
 - `get_search_volume`: `POST /keywords_data/google_ads/search_volume/live`.
 - `get_top_results`: `POST /serp/google/organic/live/regular`.
+- `request_search_volume`: `POST /keywords_data/google_ads/search_volume/task_post`.
+- `collect_search_volume`: `GET /keywords_data/google_ads/search_volume/task_get/*`.
+- `request_top_results`: `POST /serp/google/organic/task_post`.
+- `collect_top_results`: `GET /serp/google/organic/task_get/regular/*`.
 - `get_keyword_suggestions`: `POST /dataforseo_labs/google/keyword_suggestions/live`.
 - `get_competitor_keywords`: `POST /dataforseo_labs/google/domain_intersection/live`.
 - The code does not get the password: Tailr Core signs in. The login is an ordinary setting and therefore readable for the code, but it is not used or returned.
@@ -66,4 +90,4 @@ The connector returns search figures, web addresses and page titles. `get_accoun
 
 ## Testing
 
-`node tests/run.mjs dataforseo` in the root of this repository runs the functions against a simulated DataForSEO API (`tests/dataforseo.test.mts`), without an account, network or costs. The recognition of redirects (0.1.2) has not been tested against the real DataForSEO; that test would cost money.
+`node tests/run.mjs dataforseo` in the root of this repository runs the functions against a simulated DataForSEO API (`tests/dataforseo.test.mts`), without an account, network or costs. The recognition of redirects (0.1.2) and Standard (0.2.0) have not been tested against the real DataForSEO; that test would cost money.

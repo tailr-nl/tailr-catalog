@@ -27,6 +27,9 @@ export default async function getAccount(_args: Row, ctx: any) {
     prices: {
       get_search_volume: price(p.keywords_data?.google_ads?.search_volume?.live),
       get_top_results: price(p.serp?.live?.regular),
+      // Standard-methode: price() leest priority_normal; hoge prioriteit staat daar niet in.
+      request_top_results: price(p.serp?.task_post),
+      request_search_volume: price(p.keywords_data?.google_ads?.search_volume?.task_post),
       get_keyword_suggestions: price(p.dataforseo_labs?.keyword_suggestions?.live),
       get_competitor_keywords: price(p.dataforseo_labs?.domain_intersection?.live),
     },
