@@ -77,8 +77,14 @@ const parseList = (json: string): string[] => {
   }
 };
 
+/** Een fout met waarden erin: `error` blijft de hele Engelse tekst, het scherm vertaalt `errorText` met `errorValues`. */
+const failure = (errorText: string, errorValues: Record<string, string | number>) => ({ error: errorText.replace(/\{(\w+)\}/g, (all, key: string) => String(errorValues[key] ?? all)), errorText, errorValues });
+
 export function register(api: PluginApi) {
   api.texts("nl", {
+  "This dashboard uses functions that are no longer allowed: {names}": "Dit dashboard gebruikt functies die niet meer zijn toegestaan: {names}",
+  "This version uses functions that are no longer allowed: {names}": "Deze versie gebruikt functies die niet meer zijn toegestaan: {names}",
+  "Library not allowed: {names}": "Bibliotheek niet toegestaan: {names}",
   "This dashboard is turned off": "Dit dashboard staat uit",
   "This dashboard has not been confirmed yet": "Dit dashboard is nog niet bevestigd",
   "Dashboards built by your AI. Review each new version before it can use your data.": "Dashboards die je AI voor je heeft gemaakt. Controleer elke nieuwe versie voordat deze je gegevens mag gebruiken.",
@@ -536,9 +542,9 @@ export function register(api: PluginApi) {
       const v = version(row.id, Number(c.req.param("v")));
       if (!v || v.status !== "pending") return c.json({ error: "This version is not awaiting confirmation" }, 409);
       const { problems } = await checkUses(p.id, parseList(v.uses), cfg);
-      if (problems.length) return c.json({ error: `This dashboard uses functions that are no longer allowed: ${problems.map((x) => x.name).join(", ")}`, problems }, 422);
+      if (problems.length) return c.json({ ...failure("This dashboard uses functions that are no longer allowed: {names}", { names: problems.map((x) => x.name).join(", ") }), problems }, 422);
       const libs = parseList(v.libraries).filter((l) => !allowedLibraries(cfg).includes(l));
-      if (libs.length) return c.json({ error: `Library not allowed: ${libs.join(", ")}` }, 422);
+      if (libs.length) return c.json(failure("Library not allowed: {names}", { names: libs.join(", ") }), 422);
       const at = now();
       api.db.tx(() => {
         api.db.run("UPDATE tp_dashboards_versions SET status = 'confirmed', decided_at = ? WHERE dashboard_id = ? AND version = ?", at, row.id, v.version);
@@ -569,7 +575,7 @@ export function register(api: PluginApi) {
       const v = version(row.id, Number(c.req.param("v")));
       if (!v || v.status !== "confirmed") return c.json({ error: "Only a confirmed version can be restored" }, 409);
       const { problems } = await checkUses(p.id, parseList(v.uses), cfg);
-      if (problems.length) return c.json({ error: `This version uses functions that are no longer allowed: ${problems.map((x) => x.name).join(", ")}` }, 422);
+      if (problems.length) return c.json(failure("This version uses functions that are no longer allowed: {names}", { names: problems.map((x) => x.name).join(", ") }), 422);
       api.db.run("UPDATE tp_dashboards_items SET active_version = ?, title = ?, description = ?, updated_at = ? WHERE id = ?", v.version, v.title, v.description, now(), row.id);
       return c.json(describeItem(item(row.id)!));
     });

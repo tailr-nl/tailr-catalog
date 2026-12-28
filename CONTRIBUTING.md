@@ -22,7 +22,7 @@ For a list without a search field that would return people (customers, orders wi
 2. **Looking up a person goes one at a time,** in a separate function with `privacy`: a required `lookup` (id, number or email), `sensitivity` per field, and a low `maxRecords`. The AI gets pseudonyms.
 3. **An overview with names is only for Apps (API),** and only where it is useful (a dashboard, a tool): a separate function with `audience: "api"`. The AI does not see it.
 
-Functions that write keep their level (`write` or `admin`). `tailr check` must pass without `personal_data_unmarked` warnings. Do not rename fields (such as `voornaam`) to avoid one. An overview only for Apps (API) (step 3) can carry `privacy` with `sensitivity` and without `lookup`; for a function the AI can call, `lookup` stays required. This needs a Tailr Core newer than 0.4.9: an older one refuses the connector. Until your users have it, leave such an overview unmarked and accept the warning. Examples: [Mollie](connectors/mollie/README.md#persoonsgegevens) and [bol](connectors/bol/README.md#persoonsgegevens).
+Functions that write keep their level (`write` or `admin`). `tailr check` must pass without `personal_data_unmarked` warnings. Do not rename fields (such as `voornaam`) to avoid one. An overview only for Apps (API) (step 3) can carry `privacy` with `sensitivity` and without `lookup`; for a function the AI can call, `lookup` stays required. This needs a Tailr Core newer than 0.4.9: an older one refuses the connector. Until your users have it, leave such an overview unmarked and accept the warning. Examples: [Mollie](connectors/mollie/README.md#personal-data) and [bol](connectors/bol/README.md#personal-data).
 
 **Code functions follow the functions next to them**
 
@@ -47,7 +47,7 @@ Some connectors offer a second way to sign in to the same system, such as Google
 - **Change the main connector only**, for example `connectors/google-analytics/`. Then run `node scripts/make-variants.mjs google-analytics` (or without an id for all connectors).
 - **What the script copies:** everything from the main connector, including `tools`, `scripts`, `presentation`, `limits` and the version, plus `context.md` and `tools/` for a folder connector.
 - **What it replaces,** from a small configuration block per connector at the top of the script: `id`, `name`, `variantOf`, `variantTitle`, `description` (the main description plus a sentence), the sign-in settings in `vars`, `setup`, `hosts`, `auth`, and a few sentences in the texts of functions (such as "het serviceaccount"). A sentence that is no longer in the main connector stops the script, so a changed text is never silently left behind.
-- **A folder connector gets a folder variant** (`connectors/<id>-signin/`), because a single JSON file cannot refer to `tools/*.ts`. The variant gets its own short `README.md` from the configuration.
+- **A folder connector gets a folder variant** (`connectors/<id>-signin/`), because a single JSON file cannot refer to `tools/*.ts`. The variant gets its own short `README.md` and `README.nl.md` from the configuration.
 - **The script updates `connectors/index.json`** with the path and version of the variant.
 - **Check** that nothing is stale with `node scripts/make-variants.mjs --check`, and run `tailr check` on the main connector and on the variant.
 
@@ -56,5 +56,7 @@ To add a variant for another connector, add an entry to `VARIANTS` in the script
 ## Language and presentation
 
 Use English source text and provide Dutch in the same `{ "en": "…", "nl": "…" }` structure for connector descriptions and settings labels (`vars[].label` and `description`). Do the same for the setup steps (`title`, `instruction` and `note` of a step and its `shortcut`, `prerequisites`, `loginNote`), `vars[].patternHint`, and `title` and `description` in `requires`; `copy` is `{ "en": { "Name": "…" }, "nl": { "Naam": "…" } }`. These need `"minCore": "0.4.13"`. Keep fill-in fields such as `{{redirectUri}}` the same in both languages, and name buttons as the source shows them in that language. Mark unfinished connectors with `maturity: "beta"`; keep test notes and fixed function counts out of their descriptions. This metadata needs a core that supports localized connector settings: release the matching core change before this catalog update.
+
+**READMEs.** `README.md` is in English and complete. `README.nl.md` next to it has the same content in Dutch: the same headings in the same order and the same code blocks. The first lines of `README.md`, below the title, link to the Dutch version: `[Nederlands](https://github.com/tailr-nl/tailr-catalog/blob/main/connectors/<id>/README.nl.md)` (or `plugins/<id>/`). Change both files together and bump the version, otherwise installed servers keep the old text. `tests/readmes.test.mts` checks this for connectors. An older Tailr Core only shows `README.md`.
 
 Plugin screens use the host translation and date helpers and inherit the Tailr theme. Keep one page title and move destructive row actions into an action menu with confirmation. A user's own role, connection and dashboard names remain as entered.

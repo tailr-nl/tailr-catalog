@@ -1,98 +1,100 @@
 # Google Analytics 4
 
-Rapporten uit Google Analytics 4 via de Data API (v1beta): bezoekers, sessies, bronnen, pagina's, key events en omzet over elke periode, realtime bezoekers, draaitabellen, meerdere rapporten in één aanroep, en zoeken in alle dimensies en metrics van de property. Daarnaast de inrichting van de property via de Admin API (v1beta): key events, eigen dimensies en metrics, gegevensstromen, bewaartermijn en koppelingen met Google Ads en Firebase. En uit de alpha-API's van Google: trechterrapporten, de quotastand, doelgroepen, kanaalgroepen, berekende metrics, annotaties, BigQuery-koppelingen, attributie-instellingen, verbeterde meting en gebeurtenisregels. Alles alleen lezen: Tailr Core wijzigt niets in Google Analytics.
+[Nederlands](https://github.com/tailr-nl/tailr-catalog/blob/main/connectors/google-analytics/README.nl.md)
 
-Gebaseerd op de openbare Data API en Admin API van Google; beschrijvingen zijn eigen tekst.
+Reports from Google Analytics 4 through the Data API (v1beta): visitors, sessions, sources, pages, key events and revenue over any period, realtime visitors, pivot tables, several reports in one call, and searching all dimensions and metrics of the property. Also the setup of the property through the Admin API (v1beta): key events, custom dimensions and metrics, data streams, retention period, and links with Google Ads and Firebase. And from Google's alpha APIs: funnel reports, the quota status, audiences, channel groups, calculated metrics, annotations, BigQuery links, attribution settings, enhanced measurement and event rules. Everything is read-only: Tailr Core changes nothing in Google Analytics.
 
-## Instellen
+Based on Google's public Data API and Admin API; the descriptions are our own text.
 
-De connector logt in met een **serviceaccount** (een technisch account met een JSON-sleutel), zodat de koppeling niet afhangt van één persoon en de login niet verloopt. Het stappenplan in Tailr Core loopt de stappen één voor één door:
+## Setup
 
-1. Schakel in Google Cloud Console de Google Analytics Data API en Admin API in.
-2. Maak een serviceaccount en download een JSON-sleutel.
-3. Plak of sleep de sleutel op de invulpagina in Tailr Core.
-4. Geef het serviceaccount in Google Analytics de rol **Kijker** op de property (*Beheerder → Toegangsbeheer voor property*). Het stappenplan geeft je het e-mailadres van het serviceaccount om te kopiëren; het staat ook in het sleutelbestand (`client_email`).
-5. Kies de property uit de lijst.
+The connector signs in with a **service account** (a technical account with a JSON key), so the connection does not depend on one person and the sign-in does not expire. The setup steps in Tailr Core take you through this one step at a time:
 
-Stap 1 en 2 kunnen ook in één keer: met één commando in **Cloud Shell** (in Google Cloud Console) schakel je beide API's in, maak je het serviceaccount *Tailr Core* (of gebruik je het als het er al is, bijvoorbeeld van Search Console) en download je de sleutel. Het stappenplan biedt die snelle route aan bij de eerste stap.
+1. In Google Cloud Console, enable the Google Analytics Data API and Admin API.
+2. Create a service account and download a JSON key.
+3. Paste or drag the key onto the setup page in Tailr Core.
+4. In Google Analytics, give the service account the role **Viewer** on the property (*Admin → Property access management*). The setup steps give you the email address of the service account to copy; it is also in the key file (`client_email`).
+5. Choose the property from the list.
 
-Ben je geen beheerder van de property, of wil je liever met je eigen Google-account inloggen? Gebruik dan de variant [Inloggen met je eigen Google-account](../google-analytics-signin/). Die heeft dezelfde functies, met een OAuth-client in plaats van een serviceaccount.
+Steps 1 and 2 can also be done in one go: with one command in **Cloud Shell** (in Google Cloud Console) you enable both APIs, create the service account *Tailr Core* (or use it if it already exists, for example from Search Console) and download the key. The setup steps offer this quick route at the first step.
+
+Are you not an administrator of the property, or would you rather sign in with your own Google account? Then use the variant [Sign in with your own Google account](../google-analytics-signin/). It has the same functions, with an OAuth client instead of a service account.
 
 Scope: `https://www.googleapis.com/auth/analytics.readonly`.
 
-## Functies
+## Functions
 
-| Functie | Wat | Voor |
+| Function | What | For |
 | --- | --- | --- |
-| `list_properties` | Accounts en properties met hun id (Admin API) | iedereen |
-| `run_report_flat` | Rapport over een periode, als gewone tabel (code-functie) | iedereen, aanbevolen voor de AI |
-| `run_report` | Hetzelfde rapport in de ruwe vorm van Google | iedereen |
-| `run_report_with_identifiers` | Ruw rapport, ook met eigen dimensies die één persoon aanwijzen | alleen *Apps (API)* |
-| `run_realtime_report` | Bezoekers van de laatste 30 minuten, nooit uit de cache | iedereen |
-| `run_pivot_report` | Draaitabel, bijvoorbeeld pagina's tegen apparaattype | iedereen |
-| `batch_run_reports` | Tot vijf rapporten in één aanroep | iedereen |
-| `check_compatibility` | Controleert of dimensies en metrics samen in één rapport mogen | iedereen |
-| `find_dimensions_metrics` | Zoekt in alle dimensies en metrics van de property, ook eigen definities (code-functie) | iedereen |
-| `get_metadata` | De volledige lijst van dimensies en metrics (groot) | iedereen; vooral voor apps en dashboards |
+| `list_properties` | Accounts and properties with their id (Admin API) | everyone |
+| `run_report_flat` | Report over a period, as a plain table (code function) | everyone, recommended for the AI |
+| `run_report` | The same report in Google's raw form | everyone |
+| `run_report_with_identifiers` | Raw report, also with custom dimensions that identify one person | only *Apps (API)* |
+| `run_realtime_report` | Visitors of the last 30 minutes, never from the cache | everyone |
+| `run_pivot_report` | Pivot table, for example pages against device type | everyone |
+| `batch_run_reports` | Up to five reports in one call | everyone |
+| `check_compatibility` | Checks whether dimensions and metrics may be combined in one report | everyone |
+| `find_dimensions_metrics` | Searches all dimensions and metrics of the property, including custom definitions (code function) | everyone |
+| `get_metadata` | The full list of dimensions and metrics (large) | everyone; mainly for apps and dashboards |
 
-Inrichting van de property (Admin API v1beta, `analyticsadmin.googleapis.com`):
+Setup of the property (Admin API v1beta, `analyticsadmin.googleapis.com`):
 
-| Functie | Wat | Voor |
+| Function | What | For |
 | --- | --- | --- |
-| `get_property` | Naam, tijdzone, valuta, branche en aanmaakdatum van de property | iedereen |
-| `get_data_retention` | Hoe lang Google gebeurtenis- en gebruikersgegevens bewaart | iedereen |
-| `list_data_streams` | Welke websites en apps meten, met measurement-id (G-…) | iedereen |
-| `get_data_stream` | Eén gegevensstroom op nummer | iedereen |
-| `list_key_events` | Welke gebeurtenissen als key event (conversie) tellen, en hoe | iedereen |
-| `list_custom_dimensions` | Eigen dimensies met `parameterName` en scope | iedereen |
-| `list_custom_metrics` | Eigen metrics met eenheid | iedereen |
-| `list_google_ads_links` | Gekoppelde Google Ads-accounts (zonder e-mailadres van de maker) | iedereen |
-| `list_firebase_links` | De Firebase-koppeling, als die er is | iedereen |
-| `run_access_report` | Wie wanneer rapportgegevens opvroeg (toegangslog) | alleen *Apps (API)*, beheerniveau |
+| `get_property` | Name, time zone, currency, industry and creation date of the property | everyone |
+| `get_data_retention` | How long Google keeps event and user data | everyone |
+| `list_data_streams` | Which websites and apps are measured, with measurement id (G-…) | everyone |
+| `get_data_stream` | One data stream by number | everyone |
+| `list_key_events` | Which events count as a key event (conversion), and how | everyone |
+| `list_custom_dimensions` | Custom dimensions with `parameterName` and scope | everyone |
+| `list_custom_metrics` | Custom metrics with their unit | everyone |
+| `list_google_ads_links` | Linked Google Ads accounts (without the email address of the creator) | everyone |
+| `list_firebase_links` | The Firebase link, if there is one | everyone |
+| `run_access_report` | Who requested report data and when (access log) | only *Apps (API)*, admin level |
 
-Alpha-API's (Data API v1alpha en Admin API v1alpha). Kanttekening: Google noemt deze onderdelen *alpha* en kan paden, velden en gedrag zonder aankondiging veranderen. Elke `description` voor de AI begint daarom met "Alpha-API van Google: kan veranderen.", en `context.md` vraagt de AI bij een onverwachte fout te zeggen dat het om een alpha-functie gaat. Breekt Google iets, dan is het een patch in deze catalogus.
+Alpha APIs (Data API v1alpha and Admin API v1alpha). Note: Google calls these parts *alpha* and can change paths, fields and behaviour without notice. That is why every `description` for the AI starts with "Alpha-API van Google: kan veranderen." (Google alpha API: may change), and `context.md` asks the AI to say that it is an alpha function when an unexpected error occurs. If Google breaks something, it is fixed with a patch in this catalog.
 
-| Functie | Wat | Voor |
+| Function | What | For |
 | --- | --- | --- |
-| `run_funnel_report` | Trechter: hoeveel gebruikers elke stap halen en waar ze afhaken, ook per dag of uitgesplitst | iedereen |
-| `get_quota` | Quotastand voor rapporten, realtime en trechters, nooit uit de cache | iedereen |
-| `list_audiences` | Doelgroepdefinities (niet de leden), voor de dimensie `audienceName` | iedereen |
-| `list_channel_groups` | Standaard- en eigen kanaalgroepen met hun regels | iedereen |
-| `list_calculated_metrics` | Eigen berekende metrics met formule (`calcMetric:<id>`) | iedereen |
-| `list_annotations` | Notities op de tijdlijn die pieken en dalen verklaren, met `filter` | iedereen |
-| `list_bigquery_links` | Of en hoe de ruwe gegevens naar BigQuery gaan | iedereen |
-| `get_attribution_settings` | Attributiemodel en terugkijkperioden | iedereen |
-| `get_enhanced_measurement` | Welke gebeurtenissen een webstroom automatisch meet | iedereen |
-| `list_event_create_rules` | Regels die uit een gebeurtenis een nieuwe maken | iedereen |
-| `list_event_edit_rules` | Regels die gebeurtenissen hernoemen of parameters aanpassen | iedereen |
+| `run_funnel_report` | Funnel: how many users reach each step and where they drop out, also per day or broken down | everyone |
+| `get_quota` | Quota status for reports, realtime and funnels, never from the cache | everyone |
+| `list_audiences` | Audience definitions (not the members), for the dimension `audienceName` | everyone |
+| `list_channel_groups` | Default and custom channel groups with their rules | everyone |
+| `list_calculated_metrics` | Your own calculated metrics with their formula (`calcMetric:<id>`) | everyone |
+| `list_annotations` | Notes on the timeline that explain peaks and dips, with `filter` | everyone |
+| `list_bigquery_links` | Whether and how the raw data goes to BigQuery | everyone |
+| `get_attribution_settings` | Attribution model and lookback windows | everyone |
+| `get_enhanced_measurement` | Which events a web stream measures automatically | everyone |
+| `list_event_create_rules` | Rules that create a new event from an event | everyone |
+| `list_event_edit_rules` | Rules that rename events or change parameters | everyone |
 
-Alle functies zijn `read`, behalve `run_access_report` (`admin`). Die vraagt daarom ook bij een app bevestiging; de beheerder kan dat voor deze functie uitzetten. De scope blijft `analytics.readonly`; de Admin API-functies en de alpha-functies gebruiken een volledige URL in `path`, de hosts staan in `hosts` (of zijn de host van `baseUrl`).
+All functions are `read`, except `run_access_report` (`admin`). That one therefore asks for confirmation from an app too; the administrator can turn that off for this function. The scope stays `analytics.readonly`; the Admin API functions and the alpha functions use a full URL in `path`, and their hosts are listed in `hosts` (or are the host of `baseUrl`).
 
-## Code-functies
+## Code functions
 
-| Functie | Wat |
+| Function | What |
 | --- | --- |
-| `run_report_flat` | Roept `run_report` aan (`uses`) en zet het antwoord om naar rijen als objecten met de dimensie- en metricnaam als sleutel en metrics als getal, met `rowCount`, `nextOffset` bij bladeren, totalen als die gevraagd zijn, en de quotastand als `returnPropertyQuota` aanstaat. Via `uses` in plaats van een eigen `POST` blijft de functie op niveau `read`, en gelden de cache en limieten van `run_report`. |
-| `find_dimensions_metrics` | Haalt de metadata van de property op (`GET /properties/*/metadata`) en geeft hoogstens 50 treffers op een zoekwoord, met `apiName`, `uiName`, categorie, een korte beschrijving en `customDefinition`. |
+| `run_report_flat` | Calls `run_report` (`uses`) and turns the response into rows as objects with the dimension and metric name as key and metrics as numbers, with `rowCount`, `nextOffset` for paging, totals if requested, and the quota status if `returnPropertyQuota` is on. By going through `uses` instead of its own `POST`, the function stays at level `read`, and the cache and limits of `run_report` apply. |
+| `find_dimensions_metrics` | Fetches the metadata of the property (`GET /properties/*/metadata`) and returns at most 50 matches for a search term, with `apiName`, `uiName`, category, a short description and `customDefinition`. |
 
-De code ziet de sleutel van het serviceaccount niet: Tailr Core voegt de login toe.
+The code does not see the key of the service account: Tailr Core adds the sign-in.
 
-## Persoonsgegevens
+## Personal data
 
-GA-rapporten bevatten tellingen over groepen bezoekers, geen gegevens van individuele personen. Google laat bovendien kleine aantallen weg (*thresholding*). Een eigen dimensie kan wel iets persoonlijks bevatten, zoals een klant-id. De rapporten weigeren daarom een eigen dimensie die naar haar naam één persoon aanwijst: een nummer, sleutel of naam van een gebruiker, klant, lid of account, een e-mailadres of een telefoonnummer (bijvoorbeeld `customUser:customer_id`). `run_report_flat` kijkt ook in filters en vergelijkingen; de andere rapporten alleen in de dimensies. Een app die zo'n dimensie nodig heeft, gebruikt `run_report_with_identifiers`. Tailr Core ziet alleen de naam: heet een dimensie met persoonsgegevens anders, dan geldt alleen de vraag in `context.md` aan de AI om zulke waarden niet per persoon op te vragen. Doelgroep-exports met gebruikers-id's (`audienceExports`) zitten bewust niet in deze connector.
+GA reports contain counts of groups of visitors, not data about individual people. Google also leaves out small numbers (*thresholding*). A custom dimension can contain something personal, however, such as a customer id. The reports therefore refuse a custom dimension whose name points to one person: a number, key or name of a user, customer, member or account, an email address or a phone number (for example `customUser:customer_id`). `run_report_flat` also looks in filters and comparisons; the other reports only in the dimensions. An app that needs such a dimension uses `run_report_with_identifiers`. Tailr Core only sees the name: if a dimension with personal data is called something else, the only safeguard is the request to the AI in `context.md` not to ask for such values per person. Audience exports with user ids (`audienceExports`) are deliberately not in this connector.
 
-De Admin API gaat wel over mensen: de collega's die de property gebruiken. Het toegangsrapport (`run_access_report`) bevat hun e-mailadres (`userEmail`) en is daarom alleen voor *Apps (API)* (`audience: "api"`): een dashboard of tool kan het tonen, de AI ziet het niet. Een `privacy`-markering werkt per veldnaam, en in Googles rijvorm (`rows[].dimensionValues[].value`) staat het e-mailadres op een positie, niet onder een naam; de markering zou dan elke cel tot schuilnaam maken en het rapport onbruikbaar. Bij `list_google_ads_links` wordt het e-mailadres van wie de koppeling maakte (`creatorEmailAddress`) weggelaten met `transform.exclude`. Measurement Protocol-geheimen en toegangsrechten (access bindings) zitten niet in de connector. De alpha-antwoorden (doelgroepen, kanaalgroepen, berekende metrics, annotaties, BigQuery-koppelingen, instellingen en regels) bevatten volgens het schema van Google geen e-mailadressen of andere gegevens van collega's; titels en beschrijvingen van annotaties zijn vrije tekst die een collega schreef.
+The Admin API is about people: the colleagues who use the property. The access report (`run_access_report`) contains their email address (`userEmail`) and is therefore only for *Apps (API)* (`audience: "api"`): a dashboard or tool can show it, the AI does not see it. A `privacy` marking works per field name, and in Google's row format (`rows[].dimensionValues[].value`) the email address is at a position, not under a name; the marking would then turn every cell into a pseudonym and make the report useless. For `list_google_ads_links`, the email address of whoever created the link (`creatorEmailAddress`) is left out with `transform.exclude`. Measurement Protocol secrets and access rights (access bindings) are not in the connector. According to Google's schema, the alpha responses (audiences, channel groups, calculated metrics, annotations, BigQuery links, settings and rules) contain no email addresses or other data of colleagues; titles and descriptions of annotations are free text written by a colleague.
 
 ## Quota
 
-Een standaard property heeft 200.000 tokens per dag en 40.000 per uur (en 14.000 per uur per Google Cloud-project), en hoogstens 10 gelijktijdige verzoeken. Een gewoon rapport kost 1 tot 10 tokens. Realtime en trechterrapporten hebben elk een eigen, even groot potje; het toegangsrapport (`run_access_report`) telt bij Google mee met de gewone rapporten. `get_quota` toont de stand van alle drie. De connector houdt 1.400 verzoeken per uur en 20.000 per dag aan; één gebruiker of app mag daarvan standaard een kwart per dag gebruiken (*Settings → System & diagnostics*). Tailr Core bewaart rapporten en trechters 5 minuten in de cache, `check_compatibility` een uur en `get_metadata` een dag; realtime en `get_quota` nooit. De Admin API (inrichting van de property) heeft een eigen quotum, los van de tokens: 1.200 verzoeken per minuut per project en 600 per minuut per gebruiker; de inrichtingsfuncties en de alpha-lijsten staan een uur in de cache, het toegangsrapport niet.
+A standard property has 200,000 tokens per day and 40,000 per hour (and 14,000 per hour per Google Cloud project), and at most 10 concurrent requests. An ordinary report costs 1 to 10 tokens. Realtime and funnel reports each have their own quota of the same size; Google counts the access report (`run_access_report`) with the ordinary reports. `get_quota` shows the status of all three. The connector keeps to 1,400 requests per hour and 20,000 per day; by default, one user or app may use a quarter of that per day (*Settings → System & diagnostics*). Tailr Core keeps reports and funnels in the cache for 5 minutes, `check_compatibility` for an hour and `get_metadata` for a day; realtime and `get_quota` never. The Admin API (setup of the property) has its own quota, separate from the tokens: 1,200 requests per minute per project and 600 per minute per user; the setup functions and the alpha lists stay in the cache for an hour, the access report does not.
 
-Google laat lege lijsten weg: een `list_*`-functie geeft dan een leeg object `{}` terug. Elke `description` en `context.md` zeggen dat dat "er zijn er geen" betekent, zodat de AI het niet als fout leest.
+Google leaves out empty lists: a `list_*` function then returns an empty object `{}`. Every `description` and `context.md` say that this means "there are none", so the AI does not read it as an error.
 
-## Een functie toevoegen
+## Adding a function
 
-1. Neem alleen feiten over uit het discovery-document van Google (`https://analyticsdata.googleapis.com/$discovery/rest?version=v1beta`, voor de Admin API `https://analyticsadmin.googleapis.com/$discovery/rest?version=v1beta`; voor alpha `version=v1alpha`): pad, methode, parameternamen, typen en toegestane waarden. Schrijf de teksten zelf. Een Admin API-functie of alpha-functie krijgt een volledige URL in `path`; een alpha-`description` begint met "Alpha-API van Google: kan veranderen."
-2. Geef `title` en `summary` in het Nederlands en Engels, en een `description` in het Nederlands voor de AI.
-3. Verhoog `version` in `connector.json` en in `connectors/index.json`.
-4. Maak de variant opnieuw: `node scripts/make-variants.mjs google-analytics` (zie `CONTRIBUTING.md`).
-5. Draai `tailr check connectors/google-analytics` en `tailr check connectors/google-analytics-signin`: zonder waarschuwingen.
+1. Take only facts from Google's discovery document (`https://analyticsdata.googleapis.com/$discovery/rest?version=v1beta`, for the Admin API `https://analyticsadmin.googleapis.com/$discovery/rest?version=v1beta`; for alpha `version=v1alpha`): path, method, parameter names, types and allowed values. Write the texts yourself. An Admin API function or alpha function gets a full URL in `path`; an alpha `description` starts with "Alpha-API van Google: kan veranderen."
+2. Provide `title` and `summary` in Dutch and English, and a `description` in Dutch for the AI.
+3. Raise `version` in `connector.json` and in `connectors/index.json`.
+4. Generate the variant again: `node scripts/make-variants.mjs google-analytics` (see `CONTRIBUTING.md`).
+5. Run `tailr check connectors/google-analytics` and `tailr check connectors/google-analytics-signin`: without warnings.

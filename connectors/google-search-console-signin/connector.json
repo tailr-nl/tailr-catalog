@@ -45,14 +45,14 @@
       }
     ],
     "whatsNew": {
-      "en": "The steps for setting up the connection are now available in English and Dutch.",
-      "nl": "De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels."
+      "en": "The setup steps and the README are now available in English and Dutch.",
+      "nl": "De inrichtstappen en de README zijn er nu in het Nederlands en het Engels."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "google-search-console-signin",
   "name": "Google Search Console (sign in)",
-  "version": "0.5.6",
+  "version": "0.5.7",
   "variantOf": "google-search-console",
   "variantTitle": {
     "en": "Sign in with your own Google account",

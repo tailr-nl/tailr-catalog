@@ -63,6 +63,8 @@ const LABEL_EN: Record<Kind, string> = {
 const TEXTS_NL: Record<string, string> = {
   "The setup page has expired. Make the request again if you still need it.": "De invulpagina is verlopen. Doe het verzoek opnieuw als je het nog nodig hebt.",
   "This is already done.": "Dit is al klaar.",
+  "{reason}. Make the request again if you still need it.": "{reason}. Doe het verzoek opnieuw als je het nog nodig hebt.",
+  "{reason}. Try again later.": "{reason}. Probeer het later opnieuw.",
   "This request is finished or expired. Make the request again if you still need it.": "Dit verzoek is afgerond of verlopen. Doe het opnieuw als je het nog nodig hebt.",
   "Approve connections": "Koppelingen goedkeuren",
   "New connections, connectors and Git sources made through the AI wait for approval by an administrator. After approval, Tailr Core carries out the request on behalf of the requester. You approve a connection through the AI in advance: the requester may then set up that connector for 24 hours and asks their AI tool again.": "Nieuwe koppelingen, connectors en Git-bronnen die via de AI worden gemaakt, wachten op goedkeuring van een beheerder. Na goedkeuren voert Tailr Core het verzoek uit namens de aanvrager. Een koppeling via de AI keur je vooraf goed: de aanvrager mag die connector dan 24 uur opzetten en vraagt zijn AI-tool opnieuw.",
@@ -108,7 +110,7 @@ function classify(method: string, path: string, body: unknown): Kind | undefined
 }
 
 /** Onderdelen van een connector die hieronder apart staan of niets doen */
-const KNOWN = new Set("$schema auth baseUrl category context description files headers homepage hosts id inbox limits maturity minCore name presentation readme requires scripts setup tools type url variantOf variantTitle vars version webhooks connect".split(" "));
+const KNOWN = new Set("$schema auth baseUrl category context description files headers homepage hosts id inbox limits maturity minCore name presentation readme readmeNl requires scripts setup tools type url variantOf variantTitle vars version webhooks connect".split(" "));
 
 /** De SQL van een functie, in stukken die op de kaart passen; hooguit vier per functie, zodat een lange de rest niet verdringt */
 function sqlRows(tool: Obj): string[] {
@@ -264,6 +266,9 @@ interface LegacyRow {
   body_hash: string;
 }
 
+/** Een fout met waarden erin: `error` blijft de hele Engelse tekst, het scherm vertaalt `errorText` met `errorValues`. */
+const failure = (errorText: string, errorValues: Record<string, string | number>) => ({ error: errorText.replace(/\{(\w+)\}/g, (all, key: string) => String(errorValues[key] ?? all)), errorText, errorValues });
+
 export function register(api: PluginApi) {
   api.migrate([
     `CREATE TABLE tp_koppelingen_goedkeuren_requests (
@@ -412,7 +417,8 @@ export function register(api: PluginApi) {
         const final = result.status < 400 || isFinal(result.status, result.data);
         if (final) unfinished.delete(id);
         if (result.status < 400) return { error: "This is already done." };
-        return { error: `${errorOf(result.data).replace(/[.\s]*$/, ".")} ${final ? "Make the request again if you still need it." : "Try again later."}` };
+        const reason = errorOf(result.data).replace(/[.\s]*$/, "");
+        return final ? failure("{reason}. Make the request again if you still need it.", { reason }) : failure("{reason}. Try again later.", { reason });
       } finally {
         u.renewing = undefined;
       }

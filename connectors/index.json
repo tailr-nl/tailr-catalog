@@ -4,17 +4,17 @@
     {
       "id": "bol",
       "file": "bol/connector.json",
-      "version": "0.13.0"
+      "version": "0.13.1"
     },
     {
       "id": "dataforseo",
       "file": "dataforseo/connector.json",
-      "version": "0.1.4"
+      "version": "0.1.5"
     },
     {
       "id": "exact-online",
       "file": "exact-online/connector.json",
-      "version": "0.21.2"
+      "version": "0.21.3"
     },
     {
       "id": "github",
@@ -24,32 +24,32 @@
     {
       "id": "google-ads",
       "file": "google-ads/connector.json",
-      "version": "0.3.1"
+      "version": "0.3.2"
     },
     {
       "id": "google-analytics",
       "file": "google-analytics/connector.json",
-      "version": "0.9.1"
+      "version": "0.9.2"
     },
     {
       "id": "google-analytics-signin",
       "file": "google-analytics-signin/connector.json",
-      "version": "0.9.1"
+      "version": "0.9.2"
     },
     {
       "id": "google-merchant-center",
       "file": "google-merchant-center/connector.json",
-      "version": "0.2.3"
+      "version": "0.2.4"
     },
     {
       "id": "google-search-console",
       "file": "google-search-console/connector.json",
-      "version": "0.5.6"
+      "version": "0.5.7"
     },
     {
       "id": "google-search-console-signin",
       "file": "google-search-console-signin/connector.json",
-      "version": "0.5.6"
+      "version": "0.5.7"
     },
     {
       "id": "matomo",
@@ -59,7 +59,7 @@
     {
       "id": "mollie",
       "file": "mollie/connector.json",
-      "version": "4.6.0"
+      "version": "4.6.1"
     },
     {
       "id": "myparcel",
@@ -69,7 +69,7 @@
     {
       "id": "pinterest",
       "file": "pinterest/connector.json",
-      "version": "0.3.4"
+      "version": "0.3.5"
     }
   ]
 }

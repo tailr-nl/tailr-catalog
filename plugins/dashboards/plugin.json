@@ -16,13 +16,13 @@
       }
     ],
     "whatsNew": {
-      "en": "You can delete the old versions of a dashboard from its menu. There is now a maximum of 50 dashboards per person and 100 versions per dashboard; what you already have stays.",
-      "nl": "Je kunt de oude versies van een dashboard verwijderen via het menu ervan. Er geldt nu een maximum van 50 dashboards per persoon en 100 versies per dashboard; wat je al hebt, blijft staan."
+      "en": "An error message that names functions or libraries is now shown in your own language. You can also delete the old versions of a dashboard from its menu.",
+      "nl": "Een foutmelding waarin functies of bibliotheken staan, zie je nu in je eigen taal. Ook kun je de oude versies van een dashboard verwijderen via het menu ervan."
     }
   },
   "$schema": "../../schemas/plugin.json",
   "id": "dashboards",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "api": "1.9",
   "title": {
     "en": "My dashboards",

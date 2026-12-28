@@ -35,14 +35,14 @@
       }
     ],
     "whatsNew": {
-      "en": "The steps for setting up the connection are now available in English and Dutch.",
-      "nl": "De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels."
+      "en": "The setup steps and the README are now available in English and Dutch.",
+      "nl": "De inrichtstappen en de README zijn er nu in het Nederlands en het Engels."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "dataforseo",
   "name": "DataForSEO",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "minCore": "0.4.13",
   "maturity": "beta",
   "description": {

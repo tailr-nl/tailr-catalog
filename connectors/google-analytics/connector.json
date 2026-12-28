@@ -65,14 +65,14 @@
       }
     ],
     "whatsNew": {
-      "en": "The steps for setting up the connection are now available in English and Dutch.",
-      "nl": "De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels."
+      "en": "The setup steps and the README are now available in English and Dutch.",
+      "nl": "De inrichtstappen en de README zijn er nu in het Nederlands en het Engels."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "google-analytics",
   "name": "Google Analytics 4",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "minCore": "0.4.13",
   "description": {
     "en": "Reports from Google Analytics 4: visitors, sessions, sources, pages, key events and revenue over any period, realtime visitors, pivot tables, a search through all dimensions and metrics, the setup of the property: key events, custom dimensions, data streams and data retention, and Google's alpha APIs: funnels, annotations, audiences, channel groups and quota.",
