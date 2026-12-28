@@ -1,6 +1,6 @@
 DataForSEO (API v3), zoekgegevens per betaalde opvraging:
 - Alles behalve get_account, list_locations en de collect_-functies kost geld. Noem vóór een opvraging wat hij kost (prijzen uit get_account) en wacht op een uitdrukkelijk ja. Herhaal een opvraging nooit uit jezelf, ook niet na een time-out: er kan al zijn afgeschreven.
-- Bundel zoekwoorden: get_search_volume kost per opvraging evenveel voor 1 als voor 1000 woorden. get_top_results betaal je per zoekwoord en land.
+- Bundel zoekwoorden: get_search_volume kost per opvraging evenveel voor 1 als voor 1000 woorden. get_top_results en request_top_results betaal je per zoekwoord en land, per pagina van 10 resultaten, plus altijd één pagina voor de controle op vervuilde resultaten: diepte 10 = 2 pagina's, diepte 20 = 3. get_account geeft de prijs per pagina.
 - Twee manieren: get_search_volume en get_top_results (Live) geven meteen antwoord. request_… plaatst dezelfde vraag goedkoper in de wachtrij; het resultaat haal je later gratis op met collect_… en de task_id. Gebruik Live voor een directe vraag in een gesprek, request_… voor grotere of terugkerende metingen zonder haast.
 - Na request_…: bewaar de task_id's en geef ze aan de gebruiker. status pending betekent nog niet klaar; haal later opnieuw op en plaats niet opnieuw. Ophalen kan 30 dagen.
 - environment "sandbox" betekent verzonnen gegevens. Gebruik die nooit als echt cijfer.
@@ -10,5 +10,6 @@ DataForSEO (API v3), zoekgegevens per betaalde opvraging:
 - data_is_for: Google heeft de spelling aangepast; het cijfer hoort bij dat woord.
 - Landcodes: 2528 Nederland, 2056 België (talen nl, fr en de), 2276 Duitsland. Een zoekwoord in twee landen zijn twee opvragingen.
 - get_top_results: unresolved_redirect true betekent een omleiding van Google die niet is opgelost; domain is dan null (onbekend) en url het goto-adres. Tel zo'n resultaat niet als google.com en niet als het eigen domein.
+- Vervuilde resultaten (Google geeft geautomatiseerde opvragingen soms verkeerde resultaten) worden gecontroleerd en vervangen. from_web true = vervangen of toegevoegd resultaat; restored is het aantal. restored 0 betekent niet bewezen schoon: ook als de bron niet kon vergelijken. restored null = de bron zegt niet of er iets is hersteld. Een meting zonder checked true (bij request_top_results in het antwoord op het plaatsen) is niet gecontroleerd en onbetrouwbaar.
 - Posities uit get_top_results zijn een momentopname, zonder persoonlijke resultaten. Eén meting is geen trend.
 - Noem bij cijfers de bron (data_source), de datum (fetched_at) en het land.
