@@ -3155,6 +3155,7 @@
     "There are already 20 recordings. Delete one first.": "Er zijn al 20 opnames. Verwijder er eerst een.",
     "Other administrators are recording right now. Try again in a few minutes.": "Andere beheerders zijn nu aan het opnemen. Probeer het over een paar minuten opnieuw.",
     "The recording is larger than 5 MB. Ask the source for less data.": "De opname is groter dan 5 MB. Vraag minder gegevens op bij de bron.",
-    "This function no longer exists in this connection, or it is turned off.": "Deze functie bestaat niet meer in deze koppeling, of staat uit."
+    "This function no longer exists in this connection, or it is turned off.": "Deze functie bestaat niet meer in deze koppeling, of staat uit.",
+    "The settings were saved, but the plugin could not process them: {error}": "De instellingen zijn opgeslagen, maar de plugin kon ze niet verwerken: {error}"
   }
 }
