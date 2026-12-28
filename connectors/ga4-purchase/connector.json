@@ -2,12 +2,12 @@
   "$schema": "../../schemas/connector.json",
   "id": "ga4-purchase",
   "name": "GA4 Purchase",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "minCore": "0.4.13",
   "presentation": {
     "whatsNew": {
-      "en": "The names of the settings are now available in English and Dutch.",
-      "nl": "De namen van de instellingen zijn er nu in het Nederlands en het Engels."
+      "en": "The names of the settings and the README are now available in English and Dutch.",
+      "nl": "De namen van de instellingen en de README zijn er nu in het Nederlands en het Engels."
     }
   },
   "type": "rest",

@@ -45,14 +45,14 @@
       }
     ],
     "whatsNew": {
-      "en": "The steps for setting up the connection are now available in English and Dutch.",
-      "nl": "De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels."
+      "en": "The setup steps and the README are now available in English and Dutch.",
+      "nl": "De inrichtstappen en de README zijn er nu in het Nederlands en het Engels."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "google-search-console",
   "name": "Google Search Console",
-  "version": "0.5.6",
+  "version": "0.5.7",
   "minCore": "0.4.13",
   "description": {
     "en": "Google Search Console, read only: search performance (clicks, impressions, click-through rate and position by query, page, country, device or date, also for Discover and Google News), sitemap status and URL inspection.",

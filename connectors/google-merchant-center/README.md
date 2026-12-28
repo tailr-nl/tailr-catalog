@@ -1,61 +1,63 @@
 # Google Merchant Center
 
-Producten en hun status, afkeuringen met reden en oplossing, een samenvatting per status, en klikken en vertoningen uit de gratis vermeldingen. **Alleen lezen** voor het gewone gebruik; de enige uitzondering is de eenmalige registratie van het project bij het instellen (zie hieronder).
+[Nederlands](https://github.com/tailr-nl/tailr-catalog/blob/main/connectors/google-merchant-center/README.nl.md)
 
-Gebaseerd op de openbare **Merchant API v1** van Google (`merchantapi.googleapis.com`; discovery-documenten `products_v1`, `issueresolution_v1`, `reports_v1` en `accounts_v1`); alle beschrijvingen zijn eigen tekst.
+Products and their status, disapprovals with reason and solution, a summary per status, and clicks and impressions from the free listings. **Read-only** in normal use; the only exception is the one-time registration of the project during setup (see below).
 
-## Waarom de Merchant API en niet de Content API
+Based on Google's public **Merchant API v1** (`merchantapi.googleapis.com`; discovery documents `products_v1`, `issueresolution_v1`, `reports_v1` and `accounts_v1`); all descriptions are our own text.
 
-De Merchant API is sinds juli 2025 algemeen beschikbaar en volgens Google de opvolger van de Content API for Shopping. De Content API is op 18 augustus 2026 uitgefaseerd: sinds 1 september 2026 geeft hij steeds vaker `410 Gone` en begin 2027 gaat hij helemaal uit. De bètaversie `v1beta` van de Merchant API bestaat ook niet meer. Deze connector gebruikt daarom alleen `v1`.
+## Why the Merchant API and not the Content API
 
-## Wat je moet aanmaken
+The Merchant API has been generally available since July 2025 and is, according to Google, the successor of the Content API for Shopping. The Content API was sunset on 18 August 2026: since 1 September 2026 it returns `410 Gone` more and more often, and at the beginning of 2027 it is switched off completely. The beta version `v1beta` of the Merchant API no longer exists either. This connector therefore only uses `v1`.
 
-1. **Merchant API inschakelen** in een Google Cloud-project (een project dat je al voor Google Analytics of Search Console gebruikt mag ook).
-2. Een **serviceaccount** met een **JSON-sleutel** in hetzelfde project. Rollen in het project zijn niet nodig. Stap 1 en 2 kunnen in één keer met het commando voor **Cloud Shell** dat het stappenplan aanbiedt.
-3. In Tailr Core: voeg de koppeling **Google Merchant Center** toe en plak of sleep het sleutelbestand op de invulpagina.
-4. In Merchant Center (*Instellingen → Mensen en toegang → Persoon toevoegen*): voeg het e-mailadres van het serviceaccount toe, **voorlopig met de toegang Beheerder**. Het stappenplan geeft het adres om te kopiëren; het staat ook in het sleutelbestand (`client_email`).
-5. Vul het **Merchant Center-account** in bij de koppeling (het nummer rechtsboven in Merchant Center, of kies het uit `list_accounts`).
-6. **Registreer het project eenmalig**: voer in Tailr Core de functie `register_gcp_project` één keer uit (testknop bij de functie op de pagina van de koppeling). Google eist dit sinds de Merchant API: zonder registratie geeft elke aanroep `401` met *GCP project … is not registered with the merchant account*. Registreren kan alleen met de toegang Beheerder, bij een account met een **geverifieerde website**, en niet bij een testaccount. `developerEmail` is optioneel: een gewoon Google-account (geen serviceaccount) dat meldingen over de API krijgt.
-7. **Zet de toegang terug**: geef het serviceaccount in Merchant Center **Alleen lezen** plus **Prestaties en inzichten**, en haal Beheerder weg. Zet in Tailr Core `register_gcp_project` uit voor alle rollen.
+## What you need to create
 
-Google kent voor de Merchant API geen scope voor alleen lezen: de connector vraagt `https://www.googleapis.com/auth/content`. Dat het serviceaccount niets kan wijzigen, regel je daarom met de toegang in Merchant Center (stap 7). *Alleen lezen* is genoeg voor producten en statussen; *Prestaties en inzichten* is nodig voor de rapporten (`search_reports`, `free_listing_performance`).
+1. **Enable the Merchant API** in a Google Cloud project (a project you already use for Google Analytics or Search Console is fine too).
+2. A **service account** with a **JSON key** in the same project. Roles in the project are not needed. Steps 1 and 2 can be done in one go with the **Cloud Shell** command that the setup steps offer.
+3. In Tailr Core: add the connection **Google Merchant Center** and paste or drag the key file onto the setup page.
+4. In Merchant Center (*Settings → People and access → Add person*): add the email address of the service account, **with Admin access for now**. The setup steps give you the address to copy; it is also in the key file (`client_email`).
+5. Fill in the **Merchant Center account** of the connection (the number at the top right in Merchant Center, or choose it from `list_accounts`).
+6. **Register the project once**: in Tailr Core, run the function `register_gcp_project` one time (test button of the function on the page of the connection). Google has required this since the Merchant API: without registration, every call returns `401` with *GCP project … is not registered with the merchant account*. Registering only works with Admin access, for an account with a **verified website**, and not for a test account. `developerEmail` is optional: an ordinary Google account (not a service account) that receives messages about the API.
+7. **Set the access back**: in Merchant Center, give the service account **Read-only** plus **Performance and insights**, and remove Admin. In Tailr Core, turn off `register_gcp_project` for all roles.
 
-## Functies
+Google has no read-only scope for the Merchant API: the connector asks for `https://www.googleapis.com/auth/content`. You therefore use the access in Merchant Center to make sure the service account cannot change anything (step 7). *Read-only* is enough for products and statuses; *Performance and insights* is needed for the reports (`search_reports`, `free_listing_performance`).
 
-| Functie | Niveau | Wat |
+## Functions
+
+| Function | Level | What |
 | --- | --- | --- |
-| `list_accounts` | read | Accounts waar het serviceaccount bij kan. Test van de verbinding en keuzelijst voor het account. |
-| `list_products` (code) | read | Producten, één pagina per aanroep: offer-id, titel, link, afbeelding, prijs, beschikbaarheid, merk, GTIN, MPN, oordeel (`approved`, `pending`, `disapproved`), status per bestemming en aantal meldingen. |
-| `list_product_issues` (code) | read | Producten met meldingen (standaard afgekeurd of minder getoond), met per melding code, ernst, veld, reden, oplossing, landen en link naar de uitleg; plus een telling per melding. Bladert zelf door de producten tot `max_products`. |
-| `product_status_summary` | read | Aantallen actief, in behandeling, afgekeurd en bijna verlopen per bestemming en land, met de meldingen en het aantal producten per melding (`aggregateProductStatuses`). |
-| `free_listing_performance` (code) | read | Vertoningen, klikken en doorklikratio uit de gratis vermeldingen (`marketing_method = 'ORGANIC'`) over een periode, per product, per dag of in totaal. |
-| `search_reports` | read | Een eigen rapportquery (Merchant Center Query Language), bijv. op `product_performance_view`. Leest met `POST` (`readsWithPost`). |
-| `register_gcp_project` | admin | Alleen bij het instellen: registreert het project eenmalig. Vraagt bij elke aanroep bevestiging. Zet hem daarna uit. |
+| `list_accounts` | read | Accounts the service account can reach. Tests the connection and is the list to choose the account from. |
+| `list_products` (code) | read | Products, one page per call: offer id, title, link, image, price, availability, brand, GTIN, MPN, verdict (`approved`, `pending`, `disapproved`), status per destination and number of issues. |
+| `list_product_issues` (code) | read | Products with issues (by default disapproved or shown less), with code, severity, field, reason, solution, countries and link to the explanation per issue; plus a count per issue. Pages through the products by itself up to `max_products`. |
+| `product_status_summary` | read | Numbers of active, pending, disapproved and expiring products per destination and country, with the issues and the number of products per issue (`aggregateProductStatuses`). |
+| `free_listing_performance` (code) | read | Impressions, clicks and click-through rate from the free listings (`marketing_method = 'ORGANIC'`) over a period, per product, per day or in total. |
+| `search_reports` | read | Your own report query (Merchant Center Query Language), e.g. on `product_performance_view`. Reads with `POST` (`readsWithPost`). |
+| `register_gcp_project` | admin | Only during setup: registers the project once. Asks for confirmation on every call. Turn it off afterwards. |
 
-## Limieten
+## Limits
 
-Google publiceert geen vaste aantallen voor de Merchant API. Per groep van methoden is er een daglimiet en een limiet per minuut, die Google zelf instelt (voor producten ongeveer twee keer het aantal producten per dag); de daglimiet begint om 12:00 UTC opnieuw. Te veel geeft `429 RESOURCE_EXHAUSTED`. De connector houdt 120 verzoeken per minuut aan en bewaart antwoorden 10 minuten (accounts een uur). Gewijzigde producten zijn na enkele minuten zichtbaar.
+Google publishes no fixed numbers for the Merchant API. Each group of methods has a daily limit and a limit per minute, which Google sets itself (for products about twice the number of products per day); the daily limit restarts at 12:00 UTC. Too many requests give `429 RESOURCE_EXHAUSTED`. The connector keeps to 120 requests per minute and stores responses for 10 minutes (accounts for an hour). Changed products are visible after a few minutes.
 
-## Wat de code mag (manifest)
+## What the code may do (manifest)
 
-- **Hosts:** `merchantapi.googleapis.com` en `oauth2.googleapis.com` (token).
-- `list_products`: `GET /products/v1/accounts/*/products`, één verzoek.
-- `list_product_issues`: hetzelfde pad, hooguit 12 pagina's van 1.000 producten (plafond 10.000).
-- `free_listing_performance`: geen eigen verzoeken; roept alleen `search_reports` aan (`uses`), zodat hij een leesfunctie blijft. Het account-id wordt gecontroleerd (alleen cijfers) en offer-ids mogen geen aanhalingstekens bevatten, zodat de invoer de query niet kan veranderen.
-- De code ziet de sleutel niet: Tailr Core voegt de login toe.
+- **Hosts:** `merchantapi.googleapis.com` and `oauth2.googleapis.com` (token).
+- `list_products`: `GET /products/v1/accounts/*/products`, one request.
+- `list_product_issues`: the same path, at most 12 pages of 1,000 products (ceiling 10,000).
+- `free_listing_performance`: no requests of its own; only calls `search_reports` (`uses`), so it stays a read function. The account id is checked (digits only) and offer ids may not contain quotation marks, so the input cannot change the query.
+- The code does not see the key: Tailr Core adds the sign-in.
 
-## Persoonsgegevens
+## Personal data
 
-Merchant Center bevat hier geen persoonsgegevens: producten, statussen en geaggregeerde cijfers. Daarom zijn er geen `privacy`-markeringen.
+Merchant Center contains no personal data here: products, statuses and aggregated figures. That is why there are no `privacy` markings.
 
-## Testen
+## Testing
 
-`node tests/run.mjs google-merchant-center` in de root van deze repository draait de code-functies tegen een nagebootste Merchant API (`tests/google-merchant-center.test.mts`), zonder account of netwerk.
+`node tests/run.mjs google-merchant-center` in the root of this repository runs the code functions against a simulated Merchant API (`tests/google-merchant-center.test.mts`), without an account or network.
 
-## Een functie toevoegen
+## Adding a function
 
-Neem uit de discovery-documenten van Google (`https://merchantapi.googleapis.com/$discovery/rest?version=products_v1`, enz.) alleen de feiten over (pad, methode, parameters, veldnamen, toegestane waarden) en schrijf `title`, `summary` en `description` zelf. Schrijffuncties (producten invoegen of wijzigen) horen niet in deze connector. Verhoog `version` in `connector.json` en `connectors/index.json` en draai `tailr check`.
+Take only the facts from Google's discovery documents (`https://merchantapi.googleapis.com/$discovery/rest?version=products_v1`, etc.): path, method, parameters, field names, allowed values. Write `title`, `summary` and `description` yourself. Write functions (inserting or changing products) do not belong in this connector. Raise `version` in `connector.json` and `connectors/index.json` and run `tailr check`.
 
-## Verzendinstellingen (0.2.0)
+## Shipping settings (0.2.0)
 
-Geef de werkplek leesrecht op get_shipping_settings. Deze functie gebruikt de bestaande Merchant-koppeling. Ze leest de diensten en tariefgroepen van het account zonder de adressen van magazijnen terug te geven, en bij een vervoerderstarief zonder de postcode van vertrek. Een accounttarief bewijst niet welk bedrag bij een afzonderlijk artikel wordt getoond. Controleer ook de feed.
+Give your own app read access to get_shipping_settings. This function uses the existing Merchant connection. It reads the services and rate groups of the account without returning the addresses of warehouses, and for a carrier rate without the postcode of origin. An account rate does not prove which amount is shown for an individual item. Check the feed as well.

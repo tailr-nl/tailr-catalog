@@ -1,63 +1,65 @@
 # Pinterest
 
-Borden, eigen pins, een pin plaatsen na bevestiging, en vertoningen, opslagen en klikken per pin of voor het hele account. Gebaseerd op de openbare Pinterest API v5 (OpenAPI-beschrijving in [pinterest/api-description](https://github.com/pinterest/api-description)); alle beschrijvingen zijn eigen tekst.
+[Nederlands](https://github.com/tailr-nl/tailr-catalog/blob/main/connectors/pinterest/README.nl.md)
 
-## Wat je moet aanmaken
+Boards, your own pins, placing a pin after confirmation, and impressions, saves and clicks per pin or for the whole account. Based on the public Pinterest API v5 (OpenAPI description in [pinterest/api-description](https://github.com/pinterest/api-description)); all descriptions are our own text.
 
-1. Een **zakelijk Pinterest-account** (gratis). Een persoonlijk account zet je om via *Instellingen → Accountbeheer*.
-2. Een **app** op [developers.pinterest.com/apps](https://developers.pinterest.com/apps/) (*Connect app*), ingelogd met dat account. Pinterest beoordeelt de aanvraag; de app begint met **Trial-toegang**.
-3. In de app (*Manage*): bij *Redirect URIs* het **terugkeeradres** dat Tailr Core bij deze koppeling toont (het stappenplan geeft het om te kopiëren). Noteer de **App-id** en de **App secret key**.
-4. In Tailr Core: voeg de koppeling **Pinterest** toe, vul App-id en geheime sleutel in en klik op **Verbinden**. Log in bij Pinterest en geef toestemming.
-5. Kies het **standaardbord** voor nieuwe pins (uit `list_boards`). Optioneel: vul **Toegestane domeinen** in (bijv. `voorbeeld.nl`), dan kan `create_pin` alleen afbeeldingen en links van de eigen winkel gebruiken.
+## What you need to create
 
-**Trial en Standard.** Met Trial-toegang kan de app lezen, maar **geen pins plaatsen** op je echte account: Pinterest weigert `POST /pins` met 403 ("Apps with Trial access may not create Pins in production"). `create_pin` geeft dan een melding die dat zegt. Ook gelden daglimieten (zie hieronder). Voor echte pins vraag je op de pagina van de app *Standard access* aan; Pinterest vraagt een korte video waarin de app een pin plaatst.
+1. A **Pinterest business account** (free). You can convert a personal account through *Settings → Account management*.
+2. An **app** at [developers.pinterest.com/apps](https://developers.pinterest.com/apps/) (*Connect app*), signed in with that account. Pinterest reviews the request; the app starts with **Trial access**.
+3. In the app (*Manage*): under *Redirect URIs*, the **redirect address** that Tailr Core shows for this connection (the setup steps give it to you to copy). Note the **App ID** and the **App secret key**.
+4. In Tailr Core: add the connection **Pinterest**, enter the App ID and secret key and click **Connect**. Sign in to Pinterest and give permission.
+5. Choose the **Default board** for new pins (from `list_boards`). Optional: fill in **Allowed domains** (e.g. `voorbeeld.nl`), so that `create_pin` can only use images and links of your own shop.
 
-**Sandbox.** Met de instelling *Pinterest-omgeving* kies je tussen *Echte account* en *Sandbox (testen)* (`api-sandbox.pinterest.com`). In de sandbox kan een app met Trial-toegang wel pins plaatsen; ze komen niet op je echte account. Handig om te testen en om de video voor Standard access op te nemen. Beide adressen staan vast in de connector, dus de geheime sleutel blijft staan bij wisselen. Pinterest geeft wel per omgeving een eigen login: klik na het wisselen op *Verbinden met Pinterest*. Zet de keuze terug op *Echte account* zodra Standard access is goedgekeurd.
+**Trial and Standard.** With Trial access the app can read, but **cannot place pins** on your real account: Pinterest refuses `POST /pins` with 403 ("Apps with Trial access may not create Pins in production"). `create_pin` then returns a message that says so. Daily limits also apply (see below). For real pins, request *Standard access* on the page of the app; Pinterest asks for a short video in which the app places a pin.
 
-## Rechten (scopes)
+**Sandbox.** With the setting *Pinterest environment* you choose between the real account and the sandbox (`api-sandbox.pinterest.com`). In the sandbox, an app with Trial access can place pins; they do not appear on your real account. This is useful for testing and for recording the video for Standard access. Both addresses are fixed in the connector, so the secret key stays in place when you switch. Pinterest does give a separate sign-in per environment: after switching, connect with Pinterest again. Set the choice back to the real account as soon as Standard access has been approved.
 
-De connector vraagt alleen `boards:read`, `boards:write`, `pins:read`, `pins:write` en `user_accounts:read`. Pinterest vraagt `boards:write` naast `pins:write` voor het plaatsen van een pin; de connector maakt of wijzigt zelf geen borden. Geheime borden en pins (`*_secret`) worden niet gevraagd.
+## Permissions (scopes)
 
-Pinterest geeft een toegangstoken van 30 dagen en een refresh token van 60 dagen, dat bij elke vernieuwing opnieuw 60 dagen geldt. Tailr Core vernieuwt zelf; wordt de koppeling 60 dagen niet gebruikt, dan log je opnieuw in.
+The connector only asks for `boards:read`, `boards:write`, `pins:read`, `pins:write` and `user_accounts:read`. Pinterest requires `boards:write` in addition to `pins:write` for placing a pin; the connector itself does not create or change boards. Secret boards and pins (`*_secret`) are not requested.
 
-## Functies
+Pinterest gives an access token of 30 days and a refresh token of 60 days, which is valid for another 60 days after each renewal. Tailr Core renews by itself; if the connection is not used for 60 days, you sign in again.
 
-| Functie | Niveau | Wat |
+## Functions
+
+| Function | Level | What |
 | --- | --- | --- |
-| `get_user_account` | read | Het gekoppelde account: soort, bedrijfsnaam, website, aantallen. Test van de verbinding. |
-| `list_boards` (code) | read | Borden met id, naam, omschrijving, privacy en aantal pins; bladeren met `bookmark`. Geeft Pinterest geen borden terwijl het account ze wel heeft, dan `items: null` met een reden (zie hieronder). |
-| `list_pins` (code) | read | Eigen pins, nieuwste eerst, van het account of van één bord: compact (titel, omschrijving, link, bord, afbeelding), optioneel met `pin_metrics`. |
-| `create_pin` (code) | write | Eén pin met een afbeelding van een https-adres, titel (≤100), omschrijving (≤800), link (≤2048) en alt-tekst (≤500). Een aanroep van de AI vraagt altijd bevestiging in Tailr Core (`confirmationRequired: "ai"`). Een app die de beheerder voor `create_pin` uitdrukkelijk op Toestaan zet, plaatst direct; de app zorgt zelf voor de menselijke stap. Weigert een pin met dezelfde titel en link als een van de nieuwste pins op het bord, tenzij `allow_duplicate`. |
-| `get_pin_analytics` (code) | read | Vertoningen, opslagen, pinklikken en uitgaande klikken (of andere metrics) over een periode van hoogstens 90 dagen, per pin (hooguit 25) of voor het account; optioneel per dag. |
+| `get_user_account` | read | The connected account: type, business name, website, counts. Tests the connection. |
+| `list_boards` (code) | read | Boards with id, name, description, privacy and number of pins; paging with `bookmark`. If Pinterest returns no boards while the account does have them, you get `items: null` with a reason (see below). |
+| `list_pins` (code) | read | Your own pins, newest first, of the account or of one board: compact (title, description, link, board, image), optionally with `pin_metrics`. |
+| `create_pin` (code) | write | One pin with an image from an https address, title (≤100), description (≤800), link (≤2048) and alt text (≤500). A call by the AI always asks for confirmation in Tailr Core (`confirmationRequired: "ai"`). An app that the administrator explicitly sets to Allow for `create_pin` places the pin directly; the app takes care of the human step itself. Refuses a pin with the same title and link as one of the newest pins on the board, unless `allow_duplicate`. |
+| `get_pin_analytics` (code) | read | Impressions, saves, pin clicks and outbound clicks (or other metrics) over a period of at most 90 days, per pin (at most 25) or for the account; optionally per day. |
 
-**Geen borden, maar het account heeft ze wel.** Geeft `GET /boards` op de eerste pagina een lege lijst, dan vraagt `list_boards` één keer `GET /user_account` op. Heeft het account volgens Pinterest borden (`board_count` > 0), dan is het antwoord geen kale lege lijst maar:
+**No boards, but the account does have them.** If `GET /boards` returns an empty list on the first page, `list_boards` requests `GET /user_account` once. If the account has boards according to Pinterest (`board_count` > 0), the response is not a bare empty list but:
 
 ```json
 { "environment": "sandbox", "items": null, "bookmark": null, "board_count": 3,
   "reden_code": "sandbox_omgeving", "reden": "De koppeling staat op de sandbox van Pinterest …", "bron_melding": null }
 ```
 
-`reden_code` is `sandbox_omgeving` (de instelling *Pinterest-omgeving* staat op *Sandbox*; daar staan de borden van het echte account niet), `bron_gaf_geen_borden` (echte omgeving, toch leeg: bijv. alleen geheime borden of een ander account), `aantal_onbekend`, `controle_mislukt` (de controle zelf mislukte; `bron_melding` heeft dan de melding van Pinterest) of `onverwacht_antwoord`. Pinterest geeft bij een lege lijst geen melding; `bron_melding` is dan `null`. Een account met echt geen borden (`board_count` 0) geeft `items: []`. Elk antwoord noemt `environment` (`live` of `sandbox`).
+`reden_code` is `sandbox_omgeving` (the setting *Pinterest environment* is on the sandbox; the boards of the real account are not there), `bron_gaf_geen_borden` (real environment, but still empty: e.g. only secret boards or another account), `aantal_onbekend` (number unknown), `controle_mislukt` (the check itself failed; `bron_melding` then has the message from Pinterest) or `onverwacht_antwoord` (unexpected response). Pinterest gives no message with an empty list; `bron_melding` is then `null`. An account that really has no boards (`board_count` 0) returns `items: []`. Every response states `environment` (`live` or `sandbox`).
 
-Een pin **als concept klaarzetten** zit niet in deze connector: Pinterest kent geen concepten via de API. Dat doet de toepassing die de connector gebruikt (bijv. de werkplek), die pas `create_pin` aanroept na de bevestiging van de gebruiker.
+**Preparing a pin as a draft** is not part of this connector: Pinterest has no drafts in the API. The application that uses the connector does that (e.g. your own work app), and calls `create_pin` only after the user has confirmed.
 
-## Limieten
+## Limits
 
-Pinterest telt per gebruiker en app, in categorieën: lezen (`org_read`) 1.000 per minuut, schrijven (`org_write`, pins plaatsen) 100 per minuut, analytics (`org_analytics`) 60 per minuut, en hooguit 100 verzoeken per seconde. **Met Trial-toegang** zijn het daglimieten: 1.000 lezen, 300 schrijven, 1.000 analytics en 1.000 verzoeken per dag in totaal. De connector houdt 100 per minuut aan en bewaart het antwoord van `get_user_account` een uur. De code-functies (ook `list_boards`) vragen altijd vers op. Analytics gaan hoogstens 90 dagen terug.
+Pinterest counts per user and app, in categories: reading (`org_read`) 1,000 per minute, writing (`org_write`, placing pins) 100 per minute, analytics (`org_analytics`) 60 per minute, and at most 100 requests per second. **With Trial access** these are daily limits: 1,000 reads, 300 writes, 1,000 analytics and 1,000 requests per day in total. The connector keeps to 100 per minute and stores the response of `get_user_account` for an hour. The code functions (including `list_boards`) always fetch fresh data. Analytics go back at most 90 days.
 
-## Wat de code mag (manifest)
+## What the code may do (manifest)
 
-- **Hosts:** `api.pinterest.com` (API en token) en `www.pinterest.com` (inlogpagina).
-- `list_boards`: `GET /boards`, en bij een lege eerste pagina één keer `GET /user_account`.
-- `list_pins`: `GET /pins` en `GET /boards/*/pins`.
-- `create_pin`: `GET /boards/*/pins` (controle op een dubbele pin) en `POST /pins`. Een bord-id wordt gecontroleerd (alleen cijfers) voordat het in een pad komt.
-- `get_pin_analytics`: `GET /pins/*/analytics` en `GET /user_account/analytics`; hooguit 26 verzoeken per run.
-- De code ziet geen token of geheim: Tailr Core voegt de login toe.
+- **Hosts:** `api.pinterest.com` (API and token), `api-sandbox.pinterest.com` (the same for the sandbox) and `www.pinterest.com` (sign-in page).
+- `list_boards`: `GET /boards`, and with an empty first page one `GET /user_account`.
+- `list_pins`: `GET /pins` and `GET /boards/*/pins`.
+- `create_pin`: `GET /boards/*/pins` (check for a duplicate pin) and `POST /pins`. A board id is checked (digits only) before it goes into a path.
+- `get_pin_analytics`: `GET /pins/*/analytics` and `GET /user_account/analytics`; at most 26 requests per run.
+- The code sees no token or secret: Tailr Core adds the sign-in.
 
-## Persoonsgegevens
+## Personal data
 
-De connector geeft geen gegevens van andere mensen: alleen eigen borden, eigen pins en geaggregeerde cijfers. `get_user_account` laat de gebruikersnaam weg en geeft alleen gegevens van het zakelijke account. Daarom zijn er geen `privacy`-markeringen.
+The connector returns no data about other people: only your own boards, your own pins and aggregated figures. `get_user_account` leaves out the username and only returns data of the business account. That is why there are no `privacy` markings.
 
-## Testen
+## Testing
 
-`node tests/run.mjs pinterest` in de root van deze repository draait de code-functies tegen een nagebootste Pinterest API (`tests/pinterest.test.mts`), zonder account of netwerk.
+`node tests/run.mjs pinterest` in the root of this repository runs the code functions against a simulated Pinterest API (`tests/pinterest.test.mts`), without an account or network.

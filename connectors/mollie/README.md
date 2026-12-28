@@ -1,212 +1,214 @@
 # Mollie
 
-Alles wat je bij Mollie doet, via de API v2: betalingen, terugbetalingen, captures, chargebacks, klanten, machtigingen, abonnementen, betaallinks, checkoutsessies, verkoopfacturen, uitbetalingen (settlements en payouts), saldi, profielen en betaalmethoden, webhooks, terminals, de zakelijke rekening en de functies voor partners en platforms (Connect). Elke operatie van de API is één functie: 126 stuks, plus een overzicht van klanten voor dashboards en twee code-functies.
+[Nederlands](https://github.com/tailr-nl/tailr-catalog/blob/main/connectors/mollie/README.nl.md)
 
-Gebaseerd op de openbare API van Mollie; beschrijvingen zijn eigen tekst.
+Everything you do at Mollie, through the API v2: payments, refunds, captures, chargebacks, customers, mandates, subscriptions, payment links, checkout sessions, sales invoices, settlements and payouts, balances, profiles and payment methods, webhooks, terminals, the business account and the functions for partners and platforms (Connect). Every operation of the API is one function: 126 in total, plus an overview of customers for dashboards and two code functions.
 
-## Instellen
+Based on Mollie's public API; the descriptions are our own text.
 
-1. Maak in het Mollie-dashboard een **Advanced access token**: *Developers → API keys → Advanced access tokens*. Daarvoor heb je de rol Admin nodig.
-   - Kies **live**, of **test** om eerst te proberen. Koppel het token zo mogelijk aan het profiel van de webshop.
-   - Geef alleen de rechten die je gebruikt: `.read` om te lezen, `.write` om te wijzigen. Het stappenplan in Tailr Core heeft twee lijsten om te kopiëren.
-2. Voeg in Tailr Core de koppeling **Mollie** toe en plak het token op de invulpagina. Een `live_`- of `test_`-sleutel wordt geweigerd: die hoort bij één profiel en mag onder meer uitbetalingen, saldi en facturen niet zien.
-3. Hoort het token niet bij één profiel? Kies dan na het verbinden het profiel (de webshop) uit de lijst. Tailr Core geeft het daarna mee als `profileId`.
-4. Tailr Core test de verbinding met *Saldo* (`get_balance`).
-5. Geef elke rol het niveau dat past: lezen, schrijven of beheer.
+## Setup
 
-## Webhooks: meldingen van Mollie ontvangen
+1. In the Mollie dashboard, create an **Advanced access token**: *Developers → API keys → Advanced access tokens*. You need the role Admin for this.
+   - Choose **live**, or **test** to try it out first. If possible, link the token to the profile of the shop.
+   - Only give the permissions you use: `.read` to read, `.write` to make changes. The setup steps in Tailr Core have two lists to copy.
+2. In Tailr Core, add the connection **Mollie** and paste the token on the setup page. A `live_` or `test_` key is refused: it belongs to one profile and may not see settlements, balances and invoices, among other things.
+3. Does the token not belong to one profile? Then choose the profile (the shop) from the list after connecting. From then on Tailr Core sends it as `profileId`.
+4. Tailr Core tests the connection with *Balance* (`get_balance`).
+5. Give each role the level that fits: read, write or admin.
 
-Mollie kan zelf melden dat er iets verandert. Tailr Core ontvangt de melding, maakt er een gebeurtenis van en stuurt die ondertekend door naar één adres dat jij instelt. Er zijn twee soorten, elk met een eigen adres:
+## Webhooks: receiving notifications from Mollie
 
-| | `payments` (klassiek) | `events` (nieuw) |
+Mollie can report by itself that something changes. Tailr Core receives the notification, turns it into an event and forwards it, signed, to one address that you set. There are two kinds, each with its own address:
+
+| | `payments` (classic) | `events` (new) |
 | --- | --- | --- |
-| Bij Mollie | `webhookUrl` bij een betaling, abonnement of betaallink | *Developers → Webhooks*, voor het hele account |
-| Wat Mollie stuurt | Alleen het id van de betaling | Een ondertekend bericht, meestal met het object erbij |
-| Controle | Geen handtekening: Tailr Core haalt de stand altijd zelf op bij Mollie | Handtekening in `X-Mollie-Signature` |
-| Kies dit | Als je zelf de betalingen aanmaakt en per betaling een adres kunt meegeven | In andere gevallen, bijvoorbeeld als een webshop de betalingen aanmaakt |
+| At Mollie | `webhookUrl` with a payment, subscription or payment link | *Developers → Webhooks*, for the whole account |
+| What Mollie sends | Only the id of the payment | A signed message, usually with the object included |
+| Check | No signature: Tailr Core always fetches the current state from Mollie itself | Signature in `X-Mollie-Signature` |
+| Choose this | If you create the payments yourself and can pass an address per payment | In other cases, for example if a shop creates the payments |
 
-Een betaling heeft maar één `webhookUrl`. Vervang dus nooit het adres dat je webshop gebruikt: de webshop hoort dan niet meer dat er betaald is.
+A payment has only one `webhookUrl`. So never replace the address that your shop uses: the shop would then no longer hear that a payment has been made.
 
-### Inrichten
+### Setting up
 
-Inrichten is **één bevestiging in Tailr Core**. Voor `events` neem je geen adres of geheim over. Hiervoor is **Tailr Core 0.4.13 of nieuwer** nodig.
+Setting up is **one confirmation in Tailr Core**. For `events` you do not copy an address or secret. This needs **Tailr Core 0.4.13 or newer**.
 
-1. **Geef het token de rechten** uit de tabel hieronder. Zonder `webhooks.write` lukt aanmelden niet.
-2. **Stel de bestemming in** bij *Webhooks* op de pagina van de koppeling in Tailr Core: je eigen app of automatisering.
-3. **Zet webhooks aan** en bevestig. Tailr Core maakt dan zelf bij Mollie een webhook met de naam *Tailr Core* (`create_webhook`). Mollie geeft het webhookgeheim in het antwoord terug; Tailr Core bewaart het en toont het aan niemand.
-4. **Alleen voor `payments`:** Tailr Core toont dit adres één keer. Geef het in je eigen app mee als `webhookUrl` bij een betaling, abonnement of betaallink. Dit gaat per betaling, dus Tailr Core kan het niet zelf aanmelden. Bij een abonnement geldt het voor elke betaling die eruit volgt. Er staat een token in: behandel het als een wachtwoord en plak het niet in een gesprek met de AI. Gebruik je alleen `events`, dan heb je dit adres niet nodig.
+1. **Give the token the permissions** from the table below. Without `webhooks.write`, registering fails.
+2. **Set the destination** under *Webhooks* on the page of the connection in Tailr Core: your own app or automation.
+3. **Turn on webhooks** and confirm. Tailr Core then creates a webhook at Mollie by itself with the name *Tailr Core* (`create_webhook`). Mollie returns the webhook secret in the response; Tailr Core stores it and shows it to nobody.
+4. **Only for `payments`:** Tailr Core shows this address once. Pass it in your own app as `webhookUrl` with a payment, subscription or payment link. This is done per payment, so Tailr Core cannot register it by itself. For a subscription it applies to every payment that follows from it. The address contains a token: treat it like a password and do not paste it into a conversation with the AI. If you only use `events`, you do not need this address.
 
-| Recht van het token | Waarvoor |
+| Permission of the token | What for |
 | --- | --- |
-| `webhooks.write` | Aan- en afmelden. Ook nodig als je alleen `payments` gebruikt: Tailr Core zet beide webhooks tegelijk aan |
-| `payments.read`, `payment-links.read`, `payouts.read`, `invoices.read` | De gebeurtenissen van `events`; Mollie noemt per soort een recht |
-| `payments.read`, `refunds.read` | De stand ophalen bij `payments` |
+| `webhooks.write` | Registering and unregistering. Also needed if you only use `payments`: Tailr Core turns on both webhooks at the same time |
+| `payments.read`, `payment-links.read`, `payouts.read`, `invoices.read` | The events of `events`; Mollie names one permission per type |
+| `payments.read`, `refunds.read` | Fetching the current state for `payments` |
 
-**Adres vervangen.** Tailr Core maakt eerst een nieuwe webhook met een nieuw geheim en verwijdert daarna de oude, op id. Het nieuwe adres voor `payments` zet je daarna zelf in je app.
+**Replacing the address.** Tailr Core first creates a new webhook with a new secret and then deletes the old one, by id. After that you put the new address for `payments` in your app yourself.
 
-**Uitzetten.** Tailr Core verwijdert de webhook bij Mollie.
+**Turning off.** Tailr Core deletes the webhook at Mollie.
 
-**Had je al een webhook die je zelf maakte?** Die kent Tailr Core niet. Hij blijft werken zolang het adres en het geheim gelijk blijven. Vervang je het adres, verwijder de oude webhook dan één keer zelf in het Mollie-dashboard.
+**Did you already have a webhook that you created yourself?** Tailr Core does not know about it. It keeps working as long as the address and the secret stay the same. If you replace the address, delete the old webhook once yourself in the Mollie dashboard.
 
-**Lukt het aanmelden niet?** Dan verandert er niets: webhooks blijven uit, of het oude adres blijft gelden. Tailr Core toont de reden.
+**Does registering fail?** Then nothing changes: webhooks stay off, or the old address stays valid. Tailr Core shows the reason.
 
-- **Geen toegang:** het token mist een recht. Maak een nieuw token met de rechten hierboven.
-- **Te veel webhooks:** Mollie staat per organisatie hooguit 3 actieve webhooks toe, en 2 in testmodus. Bij het vervangen zijn er even twee van Tailr Core, dus er moet één plek vrij zijn.
-- **Een soort gebeurtenis geweigerd:** Mollie noemt `refund.*`, `chargeback.*` en `capture.*` bèta en geeft daar toegang toe op verzoek. Vraag die aan bij de support van Mollie. Of Mollie het aanmelden zonder die toegang weigert, staat niet in de documentatie.
+- **No access:** the token lacks a permission. Create a new token with the permissions above.
+- **Too many webhooks:** Mollie allows at most 3 active webhooks per organisation, and 2 in test mode. While replacing there are briefly two of Tailr Core, so one place has to be free.
+- **A type of event refused:** Mollie calls `refund.*`, `chargeback.*` and `capture.*` beta and gives access to them on request. Ask Mollie's support for it. The documentation does not say whether Mollie refuses the registration without that access.
 
-**Uitwijk: met de hand.** Alleen op een Tailr Core ouder dan 0.3.0. Die negeert het automatische aanmelden en toont beide adressen. Vul eerst een lange willekeurige waarde in als webhookgeheim, zet webhooks aan, maak in het Mollie-dashboard bij *Developers → Webhooks* een webhook met het adres van `events` en zet daarna het geheim van Mollie in Tailr Core.
+**Fallback: by hand.** Only on a Tailr Core older than 0.3.0. It ignores the automatic registration and shows both addresses. First enter a long random value as the webhook secret, turn on webhooks, create a webhook with the address of `events` in the Mollie dashboard under *Developers → Webhooks*, and then put Mollie's secret in Tailr Core.
 
-**Geheim vernieuwen.** Dat doe je door het adres te vervangen. Kies je toch *Roll secret* in het Mollie-dashboard, vul het nieuwe geheim dan zelf in bij de instellingen van de koppeling. Tot dan weigert Tailr Core de berichten.
+**Renewing the secret.** You do that by replacing the address. If you choose *Roll secret* in the Mollie dashboard anyway, enter the new secret yourself in the settings of the connection. Until then Tailr Core refuses the messages.
 
-### Controleren of het werkt
+### Checking that it works
 
-- **`payments`:** maak een betaling met het adres als `webhookUrl` en rond die af. In de lijst met gebeurtenissen bij de koppeling staat daarna `payment.paid`. Wil je dat zonder echt geld doen, gebruik dan een aparte koppeling met een test-token: een testbetaling valt weg bij een koppeling met een live-token, en andersom.
-- **`events`:** stuur een testbericht vanuit Mollie of met `test_webhook`. Mollie beschrijft de vorm daarvan niet; het kan in Tailr Core als *Genegeerd* (*Ignored*) staan. Dat is goed: het bericht is aangekomen en de handtekening klopt.
-- **Staat er niets?** Kijk dan in de foutenlog van Tailr Core. `signature_invalid` betekent dat het geheim anders is dan bij Mollie: vervang dan het adres in Tailr Core. Mollie probeert het tien keer in 26 uur opnieuw.
+- **`payments`:** create a payment with the address as `webhookUrl` and complete it. The list of events of the connection then shows `payment.paid`. To do that without real money, use a separate connection with a test token: a test payment is dropped on a connection with a live token, and the other way round.
+- **`events`:** send a test message from Mollie or with `test_webhook`. Mollie does not describe its form; it can be shown in Tailr Core as *Ignored*. That is fine: the message has arrived and the signature is correct.
+- **Is there nothing?** Then look in the error log of Tailr Core. `signature_invalid` means that the secret differs from the one at Mollie: in that case replace the address in Tailr Core. Mollie retries ten times in 26 hours.
 
-### Gebeurtenissen
+### Events
 
-**`payments`** geeft de stand van de betaling op het moment van ophalen, want Mollie zegt niet wat er veranderde:
+**`payments`** gives the state of the payment at the moment of fetching, because Mollie does not say what changed:
 
-| Gebeurtenis | Wanneer |
+| Event | When |
 | --- | --- |
-| `payment.paid`, `payment.authorized`, `payment.failed`, `payment.expired`, `payment.canceled` | De status van de betaling |
-| `payment.refunded` | Betaald, en minstens één terugbetaling is bezig of klaar |
-| `payment.refund_failed` | Betaald, en een terugbetaling is mislukt; er loopt geen andere |
-| `payment.charged_back` | Betaald, en er is een chargeback die niet is teruggedraaid. Gaat voor `payment.refunded` |
+| `payment.paid`, `payment.authorized`, `payment.failed`, `payment.expired`, `payment.canceled` | The status of the payment |
+| `payment.refunded` | Paid, and at least one refund is in progress or done |
+| `payment.refund_failed` | Paid, and a refund has failed; no other refund is in progress |
+| `payment.charged_back` | Paid, and there is a chargeback that has not been reversed. Takes precedence over `payment.refunded` |
 
-Dezelfde gebeurtenis kan vaker komen, bijvoorbeeld bij elke deelterugbetaling. Kijk daarom naar het id en naar `refunds` en `chargebacks` in `data`, en voer een actie nooit twee keer uit. Andere id's dan `tr_…`, zoals die van de Orders API (`ord_…`), vallen weg.
+The same event can come more than once, for example with every partial refund. So look at the id and at `refunds` and `chargebacks` in `data`, and never carry out an action twice. Ids other than `tr_…`, such as those of the Orders API (`ord_…`), are dropped.
 
-**`events`** houdt de namen van Mollie aan: `payment.*`, `refund.*`, `chargeback.*`, `capture.*`, `payment-link.paid`, `payout.*` en `sales-invoice.*`. Andere soorten, zoals die van de zakelijke rekening, vallen weg.
+**`events`** keeps Mollie's names: `payment.*`, `refund.*`, `chargeback.*`, `capture.*`, `payment-link.paid`, `payout.*` and `sales-invoice.*`. Other types, such as those of the business account, are dropped.
 
-Gebruik je beide voor dezelfde betalingen, dan krijg je twee gebeurtenissen per wijziging.
+If you use both for the same payments, you get two events per change.
 
-### Wat er in `data` staat
+### What is in `data`
 
-- **Wel:** id's, modus (`live` of `test`), status, methode, bedragen met valuta, tijdstippen, en bij `payments` de lijst van terugbetalingen en chargebacks. Bij `events` ook `eventId` en `occurredAt`. Een veld dat Mollie niet meestuurt, ontbreekt.
-- **`reference`:** je eigen ordernummer, als dat in `metadata` staat onder `order_id`, `orderId`, `order_number`, `orderNumber` of `reference`.
-- **Niet:** naam, e-mail, adres, rekening- en kaartnummer, de omschrijving, de rest van `metadata` en alle webadressen. Omschrijving en `metadata` zijn vrije tekst, dus daar kan een naam in staan. Heb je meer nodig, haal het object dan op met het id.
+- **Included:** ids, mode (`live` or `test`), status, method, amounts with currency, times, and for `payments` the list of refunds and chargebacks. For `events` also `eventId` and `occurredAt`. A field that Mollie does not send is missing.
+- **`reference`:** your own order number, if it is in `metadata` under `order_id`, `orderId`, `order_number`, `orderNumber` or `reference`.
+- **Not included:** name, email, address, account and card number, the description, the rest of `metadata` and all web addresses. Description and `metadata` are free text, so they can contain a name. If you need more, fetch the object with the id.
 
-## Overstappen naar 4.6.0
+## Moving to 4.6.0
 
-- **`create_checkout_session`:** `shipping.callbackUrl` is nu ook als geheim gemarkeerd, net als `payment`. Aan de invoer en het antwoord verandert niets.
-- Tailr Core 0.4.14 of nieuwer is nodig. Op een oudere versie blijft een bestaande koppeling de versie gebruiken die zij heeft.
+- **`create_checkout_session`:** `shipping.callbackUrl` is now also marked as secret, like `payment`. Nothing changes in the input and the response.
+- Tailr Core 0.4.14 or newer is needed. On an older version, an existing connection keeps using the version it has.
 
-## Overstappen naar 4.5.0
+## Moving to 4.5.0
 
-- **`create_webhook` is nu een code-functie** en neemt alleen het adres aan dat Tailr Core op dat moment aanmeldt. Een app of beheerder die de functie zelf aanroept, krijgt `invalid_input`. Een webhook naar een ander adres maak je in het Mollie-dashboard.
-- **`testmode` en `idempotency_key`** zijn bij `create_webhook` vervallen.
-- **`update_webhook` neemt geen `url` meer aan.** Naam en gebeurtenissen wijzigen kan nog wel. Het adres vervang je in Tailr Core (zie *Inrichten*), of in het Mollie-dashboard als de webhook niet van Tailr Core is.
-- Webhooks die al aanstaan, blijven werken. Tailr Core 0.4.13 of nieuwer is nodig.
+- **`create_webhook` is now a code function** and only accepts the address that Tailr Core is registering at that moment. An app or administrator that calls the function directly gets `invalid_input`. You create a webhook to another address in the Mollie dashboard.
+- **`testmode` and `idempotency_key`** have been removed from `create_webhook`.
+- **`update_webhook` no longer accepts a `url`.** Changing the name and events is still possible. You replace the address in Tailr Core (see *Setting up*), or in the Mollie dashboard if the webhook does not belong to Tailr Core.
+- Webhooks that are already on keep working. Tailr Core 0.4.13 or newer is needed.
 
-## Overstappen naar 4.4.0
+## Moving to 4.4.0
 
-- **Een lijst van gebeurtenissen** (`eventTypes`) wordt weer geaccepteerd bij `create_webhook` en `update_webhook`. Tailr Core 0.4.8 en nieuwer weigerde die bij eerdere versies van deze connector, waardoor webhooks aanzetten of het adres vervangen mislukte.
-- **`create_payment` en `create_capture`** vragen bevestiging als de AI ze aanroept. Een app met een eigen sleutel heeft per functie een uitdrukkelijk *Toestaan* nodig; alleen een niveau is niet genoeg. Regel dat vóór het bijwerken.
-- **`metadata` staat niet meer in lijsten** van betalingen per uitbetaling, betaallink, klant of abonnement, van abonnementen, van verkoopfacturen en van saldo-overboekingen. Ook niet in het antwoord van `update_payment`, `cancel_payment`, `update_subscription`, `cancel_subscription` en `update_sales_invoice`, en niet bij `get_webhook_event`. Een app leest het per stuk met `get_payment`, `get_subscription`, `get_sales_invoice`, `get_transfer` of `get_connect_balance_transfer`.
-- **`list_payments` houdt het ordernummer.** Van `metadata` blijven alleen de velden `bestelling`, `order`, `order_id`, `orderId`, `order_number`, `orderNumber` en `reference` over, als er een nummer of een korte code met een cijfer in staat. De andere velden lees je met `get_payment`.
-- **Omschrijvingen van overboekingen en banktransacties** staan niet meer in `list_unmatched_credit_transfers` (alleen `remittanceInformation.unstructured`), `list_business_account_transactions`, `list_draft_transfers`, `list_connect_balance_transfers`, `cancel_draft_transfer` en `get_webhook_event`. Per stuk krijgt een app ze gewoon en de AI een schuilnaam.
-- **`get_webhook_event`** geeft van geen enkel object de omschrijving nog, ook niet van een betaling, en laat een ingesloten betaling (`_embedded.payment`) weg. Vraag het object of de betaling op met het id.
-- **`list_sales_invoices` is nu een code-functie** en geeft een vaste set velden: nummer, status, bedragen, data en id's. Lees in apps de facturen uit `data._embedded.invoices`; naast `data` staat `meta`. Regels, betaalgegevens, korting en `metadata` staan bij `get_sales_invoice`.
-- **`list_clients`** geeft geen e-mail, adres, KvK- en btw-nummer meer. `get_client` geeft ze aan een app, en aan de AI als schuilnaam.
-- **`get_organization`** geeft e-mail, adres, KvK- en btw-nummer aan een app, en aan de AI als schuilnaam.
-- **`details.remainderDetails`** (de rest van een betaling die deels met een cadeaukaart of voucher is betaald) staat niet meer in lijsten van betalingen, in een betaling die met `embed=payment` meekomt en in `get_webhook_event`. Vraag het per stuk op met `get_payment`.
-- **`get_client`, `get_organization`, `get_subscription` en `get_connect_balance_transfer`** hebben een privacy-markering: de AI kan per functie hooguit 500 verschillende objecten per gebruiker per dag opvragen. Voor een app geldt dat maximum niet; elke inzage staat wel in het inzagelog.
-- **Niet meer in het Log:** `voucherPin`, en de invoer van `create_checkout_session` (alleen de namen van de velden). Het antwoord van die functie is gelijk gebleven. Elke aanroep staat in het inzagelog.
+- **A list of events** (`eventTypes`) is accepted again by `create_webhook` and `update_webhook`. Tailr Core 0.4.8 and newer refused it with earlier versions of this connector, which made turning on webhooks or replacing the address fail.
+- **`create_payment` and `create_capture`** ask for confirmation when the AI calls them. An app with its own key needs an explicit *Allow* per function; a level alone is not enough. Arrange that before updating.
+- **`metadata` is no longer in lists** of payments per settlement, payment link, customer or subscription, of subscriptions, of sales invoices and of balance transfers. Nor is it in the response of `update_payment`, `cancel_payment`, `update_subscription`, `cancel_subscription` and `update_sales_invoice`, or in `get_webhook_event`. An app reads it one at a time with `get_payment`, `get_subscription`, `get_sales_invoice`, `get_transfer` or `get_connect_balance_transfer`.
+- **`list_payments` keeps the order number.** Of `metadata`, only the fields `bestelling`, `order`, `order_id`, `orderId`, `order_number`, `orderNumber` and `reference` remain, if they contain a number or a short code with a digit. You read the other fields with `get_payment`.
+- **Descriptions of transfers and bank transactions** are no longer in `list_unmatched_credit_transfers` (only `remittanceInformation.unstructured`), `list_business_account_transactions`, `list_draft_transfers`, `list_connect_balance_transfers`, `cancel_draft_transfer` and `get_webhook_event`. One at a time, an app simply gets them and the AI gets a pseudonym.
+- **`get_webhook_event`** no longer returns the description of any object, including a payment, and leaves out an embedded payment (`_embedded.payment`). Request the object or the payment with the id.
+- **`list_sales_invoices` is now a code function** and returns a fixed set of fields: number, status, amounts, dates and ids. In apps, read the invoices from `data._embedded.invoices`; `meta` is next to `data`. Lines, payment details, discount and `metadata` are in `get_sales_invoice`.
+- **`list_clients`** no longer returns email, address, Chamber of Commerce number and VAT number. `get_client` returns them to an app, and to the AI as a pseudonym.
+- **`get_organization`** returns email, address, Chamber of Commerce number and VAT number to an app, and to the AI as a pseudonym.
+- **`details.remainderDetails`** (the rest of a payment that was partly paid with a gift card or voucher) is no longer in lists of payments, in a payment that comes along with `embed=payment` and in `get_webhook_event`. Request it one at a time with `get_payment`.
+- **`get_client`, `get_organization`, `get_subscription` and `get_connect_balance_transfer`** have a privacy marking: per function, the AI can request at most 500 different objects per user per day. That maximum does not apply to an app; every access is recorded in the access log.
+- **No longer in the Log:** `voucherPin`, and the input of `create_checkout_session` (only the names of the fields). The response of that function has stayed the same. Every call is in the access log.
 
-## Overstappen naar 4.3.0
+## Moving to 4.3.0
 
-- **`create_checkout_session` is alleen voor apps (API).** Het antwoord bevat `clientAccessToken`, waarmee de browser van de klant de sessie start. `get_checkout_session` geeft dat token niet meer: bewaar het bij het aanmaken. `shipping.callbackUrl` staat in geen van beide antwoorden.
-- **`metadata` staat niet meer in lijsten** van terugbetalingen, captures en chargebacks, ook niet bij een betaling die met `embed=payment` meekomt. Een app leest het per stuk met `get_payment_refund`, `get_capture`, `get_payment_chargeback`, `get_checkout_session` of `get_payment`. De AI krijgt daar, en bij `get_sales_invoice`, een schuilnaam in plaats van `metadata`, en kan per functie hooguit 500 verschillende objecten per gebruiker per dag opvragen (`get_sales_invoice`: 100). Voor een app gelden de keuze van velden, de schuilnamen en dat maximum niet; elke inzage staat wel in het inzagelog.
-- **Koppelcodes van terminals** (`list_terminal_pairing_codes`, `get_terminal_pairing_code`, `request_terminal_pairing_code`) staan op niveau `admin` en vragen bevestiging. Een app met een eigen sleutel kan ze daardoor niet meer aanroepen.
-- **`update_customer`, `enable_method` en `enable_method_issuer`** vragen bevestiging als de AI ze aanroept. Een app met een eigen sleutel heeft per functie een uitdrukkelijk *Toestaan* nodig.
-- **Niet meer in het antwoord:** `billingAddress` en `shippingAddress` bij `create_payment_link` en `update_payment_link`; naam, rekeningnummer en links bij `cancel_draft_transfer`; de links naar de pdf en de betaalpagina bij `create_sales_invoice` en `update_sales_invoice`. Een app leest die twee links met `get_sales_invoice`.
+- **`create_checkout_session` is only for apps (API).** The response contains `clientAccessToken`, with which the customer's browser starts the session. `get_checkout_session` no longer returns that token: store it when you create the session. `shipping.callbackUrl` is in neither response.
+- **`metadata` is no longer in lists** of refunds, captures and chargebacks, nor in a payment that comes along with `embed=payment`. An app reads it one at a time with `get_payment_refund`, `get_capture`, `get_payment_chargeback`, `get_checkout_session` or `get_payment`. There, and in `get_sales_invoice`, the AI gets a pseudonym instead of `metadata`, and can request at most 500 different objects per user per day per function (`get_sales_invoice`: 100). The selection of fields, the pseudonyms and that maximum do not apply to an app; every access is recorded in the access log.
+- **Pairing codes of terminals** (`list_terminal_pairing_codes`, `get_terminal_pairing_code`, `request_terminal_pairing_code`) are at level `admin` and ask for confirmation. As a result, an app with its own key can no longer call them.
+- **`update_customer`, `enable_method` and `enable_method_issuer`** ask for confirmation when the AI calls them. An app with its own key needs an explicit *Allow* per function.
+- **No longer in the response:** `billingAddress` and `shippingAddress` in `create_payment_link` and `update_payment_link`; name, account number and links in `cancel_draft_transfer`; the links to the pdf and the payment page in `create_sales_invoice` and `update_sales_invoice`. An app reads those two links with `get_sales_invoice`.
 
-## Overstappen naar 4.1.0
+## Moving to 4.1.0
 
-- **Tailr Core 0.3.0 is nodig** voor het automatisch aanmelden en om het webhookgeheim af te schermen. Een oudere versie installeert deze versie wel, maar negeert de nieuwe velden. Het gevolg: het antwoord van `create_webhook` bevat `webhookSecret` dan leesbaar voor een app of beheerder die de functie zelf aanroept, en het adres staat in het Log. Het geheim komt niet in het Log en de AI krijgt het niet. Werk dus eerst Tailr Core bij.
-- **`create_webhook` en `update_webhook` zijn alleen voor apps (API), op niveau `admin` en met bevestiging.** De AI ziet ze niet. Een webhook stuurt berichten naar een adres; Tailr Core maakt hem zelf als je webhooks aanzet.
-- **Niet meer in het Log:** `webhookUrl`, het adres van een webhook (`url`) en betaaltokens (`cardToken`, `applePayPaymentToken`, `googlePayPaymentToken`) bij functies die schrijven.
-- Webhooks die al aanstaan, blijven werken. Zie *Inrichten*.
+- **Tailr Core 0.3.0 is needed** for the automatic registration and to protect the webhook secret. An older version does install this version, but ignores the new fields. As a result, the response of `create_webhook` contains `webhookSecret` in readable form for an app or administrator that calls the function directly, and the address is in the Log. The secret does not end up in the Log and the AI does not get it. So update Tailr Core first.
+- **`create_webhook` and `update_webhook` are only for apps (API), at level `admin` and with confirmation.** The AI does not see them. A webhook sends messages to an address; Tailr Core creates it by itself when you turn on webhooks.
+- **No longer in the Log:** `webhookUrl`, the address of a webhook (`url`) and payment tokens (`cardToken`, `applePayPaymentToken`, `googlePayPaymentToken`) of functions that write.
+- Webhooks that are already on keep working. See *Setting up*.
 
-## Overstappen naar 4.0.0
+## Moving to 4.0.0
 
-Deze velden staan niet meer in antwoorden, ook niet voor apps:
+These fields are no longer in responses, not for apps either:
 
-- `webhookUrl` bij abonnementen, betaallinks en checkoutsessies (bij betalingen al sinds 3.0.0);
-- `redirectUrl` en `cancelUrl` bij betalingen, betaallinks en checkoutsessies: bij WooCommerce staat daar de bestelsleutel in;
-- `url` bij `list_webhooks`, `get_webhook`, `create_webhook` en `update_webhook`, en `webhookSecret` bij `create_webhook` (sinds 4.1.0 haalt Tailr Core dat zelf uit het antwoord).
+- `webhookUrl` of subscriptions, payment links and checkout sessions (of payments since 3.0.0);
+- `redirectUrl` and `cancelUrl` of payments, payment links and checkout sessions: with WooCommerce they contain the order key;
+- `url` in `list_webhooks`, `get_webhook`, `create_webhook` and `update_webhook`, and `webhookSecret` in `create_webhook` (since 4.1.0, Tailr Core takes that out of the response by itself).
 
-In deze adressen kan een geheim of token staan, en met het webhookgeheim kan iemand berichten namaken. De velden zijn weggelaten en niet gemaskeerd, omdat een geheim ook in het pad van een adres kan staan. Je herkent een webhook aan de naam; het adres staat in het Mollie-dashboard. Instellen kan nog steeds.
+These addresses can contain a secret or token, and with the webhook secret someone can forge messages. The fields have been left out and not masked, because a secret can also be in the path of an address. You recognise a webhook by its name; the address is in the Mollie dashboard. Setting them is still possible.
 
-## Overstappen naar 3.0.0
+## Moving to 3.0.0
 
-`list_payments` is nu een code-functie. Lees in apps de betalingen uit `data._embedded.payments` en de volgende pagina uit `data._links.next`. Naast `data` staat `meta`. Controleer bij het bijwerken of de app toegang heeft tot `list_payments`. Ook `find_payments` gebruikt deze functie.
+`list_payments` is now a code function. In apps, read the payments from `data._embedded.payments` and the next page from `data._links.next`. `meta` is next to `data`. When updating, check that the app has access to `list_payments`. `find_payments` uses this function too.
 
-Geef bij beide functies `testmode: true` mee voor testbetalingen. Zonder die optie verwacht de connector livebetalingen. Bij een afwijkende of ontbrekende modus weigert de connector de hele pagina. Controleer dan de tokenrechten en de omgeving in Mollie. Zie [Mollie over testmodus](https://docs.mollie.com/reference/list-payments).
+For both functions, pass `testmode: true` for test payments. Without that option the connector expects live payments. If the mode is different or missing, the connector refuses the whole page. In that case check the token permissions and the environment at Mollie. See [Mollie about test mode](https://docs.mollie.com/reference/list-payments).
 
-## Niveaus
+## Levels
 
-| Niveau | Wat |
+| Level | What |
 | --- | --- |
-| `read` (78) | Alles opvragen (`GET`). |
-| `write` (21) | Aanmaken en wijzigen: betalingen, betaallinks, klanten, machtigingen, verkoopfacturen, captures, profielen. De meeste vragen bevestiging als de AI ze aanroept. |
-| `admin` (30) | Verwijderen en annuleren (`DELETE`), en alles waarbij geld weggaat zonder dat de klant zelf betaalt: `create_refund`, `create_customer_payment`, `create_subscription`, `update_subscription`, `create_transfer`, `create_draft_transfer`, `create_payout`, `create_connect_balance_transfer`, `create_payment_route`, `return_unmatched_credit_transfer`, `release_authorization`. Ook webhooks maken en wijzigen, en koppelcodes van terminals. |
+| `read` (78) | Requesting everything (`GET`). |
+| `write` (21) | Creating and changing: payments, payment links, customers, mandates, sales invoices, captures, profiles. Most ask for confirmation when the AI calls them. |
+| `admin` (30) | Deleting and cancelling (`DELETE`), and everything where money goes out without the customer paying: `create_refund`, `create_customer_payment`, `create_subscription`, `update_subscription`, `create_transfer`, `create_draft_transfer`, `create_payout`, `create_connect_balance_transfer`, `create_payment_route`, `return_unmatched_credit_transfer`, `release_authorization`. Also creating and changing webhooks, and pairing codes of terminals. |
 
-Let op: `create_payment` met `sequenceType: recurring` en een machtiging schrijft meteen af. Voor de AI vraagt de functie altijd bevestiging. Wil je dat ook voor apps, of wil je de functie niet op niveau `write`, stel dat dan per functie in.
+Note: `create_payment` with `sequenceType: recurring` and a mandate collects the money immediately. For the AI, the function always asks for confirmation. If you want that for apps too, or do not want the function at level `write`, set that per function.
 
-## Persoonsgegevens
+## Personal data
 
-De connector markeert zelf waar gegevens van mensen staan. Dat is de ondergrens: de beheerder kan per installatie alleen strenger maken.
+The connector itself marks where data about people is. That is the lower limit: the administrator can only make it stricter per installation.
 
-- **Lijsten geven geen persoonsgegevens.** In lijsten van betalingen, klanten, machtigingen, verkoopfacturen, betaallinks, niet-gekoppelde overboekingen, transacties en conceptoverboekingen zijn naam, e-mail, rekeningnummer (IBAN), kaarthouder en adressen weggelaten (`transform.exclude`). Dat geldt ook voor betalingen die met `embed=payment` meekomen bij captures, terugbetalingen en chargebacks, en voor het object bij een webhookgebeurtenis. Ook vrije tekst ontbreekt daar: `metadata` (bij `list_payments` blijft het ordernummer over) en de omschrijving van overboekingen en banktransacties.
-- **Opzoeken gaat één tegelijk**, met `privacy`: `get_payment`, `get_customer`, `get_mandate`, `get_sales_invoice`, `get_unmatched_credit_transfer`, `get_business_account_transaction`, `get_transfer`, `get_draft_transfer`, `get_payment_refund`, `get_capture`, `get_payment_chargeback`, `get_checkout_session`, `get_subscription`, `get_connect_balance_transfer`, `get_client` en `get_organization`. Bij de meeste van de laatste acht gaat het om vrije tekst zoals `metadata`, bij `get_client` en `get_organization` om contactgegevens. De AI krijgt alleen de velden in `sensitivity`, met schuilnamen en een plafond per dag. Een app krijgt het hele antwoord. Elke inzage staat in het inzagelog.
-- **Een overzicht met namen** is er alleen voor *Apps (API)*, zoals dashboards en tools: `list_customers_with_names` (`audience: "api"`). De AI ziet die functie niet: in *AI-tools (MCP)* bestaat hij niet.
-- **Schrijffuncties** houden hun eigen niveau (`write` of `admin`) en geen privacy-markering, behalve `create_checkout_session` (alleen voor apps; het verplichte `amount` is daar het zoekveld): wijzigen en annuleren geeft geen naam, e-mail, rekeningnummer, kaarthouder of adres terug dat al bij Mollie stond. Maakt een functie iets nieuws, dan kan er in staan wat de aanroeper zelf meegaf.
-- `list_business_accounts` heeft de parameter `account` (in de API `iban`): dat is het IBAN van je eigen zakelijke rekening, geen persoonsgegeven.
+- **Lists contain no personal data.** In lists of payments, customers, mandates, sales invoices, payment links, unmatched credit transfers, transactions and draft transfers, the name, email, account number (IBAN), card holder and addresses are left out (`transform.exclude`). This also applies to payments that come along with `embed=payment` in captures, refunds and chargebacks, and to the object of a webhook event. Free text is missing there too: `metadata` (`list_payments` keeps the order number) and the description of transfers and bank transactions.
+- **Looking up goes one at a time**, with `privacy`: `get_payment`, `get_customer`, `get_mandate`, `get_sales_invoice`, `get_unmatched_credit_transfer`, `get_business_account_transaction`, `get_transfer`, `get_draft_transfer`, `get_payment_refund`, `get_capture`, `get_payment_chargeback`, `get_checkout_session`, `get_subscription`, `get_connect_balance_transfer`, `get_client` and `get_organization`. For most of the last eight this concerns free text such as `metadata`, for `get_client` and `get_organization` contact details. The AI only gets the fields in `sensitivity`, with pseudonyms and a ceiling per day. An app gets the full response. Every access is in the access log.
+- **An overview with names** only exists for *Apps (API)*, such as dashboards and tools: `list_customers_with_names` (`audience: "api"`). The AI does not see that function: it does not exist in *AI tools (MCP)*.
+- **Write functions** keep their own level (`write` or `admin`) and have no privacy marking, except `create_checkout_session` (only for apps; there the required `amount` is the lookup field): changing and cancelling returns no name, email, account number, card holder or address that was already at Mollie. If a function creates something new, the response can contain what the caller passed.
+- `list_business_accounts` has the parameter `account` (`iban` in the API): that is the IBAN of your own business account, not personal data.
 
-## Functienamen
+## Function names
 
-De namen volgen de operaties van Mollie, met een paar uitzonderingen zodat bestaande namen hun betekenis houden:
+The names follow Mollie's operations, with a few exceptions so that existing names keep their meaning:
 
-| Functie | Bij Mollie |
+| Function | At Mollie |
 | --- | --- |
-| `get_balance` | Het hoofdsaldo; op id is het `get_balance_by_id` |
-| `list_refunds`, `list_chargebacks` | Alle terugbetalingen en chargebacks; per betaling `list_payment_refunds`, `list_payment_chargebacks` |
-| `list_payment_captures`, `get_payment_refund`, `get_payment_chargeback` | Per betaling |
-| `create_checkout_session`, `get_checkout_session` | De Checkout Sessions API |
-| `list_terminal_pairing_codes` enz., `list_payment_routes` enz. | Zonder het voorvoegsel `terminals_` of `payment_` |
+| `get_balance` | The primary balance; by id it is `get_balance_by_id` |
+| `list_refunds`, `list_chargebacks` | All refunds and chargebacks; per payment `list_payment_refunds`, `list_payment_chargebacks` |
+| `list_payment_captures`, `get_payment_refund`, `get_payment_chargeback` | Per payment |
+| `create_checkout_session`, `get_checkout_session` | The Checkout Sessions API |
+| `list_terminal_pairing_codes` etc., `list_payment_routes` etc. | Without the prefix `terminals_` or `payment_` |
 
-In lijsten laat Tailr Core per element de `_links` weg, zodat antwoorden klein blijven. De link naar de volgende pagina blijft staan.
+In lists, Tailr Core leaves out the `_links` of each item, so that responses stay small. The link to the next page stays.
 
-## Code-functies
+## Code functions
 
-| Functie | Wat |
+| Function | What |
 | --- | --- |
-| `settlement_breakdown` | Splitst een uitbetaling uit in betalingen, Klarna-captures, terugbetalingen, chargebacks en kosten, en controleert of de som klopt. Rekent met exacte decimalen. |
-| `list_payments` | Controleert de modus en laat persoonsgegevens, de webhook-URL en de terugkeeradressen weg. Van `metadata` blijft het ordernummer over. |
-| `list_sales_invoices` | Geeft per verkoopfactuur alleen een vaste set velden. |
-| `find_payments` | Zoekt de betalingen bij een ordernummer in de omschrijving (in de 1000 nieuwste betalingen). Geeft geen gegevens van de betaler. |
-| `create_webhook` | Maakt de webhook voor `events`, alleen op het adres dat Tailr Core aanmeldt. Tailr Core roept hem zelf aan als je webhooks aanzet. |
+| `settlement_breakdown` | Breaks a settlement down into payments, Klarna captures, refunds, chargebacks and costs, and checks that the sum is right. Calculates with exact decimals. |
+| `list_payments` | Checks the mode and leaves out personal data, the webhook URL and the return addresses. Of `metadata`, the order number remains. |
+| `list_sales_invoices` | Returns only a fixed set of fields per sales invoice. |
+| `find_payments` | Finds the payments for an order number in the description (in the 1000 newest payments). Returns no data about the payer. |
+| `create_webhook` | Creates the webhook for `events`, only on the address that Tailr Core registers. Tailr Core calls it by itself when you turn on webhooks. |
 
-De code ziet het token niet: Tailr Core voegt de login toe en controleert de handtekening van een melding. Alleen `create_webhook` krijgt het webhookgeheim te zien, in het antwoord van Mollie; Tailr Core haalt het eruit en maakt het onleesbaar voor wie de functie aanroept. De code mag alleen `GET` op `api.mollie.com`, en `create_webhook` alleen `POST /webhooks`.
+The code does not see the token: Tailr Core adds the sign-in and checks the signature of a notification. Only `create_webhook` gets to see the webhook secret, in Mollie's response; Tailr Core takes it out and makes it unreadable for whoever calls the function. The code may only use `GET` on `api.mollie.com`, and `create_webhook` only `POST /webhooks`.
 
-## Een functie toevoegen
+## Adding a function
 
-Mollie publiceert de API als OpenAPI-specificatie ([github.com/mollie/openapi](https://github.com/mollie/openapi)), maar die heeft geen licentie. Neem daarom alleen de **interface** over en schrijf alle tekst zelf.
+Mollie publishes the API as an OpenAPI specification ([github.com/mollie/openapi](https://github.com/mollie/openapi)), but it has no license. So only take over the **interface** and write all text yourself.
 
-1. **Feiten overnemen mag:** het pad, de methode, de namen van parameters en velden, hun type, of ze verplicht zijn, en de toegestane waarden (`enum`). Haal die uit de specificatie of de API-referentie.
-2. **Teksten niet:** geen `summary`, `description` of voorbeelden uit de specificatie of de documentatie van Mollie, ook niet vertaald of licht aangepast. Lees ze hooguit om te begrijpen wat de operatie doet, en schrijf daarna vanuit wat de functie voor een gebruiker doet.
-3. Schrijf de teksten zoals de andere functies:
-   - `title` en `summary` in het Nederlands en Engels, voor een medewerker zonder technische kennis;
-   - `description` in het Nederlands, voor de AI: wat komt terug, wanneer gebruik je deze functie en niet een andere, en wat moet de AI eerst vragen;
-   - per parameter een korte eigen `description`; bij geneste objecten (`schema`) alleen de velden die de AI nodig heeft.
-4. Kies het **niveau**: `read` voor `GET`, `write` voor aanmaken en wijzigen, `admin` voor verwijderen en alles waarbij geld weggaat zonder dat de klant zelf betaalt.
-5. **Persoonsgegevens:** geeft de functie namen, e-mail, IBAN of adressen? Laat ze in een lijst weg met `transform.exclude`, en markeer een functie die één object opvraagt met `privacy` (zie *Persoonsgegevens* hierboven).
-6. Verhoog `version` in `connector.json` en in `connectors/index.json`, en draai `tailr check connectors/mollie`: zonder waarschuwingen.
+1. **Taking over facts is allowed:** the path, the method, the names of parameters and fields, their type, whether they are required, and the allowed values (`enum`). Take those from the specification or the API reference.
+2. **Texts are not:** no `summary`, `description` or examples from Mollie's specification or documentation, not translated or slightly changed either. At most read them to understand what the operation does, and then write from what the function does for a user.
+3. Write the texts like the other functions:
+   - `title` and `summary` in Dutch and English, for an employee without technical knowledge;
+   - `description` in Dutch, for the AI: what comes back, when to use this function and not another one, and what the AI has to ask first;
+   - a short `description` of your own per parameter; for nested objects (`schema`) only the fields the AI needs.
+4. Choose the **level**: `read` for `GET`, `write` for creating and changing, `admin` for deleting and everything where money goes out without the customer paying.
+5. **Personal data:** does the function return names, email, IBAN or addresses? Leave them out of a list with `transform.exclude`, and mark a function that requests one object with `privacy` (see *Personal data* above).
+6. Raise `version` in `connector.json` and in `connectors/index.json`, and run `tailr check connectors/mollie`: without warnings.
 
-## Gerichte gegevensverstrekking en bevestiging
+## Targeted disclosure and confirmation
 
-Individuele detailfuncties markeren de naamvelden die met `privacy.chat.allowReal` expliciet voor *AI-tools (MCP)* aangevraagd mogen worden. Gewone opvragen blijven schuilnamen geven. In Tailr Core kiest de beheerder per functie **Altijd toestaan**, **Elke keer vragen** of **Blokkeren**, en kan de toegestane velden beperken. E-mailadressen, rekeningnummers, adressen, omschrijvingen van overboekingen en metadata vallen buiten deze uitzondering. Lijsten en functies die alleen voor *Apps (API)* zijn, blijven afgeschermd.
+Individual detail functions mark the name fields that may be requested explicitly for *AI tools (MCP)* with `privacy.chat.allowReal`. Ordinary requests keep returning pseudonyms. In Tailr Core, the administrator chooses **Always allow**, **Ask every time** or **Block** per function, and can restrict the allowed fields. Email addresses, account numbers, addresses, descriptions of transfers and metadata are outside this exception. Lists and functions that are only for *Apps (API)* stay protected.
 
-Alle functies op niveau `admin` stellen met `confirmationRequired: true` bevestiging van elke concrete aanroep verplicht. Uitvoerschema's bewaken de basisvorm van de individuele privacygevoelige detailantwoorden; een onjuist antwoord wordt niet verstrekt.
+All functions at level `admin` require confirmation of every specific call with `confirmationRequired: true`. Output schemas guard the basic form of the individual privacy-sensitive detail responses; an incorrect response is not returned.
