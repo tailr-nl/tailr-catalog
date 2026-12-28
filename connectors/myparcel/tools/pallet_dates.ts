@@ -1,12 +1,9 @@
+import { place } from "./lib/choices";
 import { request } from "./lib/myparcel";
 
 export default async function palletDates(args: any, ctx: any) {
-  const { cc, postal_code, number } = args;
-  if (!["NL", "BE"].includes(cc) || !/^[0-9]{4}([A-Z]{2})?$/.test(postal_code) || !/^[0-9]{1,10}$/.test(number)) {
-    ctx.fail("invalid_input", "Check postcode and house number.");
-  }
   const res = await request(ctx, { method: "GET", path: "/delivery_options",
-    query: { cc, postal_code, number, carrier: "cheapcargo" } });
+    query: { ...place(ctx, args), carrier: "cheapcargo" } });
   const slots = res.data?.data?.delivery;
   if (!Array.isArray(slots)) return { dates: [] };
   const dates: string[] = [];

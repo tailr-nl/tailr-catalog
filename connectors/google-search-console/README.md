@@ -1,53 +1,55 @@
 # Google Search Console
 
-Zoekprestaties, sitemaps en URL-inspectie uit Google Search Console. **Alleen lezen**: de connector vraagt alleen de scope `webmasters.readonly` en wijzigt niets in Search Console.
+[Nederlands](https://github.com/tailr-nl/tailr-catalog/blob/main/connectors/google-search-console/README.nl.md)
 
-Gebaseerd op de openbare Search Console API van Google (v3 voor sites, sitemaps en zoekprestaties; v1 voor URL-inspectie); alle beschrijvingen zijn eigen tekst.
+Search performance, sitemaps and URL inspection from Google Search Console. **Read-only**: the connector only asks for the scope `webmasters.readonly` and changes nothing in Search Console.
 
-Er is een variant [Google Search Console (sign in)](../google-search-console-signin/README.md) met dezelfde functies, waarbij je inlogt met je eigen Google-account in plaats van een serviceaccount. Die map wordt gegenereerd met `node scripts/make-variants.mjs google-search-console`; wijzig alleen deze hoofdconnector.
+Based on Google's public Search Console API (v3 for sites, sitemaps and search performance; v1 for URL inspection); all descriptions are our own text.
 
-## Instellen
+There is a variant [Google Search Console (sign in)](../google-search-console-signin/README.md) with the same functions, where you sign in with your own Google account instead of a service account. That folder is generated with `node scripts/make-variants.mjs google-search-console`; only change this main connector.
 
-1. Schakel in Google Cloud Console de **Search Console API** in (een nieuw project mag; een project dat je al voor Google Analytics gebruikt ook).
-2. Maak in hetzelfde project een **serviceaccount** en download een **JSON-sleutel**. Rollen in het project zijn niet nodig.
-3. Voeg in Tailr Core de koppeling **Google Search Console** toe en plak of sleep het sleutelbestand op de invulpagina.
-4. Geef het serviceaccount in Search Console toegang tot de property: *Instellingen → Gebruikers en rechten → Gebruiker toevoegen*, met rechten **Beperkt**. Lezen is genoeg. Het stappenplan geeft je het e-mailadres van het serviceaccount om te kopiëren; het staat ook in het sleutelbestand (`client_email`).
-5. Kies de website uit de lijst (*Websites*, `list_sites`); daarmee test Tailr Core ook de verbinding. De website is de standaard voor alle functies; per aanroep kan de AI een andere property kiezen.
+## Setup
 
-Stap 1 en 2 kunnen ook in één keer: met één commando in **Cloud Shell** (in Google Cloud Console) schakel je de API in, maak je het serviceaccount *Tailr Core* (of gebruik je het als het er al is, bijvoorbeeld van Google Analytics) en download je de sleutel. Het stappenplan biedt die snelle route aan bij de eerste stap.
+1. In Google Cloud Console, enable the **Search Console API** (a new project is fine; so is a project you already use for Google Analytics).
+2. In the same project, create a **service account** and download a **JSON key**. Roles in the project are not needed.
+3. In Tailr Core, add the connection **Google Search Console** and paste or drag the key file onto the setup page.
+4. In Search Console, give the service account access to the property: *Settings → Users and permissions → Add user*, with the permission **Restricted**. Reading is enough. The setup steps give you the email address of the service account to copy; it is also in the key file (`client_email`).
+5. Choose the website from the list (*Websites*, `list_sites`); Tailr Core also uses that to test the connection. The website is the default for all functions; the AI can choose another property per call.
 
-Het stappenplan in Tailr Core loopt deze stappen met je door, met de juiste links.
+Steps 1 and 2 can also be done in one go: with one command in **Cloud Shell** (in Google Cloud Console) you enable the API, create the service account *Tailr Core* (or use it if it already exists, for example from Google Analytics) and download the key. The setup steps offer this quick route at the first step.
 
-## Functies
+The setup steps in Tailr Core take you through these steps, with the right links.
 
-Alle functies hebben niveau `read`.
+## Functions
 
-| Functie | Wat |
+All functions have level `read`.
+
+| Function | What |
 | --- | --- |
-| `list_sites` | Alle properties waar het serviceaccount bij kan, met rechtenniveau. |
-| `get_site` | Eén property met het rechtenniveau; controleert of een property bestaat en bereikbaar is. |
-| `search_analytics` | Klikken, vertoningen, CTR en positie per zoekterm, pagina, land, apparaat, dag of weergave. Ook voor Discover en Google Nieuws (`type`), met verse dagen (`dataState: all`), telling per pagina of per property (`aggregationType`) en bladeren (`startRow`). Hoogstens 25.000 rijen per aanroep. |
-| `search_analytics_all` (code) | Zelfde invoer als `search_analytics`, maar bladert zelf door alle pagina's tot `maxRows` (standaard 100.000) en geeft `complete: true/false`. |
-| `list_sitemaps` | Ingediende sitemaps met type, laatste download, fouten, waarschuwingen en aantal URL's; optioneel alleen de sitemaps uit één sitemapindex. |
-| `get_sitemap` | Eén sitemap met dezelfde velden. `feedpath` is de volledige URL van de sitemap; Tailr Core codeert hem voor het adres. |
-| `inspect_url` | Is een pagina geïndexeerd, en zo niet waarom niet: dekking, canonical van Google versus die van de site, laatste crawl, robots.txt, mobiel, rich results, AMP. |
+| `list_sites` | All properties the service account can reach, with permission level. |
+| `get_site` | One property with the permission level; checks whether a property exists and can be reached. |
+| `search_analytics` | Clicks, impressions, CTR and position per search term, page, country, device, day or search appearance. Also for Discover and Google News (`type`), with fresh days (`dataState: all`), counting per page or per property (`aggregationType`) and paging (`startRow`). At most 25,000 rows per call. |
+| `search_analytics_all` (code) | Same input as `search_analytics`, but pages through all pages by itself up to `maxRows` (100,000 by default) and returns `complete: true/false`. |
+| `list_sitemaps` | Submitted sitemaps with type, last download, errors, warnings and number of URLs; optionally only the sitemaps from one sitemap index. |
+| `get_sitemap` | One sitemap with the same fields. `feedpath` is the full URL of the sitemap; Tailr Core encodes it for the address. |
+| `inspect_url` | Is a page indexed, and if not, why not: coverage, Google's canonical versus that of the site, last crawl, robots.txt, mobile, rich results, AMP. |
 
-## Limieten
+## Limits
 
-- Zoekprestaties: Google noemt 1.200 verzoeken per minuut per site en per gebruiker (en 40.000 per minuut per Google Cloud-project); de connector houdt 600 per minuut aan en bewaart antwoorden 10 minuten (sites en sitemaps een uur).
-- Google laat lege lijsten weg: `list_sites` en `list_sitemaps` geven dan een leeg object `{}` terug. De `description` en `context.md` zeggen dat dat "er zijn er geen" betekent.
-- **URL-inspectie heeft een eigen quotum: 2.000 inspecties per dag en 600 per minuut per property.** Tailr Core bewaart een inspectie een uur, maar elke nieuwe URL telt. De uitleg voor de AI (`context.md`) zegt daarom: inspecteer alleen wat de gebruiker noemt, nooit een hele sitemap. Een losse limiet per functie kent het connectorformaat niet; wil je het harder begrenzen, zet de functie dan voor rollen die het niet nodig hebben uit.
-- Zoekprestaties lopen 2 tot 3 dagen achter. Met `dataState: all` komen de verse dagen mee, die nog kunnen veranderen.
+- Search performance: Google states 1,200 requests per minute per site and per user (and 40,000 per minute per Google Cloud project); the connector keeps to 600 per minute and stores responses for 10 minutes (sites and sitemaps for an hour).
+- Google leaves out empty lists: `list_sites` and `list_sitemaps` then return an empty object `{}`. The `description` and `context.md` say that this means "there are none".
+- **URL inspection has its own quota: 2,000 inspections per day and 600 per minute per property.** Tailr Core stores an inspection for an hour, but every new URL counts. The explanation for the AI (`context.md`) therefore says: only inspect what the user mentions, never a whole sitemap. The connector format has no separate limit per function; if you want a stricter limit, turn the function off for roles that do not need it.
+- Search performance runs 2 to 3 days behind. With `dataState: all` you also get the fresh days, which can still change.
 
-## Wat de code mag (manifest)
+## What the code may do (manifest)
 
-- **Hosts:** `www.googleapis.com` (sites, sitemaps, zoekprestaties), `searchconsole.googleapis.com` (URL-inspectie) en `oauth2.googleapis.com` (token).
-- **Code-functie `search_analytics_all`:** geen eigen verzoeken naar Google; hij roept alleen de functie `search_analytics` aan (`uses`), zodat hij een leesfunctie blijft en de cache en limieten van `search_analytics` gelden. Hoogstens 12 aanroepen per run (10 pagina's van 25.000 rijen is het harde plafond van 250.000), 120 seconden. De code ziet de sleutel niet: Tailr Core voegt de login toe.
+- **Hosts:** `www.googleapis.com` (sites, sitemaps, search performance), `searchconsole.googleapis.com` (URL inspection) and `oauth2.googleapis.com` (token).
+- **Code function `search_analytics_all`:** no requests of its own to Google; it only calls the function `search_analytics` (`uses`), so it stays a read function and the cache and limits of `search_analytics` apply. At most 12 calls per run (10 pages of 25,000 rows is the hard ceiling of 250,000), 120 seconds. The code does not see the key: Tailr Core adds the sign-in.
 
-## Persoonsgegevens
+## Personal data
 
-Search Console bevat geen persoonsgegevens: zoektermen, pagina's, landen en apparaten zijn geaggregeerd. `inspect_url` toont alleen gegevens over je eigen pagina's. De connector heeft daarom geen `privacy`-markeringen.
+Search Console contains no personal data: search terms, pages, countries and devices are aggregated. `inspect_url` only shows data about your own pages. The connector therefore has no `privacy` markings.
 
-## Een functie toevoegen
+## Adding a function
 
-De Search Console API staat beschreven in Googles discovery-document (`https://searchconsole.googleapis.com/$discovery/rest?version=v1`). Neem daaruit alleen de feiten over (pad, methode, parameters, veldnamen, toegestane waarden) en schrijf `title`, `summary` en `description` zelf, zoals de andere functies. Schrijffuncties (sitemap indienen of verwijderen) vragen de ruimere scope `webmasters` en een hogere rol voor het serviceaccount; die horen in een aparte stap, niet tussen de leesfuncties. Verhoog `version` in `connector.json` en `connectors/index.json`, maak de variant opnieuw met `node scripts/make-variants.mjs google-search-console` (zie `CONTRIBUTING.md`) en draai `tailr check` op beide: zonder waarschuwingen.
+The Search Console API is described in Google's discovery document (`https://searchconsole.googleapis.com/$discovery/rest?version=v1`). Take only the facts from it (path, method, parameters, field names, allowed values) and write `title`, `summary` and `description` yourself, like the other functions. Write functions (submitting or deleting a sitemap) need the wider scope `webmasters` and a higher role for the service account; those belong in a separate step, not among the read functions. Raise `version` in `connector.json` and `connectors/index.json`, generate the variant again with `node scripts/make-variants.mjs google-search-console` (see `CONTRIBUTING.md`) and run `tailr check` on both: without warnings.

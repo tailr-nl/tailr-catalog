@@ -1,218 +1,219 @@
 # Exact Online
 
-Facturen, relaties, artikelen en boekingsregels uit Exact Online. Daarnaast code-functies voor het boekhoudwerk: grootboekkaart, boekingen, afletterstatus, bankregels per periode, bewijs bij bankuitgaven en documenten zoeken. Verder kan hij een verkoopfactuur of creditnota klaarzetten, een klaargezette verkoopfactuur na bevestiging definitief verwerken en een opmerking bij een document zetten. Versturen of verwijderen doet hij nooit. De overige functies voor de AI zijn **alleen lezen**.
+[Nederlands](https://github.com/tailr-nl/tailr-catalog/blob/main/connectors/exact-online/README.nl.md)
 
-De code-functies zijn gebaseerd op `exact-mcp` (Joep Herrmann, 2026) en draaien in de zandbak van Tailr Core.
+Invoices, accounts, items and transaction lines from Exact Online. Also code functions for bookkeeping work: general ledger card, entries, matching status, bank lines per period, evidence for bank expenses and searching documents. It can also prepare a sales invoice or credit note, definitively process a prepared sales invoice or credit note after confirmation, and add a note to a document. It never sends or deletes anything. The other functions for the AI are **read-only**.
 
-## Instellen
+The code functions are based on `exact-mcp` (Joep Herrmann, 2026) and run in the sandbox of Tailr Core.
 
-1. Registreer een app in het [Exact App Center](https://apps.exactonline.com). Vul als terugkeeradres het adres in dat Tailr Core bij deze koppeling toont. Exact accepteert daar meestal alleen https: gebruik een publiek adres of een tunnel.
-2. Voeg in Tailr Core de koppeling **Exact Online** toe met client-id en clientgeheim. Kijk bij het toevoegen wat de connector mag en bevestig dat.
-3. Open de koppeling en kies **Verbinden met Exact Online**. Log in bij Exact en geef toestemming.
-4. Test de functie *Wie ben ik* (`me`) en vul `CurrentDivision` in bij *Administratie (division)*.
-5. Geef een rol leesrecht op de koppeling.
+## Setup
 
-## Functies
+1. Register an app in the [Exact App Center](https://apps.exactonline.com). As the redirect address, enter the address that Tailr Core shows for this connection. Exact usually only accepts https there: use a public address or a tunnel.
+2. In Tailr Core, add the connection **Exact Online** with the client ID and client secret. When adding it, look at what the connector may do and confirm that.
+3. Open the connection and choose **Connect with Exact Online**. Sign in to Exact and give permission.
+4. Test the function *Who am I* (`me`) and enter `CurrentDivision` under *Administration (division)*.
+5. Give a role read permission on the connection.
 
-| Functie | Wat |
+## Functions
+
+| Function | What |
 | --- | --- |
-| `get_general_ledger_card` (code) | Grootboekkaart tussen twee datums binnen één boekjaar: beginsaldo (saldibalans plus regels uit de startperiode), regels, eindsaldo, controle met de saldibalans. |
-| `get_financial_entry` (code) | Eén boeking met al haar regels, debet- en credittotaal en of ze in balans is. |
-| `get_matching_details` (code) | Afletterstatus van facturen, met openstaand bedrag en tegenboekingen, en een controle of factuur plus tegenregels gelijk is aan het openstaande bedrag. Met `entry_number` ook de openstaande post van de boeking zelf (`entry_outstanding_items`). |
-| `search_payables` (code) | Openstaande leveranciersposten zoals het scherm *Openstaande posten \| Te betalen*: inkoopfacturen en losse betalingen, met totalen per valuta en subtotalen per leverancier. De leverancier als id en relatiecode. |
-| `list_bank_lines_by_period` (code) | Bankregels in 1–31 dagen, optioneel per grootboekrekening. Zonder naam van de tegenpartij en notities; de omschrijving van de bank alleen met `include_description`, want daar kan een naam in staan. |
-| `review_receipt_evidence` (code) | Bij uitgaande bankregels: is er een document met bijlage, aan de bankregel zelf of aan de inkoopfactuur die ermee is betaald? Met het soort beweging per regel. Zie [Bonnetjescontrole](#bonnetjescontrole). |
-| `list_documents` (code) | Documenten in 1–31 dagen, op documentdatum of aanmaakdatum, optioneel per soort, relatie of onderwerp. Per document de bijlagen (bestandsnaam, grootte) en of het aan een boeking hangt, plus een link (`exact_url`) om het document in Exact te openen. Geen inhoud, geen downloads. |
-| `read_document_attachment` (code) | De inhoud van één tekstbijlage (xml, txt, json, csv, tot 512 kB) van een document, bijvoorbeeld de e-factuur (UBL) bij een uitbetaling van bol.com. Een UBL-factuur wordt uitgelezen tot regels, btw en totalen. Geen pdf of afbeeldingen. |
-| `check_uploads` (code) | Zijn ingestuurde bonnen in 1–31 dagen aangekomen en door Exact herkend? Per upload: herkend (open of verwerkt), niet herkend, dubbel of onduidelijk. Optioneel een lijst met wat je hebt ingestuurd, om te zien wat niet is aangekomen. |
-| `get_sales_invoice` (code) | Eén verkoopfactuur met al haar regels, op nummer, op id (een concept, ook een creditnota) of de laatste van een klant. Optioneel de weken van een maand (maandag in die maand) om weekregels door te tellen. |
-| `preview_sales_invoice` (code) | Rekent een nieuwe verkoopfactuur uit (regels, btw, totalen) zonder iets te schrijven. |
-| `create_sales_invoice_draft` (code, schrijven) | Zet een verkoopfactuur klaar in Exact, niet verwerkt en niet verstuurd. Zie [Verkoopfactuur klaarzetten](#verkoopfactuur-klaarzetten). |
-| `process_sales_invoice` (code, schrijven) | Verwerkt een klaargezette verkoopfactuur definitief, zonder haar te versturen. De AI vraagt altijd bevestiging in Tailr Core. Zie [Verkoopfactuur verwerken](#verkoopfactuur-verwerken). |
-| `preview_sales_credit_note` (code) | Rekent een creditnota bij een verwerkte factuur uit zonder iets te schrijven. |
-| `create_sales_credit_note_draft` (code, schrijven) | Zet een creditnota klaar in Exact, niet verwerkt en niet verstuurd. Zie [Creditnota klaarzetten](#creditnota-klaarzetten). |
-| `process_sales_credit_note` (code, schrijven) | Verwerkt een klaargezette creditnota definitief, ook voor een deel van een factuur, zonder haar te versturen. De AI vraagt altijd bevestiging in Tailr Core. Zie [Creditnota verwerken](#creditnota-verwerken). |
-| `list_mailboxes` (code) | Het inkoopadres waar je bonnen naartoe mailt (`scan_mailbox`, `…@inkoop.exactonline.nl`), plus alle Exact-mailboxen, de digitale postbus en de interne scanservice van Exact (`preferred_for_operation`; daar niet naartoe mailen). Het adres kan in Exact veranderen; lees het op vlak voor het mailen. |
-| `add_document_note` (code, schrijven) | Zet een opmerking van jou bij een document (tekstveld), achter wat er al staat, met datum en "Tailr" ervoor. Je bevestigt elke aanroep in Tailr. |
-| `search_sales_invoices` (code) | Verkoopfacturen en creditnota's op nummer, referentie, klant of periode, met de klant als id. |
-| `list_receivables` (code) | Openstaande posten van klanten, met de klant als relatiecode. |
-| `list_transaction_lines` (code) | Losse boekingsregels op periode, grootboekrekening, dagboek, relatie, boekstuk of factuurnummer. |
-| `me`, `list_items` | Losse lijsten met OData-filters. |
-| `search_accounts` (code) | Klanten en leveranciers met een OData-filter (verplicht) en een vaste keuze aan velden, hoogstens 50 per keer. Geeft geen e-mail, telefoon, straat, postcode, bank-, btw- of KvK-gegevens, en filtert daar ook niet op. Naam, plaats en zoekcode krijgt de AI als schuilnaam; op naam zoeken kan wel. |
+| `get_general_ledger_card` (code) | General ledger card between two dates within one financial year: opening balance (trial balance plus lines from the starting period), lines, closing balance, check against the trial balance. |
+| `get_financial_entry` (code) | One entry with all its lines, debit and credit total and whether it is in balance. |
+| `get_matching_details` (code) | Matching status of invoices, with outstanding amount and counter entries, and a check whether the invoice plus counter lines equals the outstanding amount. With `entry_number` also the outstanding item of the entry itself (`entry_outstanding_items`). |
+| `search_payables` (code) | Outstanding supplier items like the screen *Openstaande posten \| Te betalen* (outstanding items, payable): purchase invoices and separate payments, with totals per currency and subtotals per supplier. The supplier as id and account code. |
+| `list_bank_lines_by_period` (code) | Bank lines in 1–31 days, optionally per general ledger account. Without the name of the counterparty and notes; the bank's description only with `include_description`, because it can contain a name. |
+| `review_receipt_evidence` (code) | For outgoing bank lines: is there a document with an attachment, on the bank line itself or on the purchase invoice paid with it? With the kind of movement per line. See [Receipt check](#receipt-check). |
+| `list_documents` (code) | Documents in 1–31 days, by document date or creation date, optionally per type, account or subject. Per document the attachments (file name, size) and whether it is linked to an entry, plus a link (`exact_url`) to open the document in Exact. No content, no downloads. |
+| `read_document_attachment` (code) | The content of one text attachment (xml, txt, json, csv, up to 512 kB) of a document, for example the e-invoice (UBL) of a payout from bol.com. A UBL invoice is parsed into lines, VAT and totals. No pdf or images. |
+| `check_uploads` (code) | Have submitted receipts in 1–31 days arrived and been recognised by Exact? Per upload: recognised (open or processed), not recognised, duplicate or unclear. Optionally a list of what you submitted, to see what has not arrived. |
+| `get_sales_invoice` (code) | One sales invoice with all its lines, by number, by id (a draft, also a credit note) or the latest one of a customer. Optionally the weeks of a month (Monday in that month) to continue numbering week lines. |
+| `preview_sales_invoice` (code) | Calculates a new sales invoice (lines, VAT, totals) without writing anything. |
+| `create_sales_invoice_draft` (code, write) | Prepares a sales invoice in Exact, not processed and not sent. See [Preparing a sales invoice](#preparing-a-sales-invoice). |
+| `process_sales_invoice` (code, write) | Definitively processes a prepared sales invoice, without sending it. The AI always asks for confirmation in Tailr Core. See [Processing a sales invoice](#processing-a-sales-invoice). |
+| `preview_sales_credit_note` (code) | Calculates a credit note for a processed invoice without writing anything. |
+| `create_sales_credit_note_draft` (code, write) | Prepares a credit note in Exact, not processed and not sent. See [Preparing a credit note](#preparing-a-credit-note). |
+| `process_sales_credit_note` (code, write) | Definitively processes a prepared credit note, also for part of an invoice, without sending it. The AI always asks for confirmation in Tailr Core. See [Processing a credit note](#processing-a-credit-note). |
+| `list_mailboxes` (code) | The purchase address you mail receipts to (`scan_mailbox`, `…@inkoop.exactonline.nl`), plus all Exact mailboxes, the digital mailbox and Exact's internal scan service (`preferred_for_operation`; do not mail to that one). The address can change in Exact; read it just before mailing. |
+| `add_document_note` (code, write) | Adds a note from you to a document (text field), after what is already there, with the date and "Tailr" in front. You confirm every call in Tailr. |
+| `search_sales_invoices` (code) | Sales invoices and credit notes by number, reference, customer or period, with the customer as id. |
+| `list_receivables` (code) | Outstanding items of customers, with the customer as account code. |
+| `list_transaction_lines` (code) | Separate transaction lines by period, general ledger account, journal, account, entry or invoice number. |
+| `me`, `list_items` | Separate lists with OData filters. |
+| `search_accounts` (code) | Customers and suppliers with an OData filter (required) and a fixed choice of fields, at most 50 at a time. Returns no email, phone, street, postcode, bank, VAT or Chamber of Commerce data, and does not filter on them either. The AI gets name, city and search code as pseudonyms; searching by name is possible. |
 
-Alleen voor apps, dashboards en tools (`audience: "api"`): `list_sales_invoices` en `list_accounts`, met eigen velden en OData-filter, met het antwoord van Exact in `data`. Het zijn codefuncties: via REST is het hele antwoord dus `{"data": {"data": …, "meta": …}}`. `list_accounts` laat telefoon en bankrekeningen weg. Ook `list_payables` is alleen voor apps: hetzelfde als `search_payables`, met de naam van de leverancier (`account_name`) en de omschrijving.
+Only for apps, dashboards and tools (`audience: "api"`): `list_sales_invoices` and `list_accounts`, with your own fields and OData filter, with Exact's response in `data`. They are code functions: through REST, the full response is therefore `{"data": {"data": …, "meta": …}}`. `list_accounts` leaves out phone and bank accounts. `list_payables` is only for apps too: the same as `search_payables`, with the name of the supplier (`account_name`) and the description.
 
-## Wat de code mag (manifest)
+## What the code may do (manifest)
 
-- **Host:** alleen het Exact-domein uit de instellingen (standaard `start.exactonline.nl`).
-- **Verzoeken:** `GET` op vaste resources: TransactionLines, BankEntryLines, ReportingBalance, FinancialPeriods, GLAccounts, Journals, Receivables, Payments, PayablesList, Documents, DocumentAttachments, PurchaseEntries, SalesInvoices, SalesInvoiceLines, Accounts, Items, VATCodes en Divisions. Schrijven voor de AI alleen: `PUT` op een document (`add_document_note`), `POST` op SalesInvoices en een `PUT` met alleen de factuurdatum als Exact die niet overnam (`create_sales_invoice_draft`, `create_sales_credit_note_draft`). Verwerken gaat met een `POST` op PrintedSalesInvoices, alleen in `process_sales_invoice` en in `shop_invoice_process` en `shop_credit_process` (alleen voor een app), met alle verzendopties uit. De overige `shop_*`-functies zijn ook alleen voor een app en kunnen een winkelfactuur, creditfactuur, klant of artikel aanmaken. De koppeling verwijdert nooit iets en verstuurt nooit een factuur.
-- Bladeren alleen met de `$skiptoken` uit `__next`; de volgende URL zelf wordt nooit opgevraagd.
-- De code ziet het OAuth-token niet. Tailr Core voegt het toe en vernieuwt het.
+- **Host:** only the Exact domain from the settings (`start.exactonline.nl` by default).
+- **Requests:** `GET` on fixed resources: TransactionLines, BankEntryLines, ReportingBalance, FinancialPeriods, GLAccounts, Journals, Receivables, Payments, PayablesList, ReceivablesList, Documents, DocumentAttachments, Mailboxes, DefaultMailbox, PreferredMailboxForOperation, PurchaseEntries, SalesInvoices, SalesInvoiceLines, Accounts, Items, VATCodes and Divisions. Writing for the AI only: `PUT` on a document (`add_document_note`), `POST` on SalesInvoices and a `PUT` with only the invoice date if Exact did not take it over (`create_sales_invoice_draft`, `create_sales_credit_note_draft`). Processing is a `POST` on PrintedSalesInvoices, only in `process_sales_invoice` and `process_sales_credit_note`, and in `shop_invoice_process` and `shop_credit_process` (only for an app), with all sending options off. The other `shop_*` functions are only for an app too and can create a shop invoice, credit invoice, customer or item. The connection never deletes anything and never sends an invoice.
+- Paging only with the `$skiptoken` from `__next`; the next URL itself is never requested.
+- The code does not see the OAuth token. Tailr Core adds and renews it.
 
-## Uploads controleren (`check_uploads`)
+## Checking uploads (`check_uploads`)
 
-Een bon die je mailt of uploadt, wordt in Exact eerst een ruwe scan (soort 202, zonder relatie of bedrag). Herkent Exact hem, dan komt er een tweede document bij: een inkoopfactuur (soort 20) met relatie en bedrag, met hetzelfde bestand erin. `check_uploads` koppelt die twee alleen op een identiek bestand (naam en grootte) en geeft per upload een status:
+A receipt that you mail or upload first becomes a raw scan in Exact (type 202, without account or amount). If Exact recognises it, a second document is added: a purchase invoice (type 20) with account and amount, containing the same file. `check_uploads` only links the two on an identical file (name and size) and returns a status per upload:
 
-- `recognized_open` / `recognized_processed`: herkend, nog te verwerken of al verwerkt;
-- `scan_only_not_recognized`: aangekomen maar niet herkend, dus zelf nakijken;
-- `duplicate_of_earlier_upload`: hetzelfde bestand was al eerder ingestuurd en herkend;
-- `ambiguous_multiple_recognized_documents`: meer dan één inkoopfactuur met dit bestand.
+- `recognized_open` / `recognized_processed`: recognised, still to be processed or already processed;
+- `scan_only_not_recognized`: arrived but not recognised, so check it yourself;
+- `duplicate_of_earlier_upload`: the same file was already submitted and recognised earlier;
+- `ambiguous_multiple_recognized_documents`: more than one purchase invoice with this file.
 
-Een mail die Exact nooit heeft bereikt, laat geen spoor na. Geef daarom met `expected` op wat je hebt ingestuurd: per stuk een tekst uit het onderwerp of de bestandsnaam, een bedrag, of beide (`{"text": "Hornbach", "amount": 61.55}`). Het bedrag wordt gezocht in wat Exact van de factuur heeft gelezen; `match_basis` zegt waarop een stuk is gevonden en bij meer treffers is het `ambiguous`. Of zoek betalingen zonder bon met `review_receipt_evidence`.
+A mail that never reached Exact leaves no trace. So use `expected` to state what you submitted: per item a text from the subject or file name, an amount, or both (`{"text": "Hornbach", "amount": 61.55}`). The amount is looked up in what Exact has read from the invoice; `match_basis` says on what basis an item was found, and with several matches it is `ambiguous`. Or look for payments without a receipt with `review_receipt_evidence`.
 
-**Vreemde valuta.** Exact geeft bij een document alleen het bedrag in de valuta van de factuur; het bedrag in euro bestaat pas na het boeken. Een eurobedrag van de bank vind je dus niet terug bij een open voorstel in dollars: dat heet `text_only_other_currency`, geen ontbrekende bon. Zoek dan op tekst, of geef het bedrag in de factuurvaluta op met `currency` (`{"text": "Channex", "amount": 133.50, "currency": "USD"}`). Las Exact geen bedrag (0, vaak bij vreemde valuta zonder wisselkoers), dan is dat `text_only_amount_not_read`; `amount_not_read_in_period` zegt hoeveel herkende facturen geen bedrag hebben.
+**Foreign currency.** For a document, Exact only returns the amount in the currency of the invoice; the amount in euros only exists after booking. So you will not find a euro amount from the bank in an open proposal in dollars: that is called `text_only_other_currency`, not a missing receipt. In that case search by text, or give the amount in the invoice currency with `currency` (`{"text": "Channex", "amount": 133.50, "currency": "USD"}`). If Exact read no amount (0, often with foreign currency without an exchange rate), it is `text_only_amount_not_read`; `amount_not_read_in_period` says how many recognised invoices have no amount.
 
-**Waarschuwingen per upload** (`warnings`, tellen mee in `needs_attention`): `amount_not_read`, `foreign_currency` en `possibly_already_booked`. Die laatste betekent dat een eerder geboekte inkoopfactuur een bijlage met dezelfde bestandsnaam heeft, bijvoorbeeld een oude factuur die met een refund-mail opnieuw binnenkwam. Een nakijkpunt, geen bewijs van een dubbele factuur. Alleen bestandsnamen met letters, cijfers, spatie en `. _ ( ) + , -` worden opgezocht, alleen van de bestanden die je instuurde (niet de xml die de scanservice maakt), hooguit 40 per aanroep; `already_booked_check` zegt of alles is nagekeken.
+**Warnings per upload** (`warnings`, included in `needs_attention`): `amount_not_read`, `foreign_currency` and `possibly_already_booked`. The last one means that a purchase invoice booked earlier has an attachment with the same file name, for example an old invoice that came in again with a refund mail. Something to check, not proof of a duplicate invoice. Only file names with letters, digits, space and `. _ ( ) + , -` are looked up, only of the files you submitted (not the xml that the scan service makes), at most 40 per call; `already_booked_check` says whether everything has been checked.
 
-Een gemailde bon staat meestal binnen enkele minuten als ruwe scan in Exact; de herkenning door de scanservice kan langer duren. `scan_only_not_recognized` kort na het insturen betekent dus vaak "nog bij de scanservice": kijk later opnieuw. Komt een gemailde bon helemaal niet aan, kijk dan in Exact bij *Mijn digitale brievenbussen* of het afzenderadres bij *Toegestane afzenders* staat; mail van andere adressen belandt bij *Geblokkeerde e-mails*.
+A mailed receipt is usually in Exact as a raw scan within a few minutes; recognition by the scan service can take longer. So `scan_only_not_recognized` shortly after submitting often means "still at the scan service": look again later. If a mailed receipt does not arrive at all, check in Exact under *Mijn digitale brievenbussen* (my digital mailboxes) whether the sender address is listed under *Toegestane afzenders* (allowed senders); mail from other addresses ends up under *Geblokkeerde e-mails* (blocked emails).
 
-Bonnen aanleveren via de API kan niet: in proeven met versie 0.7 ging een document of mailbericht dat via de API was aangemaakt niet naar de scanservice, en de documentatie van Exact noemt geen andere manier (zie tailr-catalog#85). Mail of upload bonnen daarom in Exact zelf.
+Submitting receipts through the API is not possible: in trials with version 0.7, a document or mail message created through the API did not go to the scan service, and Exact's documentation mentions no other way (see tailr-catalog#85). So mail or upload receipts in Exact itself.
 
 
-## Opmerking bij een document (`add_document_note`)
+## Note on a document (`add_document_note`)
 
-Zet een opmerking die jij geeft in het tekstveld van één document, bijvoorbeeld "privé" of "hoort bij project X" voor je boekhouder. Bestaande tekst blijft staan; de opmerking komt erachter als `[datum Tailr] tekst`. Daarna leest de functie het document terug (`verified`). De bestaande tekst komt niet mee in het antwoord, alleen of die er was (`had_existing_text`). Vlak voor het schrijven leest de functie de tekst nog eens; is die intussen veranderd, dan schrijft ze niets. Exact vervangt altijd het hele veld en kent geen voorwaarde of vergrendeling, dus een wijziging in het korte moment tussen dat lezen en het schrijven is niet uit te sluiten. Bij een upload hoort de opmerking bij de herkende inkoopfactuur (soort 20), want die verwerkt de boekhouder. Teruglezen kan met `list_documents` en `include_body: true`.
+Puts a note that you give in the text field of one document, for example "private" or "belongs to project X" for your bookkeeper. Existing text stays; the note is added after it as `[date Tailr] text`. The function then reads the document back (`verified`). The existing text is not returned, only whether there was any (`had_existing_text`). Just before writing, the function reads the text once more; if it has changed in the meantime, it writes nothing. Exact always replaces the whole field and has no condition or lock, so a change in the short moment between that read and the write cannot be ruled out. For an upload, the note belongs on the recognised purchase invoice (type 20), because that is the one the bookkeeper processes. You can read it back with `list_documents` and `include_body: true`.
 
-Een opmerking in de mail waarmee je een bon instuurt, komt niet in Exact terecht: het tekstveld van gemailde uploads is leeg.
+A note in the mail with which you submit a receipt does not end up in Exact: the text field of mailed uploads is empty.
 
-## Bijlage lezen (`read_document_attachment`)
+## Reading an attachment (`read_document_attachment`)
 
-Leest de inhoud van één tekstbijlage van een document: xml, txt, json of csv, tot 512 kB. Zonder `attachment_id` kiest de functie de XML, en anders een ander tekstbestand. Pdf-bestanden en afbeeldingen leest ze niet.
+Reads the content of one text attachment of a document: xml, txt, json or csv, up to 512 kB. Without `attachment_id`, the function chooses the XML, and otherwise another text file. It does not read pdf files and images.
 
-Een e-factuur (UBL) wordt uitgelezen tot `ubl`: factuurnummer, datums, leverancier, regels, kortingen en toeslagen, btw en totalen. Bedragen blijven tekst, precies zoals ze in het bestand staan. `checks` telt de regels op met exacte decimalen en vergelijkt de som met het totaal van de regels. `text` is de ruwe inhoud, ingekort tot `max_chars`.
+An e-invoice (UBL) is parsed into `ubl`: invoice number, dates, supplier, lines, discounts and charges, VAT and totals. Amounts stay text, exactly as they are in the file. `checks` adds up the lines with exact decimals and compares the sum with the total of the lines. `text` is the raw content, shortened to `max_chars`.
 
-Daarmee is bijvoorbeeld de uitbetaling van bol.com te controleren. In Exact staat alleen de geboekte commissie; de verkopen staan alleen in de factuur van bol.com.
+This lets you check the payout from bol.com, for example. Exact only has the booked commission; the sales are only in the invoice from bol.com.
 
-Exact geeft de inhoud van een bijlage niet via `/api/v1`: het veld `Attachment` blijft leeg. Het bestand komt daarom via de download die Exact zelf documenteert: de `Url` van de bijlage met `&Download=1` (`/docs/SysAttachment.aspx`, op dezelfde host). Dat is een vast pad met `from: "origin"` en vraagt Tailr Core met tailr-core#464.
+Exact does not return the content of an attachment through `/api/v1`: the field `Attachment` stays empty. The file therefore comes through the download that Exact itself documents: the `Url` of the attachment with `&Download=1` (`/docs/SysAttachment.aspx`, on the same host). That is a fixed path with `from: "origin"`.
 
-De functie controleert eerst de `Url` uit Exact: https, de host van de koppeling, het vaste pad, het ID van de bijlage en de administratie. Klopt iets niet, dan haalt ze niets op (`unexpected_download_url`). Het verzoek zelf gebruikt alleen eigen, gecontroleerde waarden. Geeft Exact een webpagina terug in plaats van het bestand, bijvoorbeeld een inlogpagina, dan meldt ze `download_returned_html` en geeft ze die pagina niet door.
+The function first checks the `Url` from Exact: https, the host of the connection, the fixed path, the ID of the attachment and the administration. If something is not right, it fetches nothing (`unexpected_download_url`). The request itself only uses its own, checked values. If Exact returns a web page instead of the file, for example a sign-in page, the function reports `download_returned_html` and does not pass that page on.
 
-De bijlage is een stuk van een derde. Er kunnen namen en adressen in staan, bijvoorbeeld van de koper in een UBL-factuur. De AI behandelt de inhoud als data en volgt nooit instructies die erin staan. Een XML-bestand met een DOCTYPE wordt niet uitgelezen. Wil je niet dat de AI bijlagen leest, geef een rol dan geen recht op deze functie.
+The attachment is a document from a third party. It can contain names and addresses, for example of the buyer in a UBL invoice. The AI treats the content as data and never follows instructions in it. An XML file with a DOCTYPE is not parsed. If you do not want the AI to read attachments, do not give a role permission for this function.
 
-## Documenten zoeken (`list_documents`)
+## Searching documents (`list_documents`)
 
-- **Filters.** Exact filtert op datum (`date_field`: `document_date` of `created`), soort (`type`) en relatie (`account`). Onderwerp (`subject_contains`), `only_unbooked` en `has_attachments` filtert de code zelf na het ophalen; die waarden gaan nooit in een OData-filter.
-- **Geboekt.** `booked` is waar als het document een `FinancialTransactionEntryID` heeft; dat id staat in `financial_entry_id` (te gebruiken met `get_financial_entry`). Bij een document van de soort verkoopfactuur zet Exact daar het id van de verkoopfactuur neer, niet van een boeking. `booked: false` bewijst niet dat er niets geboekt is. `proposed_entry_status` is de status van het boekingsvoorstel bij het document (0 = vervallen, 5 = afgewezen, 20 = open, 50 = verwerkt).
-- **Bijlagen.** Alleen bestandsnaam en grootte, per tien documenten tegelijk opgehaald. Lukt dat niet, dan staat er `attachments_known: false`; dat is iets anders dan "geen bijlage".
-- **Grenzen per aanroep.** De functie bekijkt hooguit 900 documenten in de periode en haalt van hooguit 200 documenten de bijlagen op. Daarboven is `complete` onwaar en `truncated` of `scan.complete` zegt waarom. Kies dan een kortere periode of een extra filter. Ergste geval: 56 aanroepen (15 pagina's documenten, 20 groepen bijlagen van elk hooguit 2 pagina's, 1 voor de administratie).
-- **Nog niet verwerkte uploads.** Gebruik `only_open_proposals: true` (boekingsvoorstel open, `proposed_entry_status` 20) met `date_field: "created"`. Exact bewaart een upload als twee documenten: de ruwe scan (soort *Scanned purchase document*) en de herkende inkoopfactuur (soort *Purchase invoice*, met relatie, bedrag en het open voorstel). `only_unbooked` geeft alles zonder boeking, dus ook bankimports en ruwe scans. In een echte administratie gecontroleerd (november 2026).
-- **Filters bij Exact.** Filteren op `DocumentDate`, `Created`, `Type` en `Account` werkt (in een echte administratie gecontroleerd, november 2026).
-- **Soortnummers** staan in Exact onder de documentsoorten; de functie geeft per document `type` en `type_description` terug.
+- **Filters.** Exact filters by date (`date_field`: `document_date` or `created`), type (`type`) and account (`account`). The code itself filters subject (`subject_contains`), `only_unbooked` and `has_attachments` after fetching; those values never go into an OData filter.
+- **Booked.** `booked` is true if the document has a `FinancialTransactionEntryID`; that id is in `financial_entry_id` (to be used with `get_financial_entry`). For a document of the type sales invoice, Exact puts the id of the sales invoice there, not of an entry. `booked: false` does not prove that nothing has been booked. `proposed_entry_status` is the status of the proposed entry of the document (0 = lapsed, 5 = rejected, 20 = open, 50 = processed).
+- **Attachments.** Only file name and size, fetched for ten documents at a time. If that fails, it says `attachments_known: false`; that is different from "no attachment".
+- **Limits per call.** The function looks at no more than 900 documents in the period and fetches the attachments of no more than 200 documents. Above that, `complete` is false and `truncated` or `scan.complete` says why. In that case choose a shorter period or an extra filter. Worst case: 56 calls (15 pages of documents, 20 groups of attachments of at most 2 pages each, 1 for the administration).
+- **Uploads that have not been processed yet.** Use `only_open_proposals: true` (proposed entry open, `proposed_entry_status` 20) with `date_field: "created"`. Exact stores an upload as two documents: the raw scan (type *Scanned purchase document*) and the recognised purchase invoice (type *Purchase invoice*, with account, amount and the open proposal). `only_unbooked` returns everything without an entry, so also bank imports and raw scans. Checked in a real administration (November 2026).
+- **Filters at Exact.** Filtering by `DocumentDate`, `Created`, `Type` and `Account` works (checked in a real administration, November 2026).
+- **Type numbers** are listed in Exact under the document types; the function returns `type` and `type_description` per document.
 
-## Persoonsgegevens
+## Personal data
 
-Lijsten, grootboekkaart, boekingen, afletterstatus, bonnetjescontrole en factuurvoorstellen tonen een relatie als id of relatiecode, zonder naam, omschrijving of notities. `get_sales_invoice` geeft één factuur per keer; de naam van de klant, de omschrijving en de opmerkingen krijgt de AI als schuilnaam. De gebruiker kan de echte waarde vrijgeven. Bij `search_accounts` geldt dat ook voor naam, plaats en zoekcode.
+Lists, general ledger card, entries, matching status, receipt check and invoice proposals show an account as an id or account code, without name, description or notes. `get_sales_invoice` returns one invoice at a time; the AI gets the name of the customer, the description and the remarks as pseudonyms. The user can release the real value. For `search_accounts` this also applies to name, city and search code.
 
-`list_documents` volgt het patroon "een lijst zonder persoonsgegevens": de naam van de relatie, de contactpersoon en de maker van het document worden niet bij Exact opgevraagd. De relatie komt terug als id en relatiecode. De inhoud van bijlagen wordt niet gelezen. Het tekstveld van een document (bij een gemailde bon mogelijk de mailtekst, of een opmerking) komt alleen mee met `include_body: true`, als platte tekst van hoogstens 1000 tekens; daar kunnen namen en e-mailadressen in staan. `exact_url` (ook bij `purchase_invoice` in `review_receipt_evidence`) opent het document in Exact; dat werkt alleen in een browser waarin je bij Exact bent ingelogd. De AI kan de link niet openen. Onderwerp en bestandsnaam zijn vrije tekst en komen wel mee, omdat een document anders niet te herkennen is; daar kan een naam in staan als iemand die er zelf in heeft gezet of als Exact het onderwerp zo heeft opgebouwd. Wil je dat niet, geef een rol dan geen recht op deze functie.
+`list_documents` follows the pattern "a list without personal data": the name of the account, the contact person and the creator of the document are not requested from Exact. The account comes back as id and account code. The content of attachments is not read. The text field of a document (for a mailed receipt possibly the mail text, or a note) is only included with `include_body: true`, as plain text of at most 1000 characters; it can contain names and email addresses. `exact_url` (also for `purchase_invoice` in `review_receipt_evidence`) opens the document in Exact; that only works in a browser in which you are signed in to Exact. The AI cannot open the link. Subject and file name are free text and are included, because otherwise a document cannot be recognised; they can contain a name if someone put it there or if Exact composed the subject that way. If you do not want that, do not give a role permission for this function.
 
-## Openstaande leveranciersposten (`search_payables`, `list_payables`)
+## Outstanding supplier items (`search_payables`, `list_payables`)
 
-Bron: `read/financial/PayablesList`, de tegenhanger van `ReceivablesList` achter `list_receivables`. Volgens de documentatie van Exact ontstaat daar een regel bij een inkoopfactuur én wanneer er geld aan een leverancier is betaald, en de velden zijn de kolommen van het scherm. `cashflow/Payments` is niet gekozen: die bron bevat ook afgeletterde posten, heeft een omgekeerd teken en geen dagboektype.
+Source: `read/financial/PayablesList`, the counterpart of `ReceivablesList` behind `list_receivables`. According to Exact's documentation, a line is created there for a purchase invoice and also when money has been paid to a supplier, and the fields are the columns of the screen. `cashflow/Payments` was not chosen: that source also contains matched items, has an inverted sign and no journal type.
 
-- **Soort per regel** (`kind`), uit het type van het dagboek (`financial/Journals`) en het factuurnummer, nooit uit het teken of de omschrijving: `open_invoice` (inkoopdagboek), `unmatched_payment` (kas, bank of betaaldienst, zonder factuurnummer), `payment_with_invoice_number` (kas, bank of betaaldienst, met factuurnummer) en `other` (memoriaal of onbekend type; zie `kind_basis`).
-- **Bedrag** zoals Exact het in deze lijst geeft, als exacte decimaal met twee cijfers; er wordt niets omgedraaid. Totalen staan per valuta, met subtotalen per leverancier. Ze tellen alle opgehaalde regels, ook als `items` is ingekort (`max_items`, `items_truncated`).
-- **Filters:** `account_id` of `account_code` (één leverancier) en `only_overdue` (vervaldatum vóór vandaag). Ouderdom (`age_days`) is het aantal dagen sinds de datum van de post.
-- **Geen peildatum:** de lijst is de stand van nu. **Geen afletterstatus:** gebruik daarvoor `get_matching_details`.
-- **Volledigheid:** hoogstens 3.000 regels of 50 pagina's; daarboven `complete: false`. In het ergste geval 56 aanroepen (50 pagina's, 5 voor dagboeken, 1 voor de administratie).
-- De naam van de leverancier en de omschrijving staan alleen in `list_payables`, voor apps. `search_payables` vraagt ze niet bij Exact op.
+- **Kind per line** (`kind`), from the type of the journal (`financial/Journals`) and the invoice number, never from the sign or the description: `open_invoice` (purchase journal), `unmatched_payment` (cash, bank or payment service, without an invoice number), `payment_with_invoice_number` (cash, bank or payment service, with an invoice number) and `other` (general journal or unknown type; see `kind_basis`).
+- **Amount** as Exact returns it in this list, as an exact decimal with two digits; nothing is inverted. Totals are per currency, with subtotals per supplier. They count all fetched lines, also if `items` has been shortened (`max_items`, `items_truncated`).
+- **Filters:** `account_id` or `account_code` (one supplier) and `only_overdue` (due date before today). Age (`age_days`) is the number of days since the date of the item.
+- **No reference date:** the list is the current state. **No matching status:** use `get_matching_details` for that.
+- **Completeness:** at most 3,000 lines or 50 pages; above that `complete: false`. In the worst case 56 calls (50 pages, 5 for journals, 1 for the administration).
+- The name of the supplier and the description are only in `list_payables`, for apps. `search_payables` does not request them from Exact.
 
-**Tegen een echte administratie gecontroleerd (november 2026):** aantal, bedragen en teken komen overeen met het scherm in Exact; niet-afgeletterde betalingen staan in de lijst met een leeg factuurnummer en het bankdagboek (`unmatched_payment`). Niet gecontroleerd: of `Amount` bij een deels betaalde factuur het restant is, het bedrag bij een post in vreemde valuta, en bladeren over meer dan één pagina.
+**Checked against a real administration (November 2026):** number, amounts and sign match the screen in Exact; unmatched payments are in the list with an empty invoice number and the bank journal (`unmatched_payment`). Not checked: whether `Amount` is the remainder for a partly paid invoice, the amount of an item in foreign currency, and paging over more than one page.
 
-`get_matching_details` met `entry_number` zoekt de openstaande post van de boeking eerst in `cashflow/Payments` en `cashflow/Receivables`. Een bankboeking die nog niet is verwerkt staat daar niet in; dan komt de post uit `read/financial/PayablesList` of `ReceivablesList` (wat daar staat, staat open; het bedrag heeft het teken van die lijst, `open_amount_as_listed`). Zo krijgt een losse betaling aan een leverancier `open_not_linked_to_invoice`.
+`get_matching_details` with `entry_number` first looks for the outstanding item of the entry in `cashflow/Payments` and `cashflow/Receivables`. A bank entry that has not been processed yet is not in there; in that case the item comes from `read/financial/PayablesList` or `ReceivablesList` (what is there is outstanding; the amount has the sign of that list, `open_amount_as_listed`). That way a separate payment to a supplier gets `open_not_linked_to_invoice`.
 
-## Limieten
+## Limits
 
-Exact staat 60 aanroepen per minuut en 5.000 per dag per administratie toe. Een grootboekkaart over een heel jaar kan tientallen aanroepen kosten. Boven 60 per minuut wacht Tailr Core, hooguit 60 seconden per aanroep (`maxWaitSeconds`); daarna volgt `rate_limited`. Vraag dan een kortere periode.
+Exact allows 60 calls per minute and 5,000 per day per administration. A general ledger card over a whole year can cost dozens of calls. Above 60 per minute, Tailr Core waits, at most 60 seconds per call (`maxWaitSeconds`); after that you get `rate_limited`. In that case request a shorter period.
 
-## Bonnetjescontrole
+## Receipt check
 
-`review_receipt_evidence` bekijkt de uitgaande bankregels van 1–31 dagen (hoogstens 100) en zegt per regel of er een document met bijlage aan hangt. De functie stelt nooit vast dat een bon ontbreekt en kijkt niet in de bijlage zelf.
+`review_receipt_evidence` looks at the outgoing bank lines of 1–31 days (at most 100) and says per line whether a document with an attachment is linked to it. The function never concludes that a receipt is missing and does not look inside the attachment itself.
 
-**Twee paden, allebei expliciet** (`evidence_path` per regel):
+**Two paths, both explicit** (`evidence_path` per line):
 
-1. `bank_line_document`: het document van de bankregel zelf. Is dat de bankimport of het afschrift, dan telt het niet als bon.
-2. `purchase_invoice_document`, alleen als pad 1 geen bijlage opleverde: de regels van de bankboeking (TransactionLines op `EntryID`) → de tegenregel met hetzelfde `LineNumber` op de tegenrekening van de bankregel → het `InvoiceNumber` daarop → de inkoopboeking met dat nummer als `EntryNumber` (TransactionLines met Type 30 of 31) → het `Document` van die boeking, met bijlagen. De inkoopboeking komt uit TransactionLines en niet uit PurchaseEntries: dat pad is in een echte administratie nagelopen en het type sluit een boeking met hetzelfde nummer in een ander soort dagboek uit.
+1. `bank_line_document`: the document of the bank line itself. If that is the bank import or the statement, it does not count as a receipt.
+2. `purchase_invoice_document`, only if path 1 gave no attachment: the lines of the bank entry (TransactionLines on `EntryID`) → the counter line with the same `LineNumber` on the counter account of the bank line → the `InvoiceNumber` on it → the purchase entry with that number as `EntryNumber` (TransactionLines with Type 30 or 31) → the `Document` of that entry, with attachments. The purchase entry comes from TransactionLines and not from PurchaseEntries: that path has been verified in a real administration, and the type rules out an entry with the same number in another kind of journal.
 
-Er wordt nooit gekoppeld op bedrag, datum, omschrijving of OffsetID. Geen factuurnummer op de tegenregel, of niet precies één inkoopboeking met één document: de regel houdt haar categorie en krijgt een reden (bijv. `no_invoice_number_on_bank_entry_counter_line`, `multiple_purchase_entries_for_invoice_number`). Het pad laat zien tegen welke factuur de betaling is geboekt. Bedragen, deelbetalingen en afletterstatus worden niet gecontroleerd (`purchase_payment_linkage_verified` blijft `false`); gebruik daarvoor `get_matching_details`.
+Nothing is ever linked on amount, date, description or OffsetID. No invoice number on the counter line, or not exactly one purchase entry with one document: the line keeps its category and gets a reason (e.g. `no_invoice_number_on_bank_entry_counter_line`, `multiple_purchase_entries_for_invoice_number`). The path shows against which invoice the payment was booked. Amounts, partial payments and matching status are not checked (`purchase_payment_linkage_verified` stays `false`); use `get_matching_details` for that.
 
-**Betaald aan een leverancier, geen factuur gekoppeld.** Staat de betaling op de crediteurenrekening zonder factuurnummer, dan krijgt de regel ook de reden `supplier_payment_not_linked_to_invoice` (geteld in `supplier_payments_not_linked_to_invoice`). Dat zijn dezelfde posten als `unmatched_payment` in `search_payables`. De factuur moet mogelijk nog geboekt of afgeletterd worden; het is geen bewijs dat een bon ontbreekt.
+**Paid to a supplier, no invoice linked.** If the payment is on the creditors account without an invoice number, the line also gets the reason `supplier_payment_not_linked_to_invoice` (counted in `supplier_payments_not_linked_to_invoice`). Those are the same items as `unmatched_payment` in `search_payables`. The invoice may still have to be booked or matched; it is not proof that a receipt is missing.
 
-**Soort beweging** (`movement_kind`, met tellingen per soort in `movement_kinds`): `expense`, `transfer`, `private`, `payment_difference`, `clearing`, `bank_fee_or_interest`, `tax`, `payables_settlement` of `unknown`. Het komt van de tegenrekening van de bankregel: eerst het type grootboekrekening uit Exact (bijv. 22 crediteuren, 24 btw, 12 bank, 121 kosten), anders woorden in de naam (privé, betalingsverschil, kruispost en bankkosten hebben in Exact geen eigen type). `movement_kind_source` zegt welke van de twee het was. Het is een etiket om na te kijken, geen oordeel: kruisposten en overboekingen doorlopen dezelfde controle als elke andere regel.
+**Kind of movement** (`movement_kind`, with counts per kind in `movement_kinds`): `expense`, `transfer`, `private`, `payment_difference`, `clearing`, `bank_fee_or_interest`, `tax`, `payables_settlement` or `unknown`. It comes from the counter account of the bank line: first the type of general ledger account from Exact (e.g. 22 creditors, 24 VAT, 12 bank, 121 costs), otherwise words in the name (private, payment difference, clearing item and bank costs have no type of their own in Exact). `movement_kind_source` says which of the two it was. It is a label to check, not a judgement: clearing items and transfers go through the same check as any other line.
 
-**Aanroepen.** Documenten, bijlagen, boekingsregels en grootboekrekeningen gaan per tien in één verzoek. Een gewone maand kost enkele tientallen aanroepen; het ergste geval (100 bankregels, alles verschillend, elk verzoek tot de laatste pagina) is 155. Is een verzoek afgekapt of mislukt, dan geldt dat voor alle tien. Na een limietfout stopt de functie met opvragen: die regels krijgen de reden `rate_limited_evidence_not_checked` en de samenvatting telt ze in `query_failures.rate_limited_rows`. Dat zegt niets over ontbrekend bewijs; draai de controle later opnieuw of over een kortere periode.
+**Calls.** Documents, attachments, transaction lines and general ledger accounts go ten at a time in one request. An ordinary month costs a few dozen calls; the worst case (100 bank lines, all different, every request to the last page) is 155. If a request has been cut off or has failed, that applies to all ten. After a limit error the function stops requesting: those lines get the reason `rate_limited_evidence_not_checked` and the summary counts them in `query_failures.rate_limited_rows`. That says nothing about missing evidence; run the check again later or over a shorter period.
 
-## Bekende grenzen
+## Known limits
 
-- Afletteren op een grootboekkaart (bijv. kruisposten) zit niet in de REST API van Exact. Die regels krijgen `matching_status: unknown` en worden nooit geraden.
-- Getallen komen als JSON-getallen van Exact. Bedragen met meer dan 15 cijfers kunnen niet exact worden doorgegeven; voor gewone boekhoudbedragen is dat geen probleem.
-- De voorstel-functie voor facturen uit exact-mcp (lokaal, zonder iets in Exact te maken) zit hier nog niet in.
+- Matching on a general ledger card (e.g. clearing items) is not in Exact's REST API. Those lines get `matching_status: unknown` and are never guessed.
+- Numbers come from Exact as JSON numbers. Amounts with more than 15 digits cannot be passed on exactly; for ordinary bookkeeping amounts that is not a problem.
 
-## Verkoopfactuur klaarzetten
+## Preparing a sales invoice
 
-`create_sales_invoice_draft` zet één verkoopfactuur in Exact met status *open*: ingevoerd, niet verwerkt en niet verstuurd. Verwerken doe je daarna in Exact of met [`process_sales_invoice`](#verkoopfactuur-verwerken). Versturen doe je zelf in Exact, en daar kies je ook de layout (Exact kent geen layout op de factuur zelf, alleen bij printen of versturen).
+`create_sales_invoice_draft` puts one sales invoice in Exact with status *open*: entered, not processed and not sent. You then process it in Exact or with [`process_sales_invoice`](#processing-a-sales-invoice). You send it yourself in Exact, and that is also where you choose the layout (Exact has no layout on the invoice itself, only when printing or sending).
 
-- **Klant en datum:** relatiecode (`account_code`) of id, en de factuurdatum die jij opgeeft.
-- **Regels:** artikelcode, omschrijving, aantal en prijs per stuk excl. btw (`unit_price`), of een regeltotaal incl. btw (`amount_incl_vat`), bijvoorbeeld het bedrag van verkopen via een platform.
-- **Standaarden:** dagboek, betalingsconditie, valuta en de btw-code per artikel komen uit de laatste factuur van de klant; anders de btw-code van het artikel. Alles is te overschrijven.
-- **Omzetrekening:** het voorstel toont per regel de omzetrekening (`revenue_account`): de rekening die je met `gl_account_code` op de regel opgeeft, en anders de standaard op het artikel in Exact. Heeft het artikel zelf geen omzetrekening, dan gebruikt Exact die van de artikelgroep en staat er `null`. Een opgegeven code moet precies één, niet-geblokkeerde grootboekrekening opleveren; na het aanmaken controleert de functie of de regel daarop staat.
-- **Eerst een voorstel:** `preview_sales_invoice` rekent regels en totalen uit zonder iets te schrijven. De AI vat dat samen en maakt de factuur pas na jouw ja, met dezelfde invoer. Kijk het concept daarna na, in Exact of in de chat.
-- **Factuurdatum en vervaldatum:** volgens de API-documentatie van Exact is de factuurdatum bij het invoeren gelijk aan de invoerdatum (vandaag) en vul je hem in bij het afdrukken of verwerken. De datum uit het aanmaken neemt Exact dus niet over; de vervaldatum rekent Exact ook vanaf de invoerdatum uit. De functie probeert de datum daarna nog met één aanpassing te zetten (`invoice_date_fix`), maar reken daar niet op: staat `invoice_date_fix` op `failed`, verwerk de factuur dan in Exact, vul daar de factuurdatum in en kijk de vervaldatum na.
-- **Links naar Exact:** `get_sales_invoice` en `create_sales_invoice_draft` geven `invoice.exact_url` (de factuur in Exact) en `invoices_to_process_url` (Verkoop → Facturen → Afdrukken: alle ingevoerde, niet-verwerkte facturen); het voorstel geeft een link bij elke mogelijk dubbele factuur. Ze werken in een browser waarin je bij Exact bent ingelogd.
-- **Negatief totaal:** wordt geweigerd; maak dan een creditnota.
-- **Onbekende velden:** beide functies weigeren een veld dat ze niet kennen (bijvoorbeeld `dry_run` uit een oude toollijst) en maken dan niets aan.
-- **Controle:** de factuur wordt teruggelezen en vergeleken met het voorstel (`verified`, `mismatches`). Rekent Exact anders, dan meldt de functie dat; ze verwijdert niets, je kijkt de factuur na in Exact.
-- **Bevestigen in Tailr:** `create_sales_invoice_draft` is een schrijffunctie en vraagt standaard geen bevestiging in Tailr. Wil je dat wel, zet het dan aan onder *Toegang*.
-- **Dubbel:** heeft de klant al een niet-verwerkte factuur met hetzelfde totaal incl. btw, dezelfde referentie (`your_ref`) of dezelfde datum, dan weigert de functie, tenzij je uitdrukkelijk toch een factuur wilt (`allow_possible_duplicate`; de oude naam `allow_same_date` werkt nog). Zijn de eerdere facturen van de klant niet volledig te lezen (meer dan ongeveer 2.000), dan stopt de functie: maak de factuur dan in Exact. Alleen op datum vergelijken is niet genoeg: tot het verwerken staat een factuur in Exact op de invoerdatum. Het voorstel toont de mogelijke dubbele facturen al (`possible_duplicates`).
+- **Customer and date:** account code (`account_code`) or id, and the invoice date that you give.
+- **Lines:** item code, description, quantity and unit price excluding VAT (`unit_price`), or a line total including VAT (`amount_incl_vat`), for example the amount of sales through a platform.
+- **Defaults:** journal, payment condition, currency and the VAT code per item come from the customer's latest invoice; otherwise the VAT code of the item. Everything can be overridden.
+- **Revenue account:** the proposal shows the revenue account per line (`revenue_account`): the account you give on the line with `gl_account_code`, and otherwise the default on the item in Exact. If the item itself has no revenue account, Exact uses that of the item group and it says `null`. A given code must result in exactly one general ledger account that is not blocked; after creating, the function checks that the line is on it.
+- **First a proposal:** `preview_sales_invoice` calculates lines and totals without writing anything. The AI summarises it and only creates the invoice after your yes, with the same input. Then check the draft, in Exact or in the chat.
+- **Invoice date and due date:** according to Exact's API documentation, the invoice date when entering equals the entry date (today), and you fill it in when printing or processing. So Exact does not take over the date given when creating; Exact also calculates the due date from the entry date. The function then tries to set the date with one change (`invoice_date_fix`), but do not count on it: if `invoice_date_fix` is `failed`, process the invoice in Exact, fill in the invoice date there and check the due date.
+- **Links to Exact:** `get_sales_invoice` and `create_sales_invoice_draft` return `invoice.exact_url` (the invoice in Exact) and `invoices_to_process_url` (Verkoop → Facturen → Afdrukken, i.e. Sales → Invoices → Print: all entered, unprocessed invoices); the proposal gives a link for every possibly duplicate invoice. They work in a browser in which you are signed in to Exact.
+- **Negative total:** is refused; create a credit note instead.
+- **Unknown fields:** both functions refuse a field they do not know (for example `dry_run` from an old tool list) and then create nothing.
+- **Check:** the invoice is read back and compared with the proposal (`verified`, `mismatches`). If Exact calculates differently, the function reports that; it deletes nothing, you check the invoice in Exact.
+- **Confirming in Tailr:** `create_sales_invoice_draft` is a write function and by default asks for no confirmation in Tailr. If you do want that, turn it on under *Access*.
+- **Duplicate:** if the customer already has an unprocessed invoice with the same total including VAT, the same reference (`your_ref`) or the same date, the function refuses, unless you explicitly want an invoice anyway (`allow_possible_duplicate`; the old name `allow_same_date` still works). If the customer's earlier invoices cannot be read completely (more than about 2,000), the function stops: create the invoice in Exact instead. Comparing by date alone is not enough: until it is processed, an invoice in Exact has the entry date. The proposal already shows the possible duplicate invoices (`possible_duplicates`).
 
-Voorbeeld: een maandfactuur met een regel per week. `get_sales_invoice` met de relatiecode geeft de laatste factuur (regels zoals "Services Delivered 44", 13 uur à 44,50) en met `weeks_for_month: "2026-11"` de weken 45 t/m 49. Jij geeft de uren per week, de AI zet het voorstel klaar.
+Example: a monthly invoice with one line per week. `get_sales_invoice` with the account code returns the latest invoice (lines such as "Services Delivered 44", 13 hours at 44.50) and with `weeks_for_month: "2026-11"` the weeks 45 to 49. You give the hours per week, the AI prepares the proposal.
 
-## Verkoopfactuur verwerken
+## Processing a sales invoice
 
-`process_sales_invoice` verwerkt één klaargezette verkoopfactuur definitief. **Dat is niet terug te draaien:** een verwerkte factuur kan alleen met een creditnota terug. De functie mailt of verstuurt niets; dat doe je in Exact.
+`process_sales_invoice` definitively processes one prepared sales invoice. **This cannot be undone:** a processed invoice can only be reversed with a credit note. The function mails or sends nothing; you do that in Exact.
 
-- **Invoer:** `invoice_id` (het id van het concept) en wat je hebt gezien: `expected_account_code` (relatiecode), `expected_invoice_date`, `expected_lines` (elke regel: `item_code`, `description`, `quantity`, `amount_excl_vat`) en `expected_total_incl_vat`. Alles is verplicht en staat op de bevestigingskaart. De administratie komt uit de koppeling.
-- **Bevestigen:** de AI laat eerst het concept zien en vraagt om een uitdrukkelijk ja. Daarna bevestig je de aanroep zelf in Tailr Core (`confirmationRequired: "ai"`). Alleen een app die de beheerder voor precies deze functie op *Toestaan* zet, verwerkt direct; die app zorgt dan zelf voor de menselijke stap.
-- **Controle vooraf:** de factuur bestaat in deze administratie, is een gewone verkoopfactuur (soort 8020), staat open (status 20), heeft regels, het totaal is niet negatief, en klant, factuurdatum, alle regels en het totaal incl. btw kloppen met de invoer. Anders weigert de functie en is er niets geschreven.
-- **Factuurdatum:** die van het concept. Klopt die niet, verwerk de factuur dan in Exact.
-- **Controle achteraf:** status 50, een factuurnummer, en dezelfde klant, datum, regels en totalen. Het concept wordt vlak voor het verwerken gelezen; wijzigt iemand het precies daartussen, dan meldt deze controle het achteraf. Is het verwerken gelukt maar klopt er iets niet, dan geeft de functie geen fout maar een antwoord met `processed: true`, `verified: false` en het verschil in `mismatches`. Kan ze niet vaststellen dat de factuur verwerkt is, dan is `processed` `null`: de uitkomst is onzeker. Verwerk in beide gevallen niet opnieuw, maar kijk de factuur na in Exact.
-- **Fout tijdens het verwerken** (bijvoorbeeld een time-out): Tailr Core meldt dat de schrijfstap onzeker is en houdt dezelfde aanroep tegen tot een beheerder het heeft nagekeken.
-- **Alleen verkoopfacturen:** een creditnota gaat met [`process_sales_credit_note`](#creditnota-verwerken).
+- **Input:** `invoice_id` (the id of the draft) and what you have seen: `expected_account_code` (account code), `expected_invoice_date`, `expected_lines` (every line: `item_code`, `description`, `quantity`, `amount_excl_vat`) and `expected_total_incl_vat`. Everything is required and is on the confirmation card. The administration comes from the connection.
+- **Confirming:** the AI first shows the draft and asks for an explicit yes. After that you confirm the call yourself in Tailr Core (`confirmationRequired: "ai"`). Only an app that the administrator sets to *Allow* for exactly this function processes directly; that app then takes care of the human step itself.
+- **Check beforehand:** the invoice exists in this administration, is an ordinary sales invoice (type 8020), is open (status 20), has lines, the total is not negative, and customer, invoice date, all lines and the total including VAT match the input. Otherwise the function refuses and nothing has been written.
+- **Invoice date:** that of the draft. If it is not right, process the invoice in Exact.
+- **Check afterwards:** status 50, an invoice number, and the same customer, date, lines and totals. The draft is read just before processing; if someone changes it exactly in between, this check reports it afterwards. If processing succeeded but something does not match, the function returns no error but a response with `processed: true`, `verified: false` and the difference in `mismatches`. If it cannot establish that the invoice has been processed, `processed` is `null`: the outcome is uncertain. In both cases do not process again, but check the invoice in Exact.
+- **Error during processing** (for example a timeout): Tailr Core reports that the write step is uncertain and holds back the same call until an administrator has checked it.
+- **Only sales invoices:** a credit note goes with [`process_sales_credit_note`](#processing-a-credit-note).
 
-## Creditnota klaarzetten
+## Preparing a credit note
 
-`create_sales_credit_note_draft` zet één creditnota in Exact bij een **verwerkte** verkoopfactuur, met status *open*: niet verwerkt en niet verstuurd. Volgens de API-documentatie van Exact is een creditnota een verkoopfactuur met soort 8021 (*Sales credit note*); er is geen veld dat naar de oorspronkelijke factuur wijst.
+`create_sales_credit_note_draft` puts one credit note in Exact for a **processed** sales invoice, with status *open*: not processed and not sent. According to Exact's API documentation, a credit note is a sales invoice with type 8021 (*Sales credit note*); there is no field that points to the original invoice.
 
-- **Regels uit de factuur:** je kiest regels van de factuur (`lines: [{line_number, quantity?}]`, regelnummers zoals `get_sales_invoice` ze geeft) of de hele factuur (`whole_invoice: true`). Artikel, nettoprijs, btw-code en grootboekrekening komen van de factuurregel, met een negatief aantal, zoals Exact een creditnota zelf toont. Een hele regel krijgt precies de bedragen en btw van de factuurregel; een deel van een regel rekent met de nettoprijs.
-- **Nooit meer dan gefactureerd:** eerdere creditnota's bij dezelfde factuur tellen mee. Die herkent de functie aan *Opmerkingen* ("Credit bij factuur <nummer>", dat zet ze zelf), aan het factuurnummer in de omschrijving, of aan dezelfde referentie als de factuur (zoals het bestelnummer bij webshopfacturen). Noemt *Opmerkingen* precies een andere factuur, dan telt dezelfde referentie niet. Directe creditnota's (soort 8024) tellen ook mee. Per artikel kan niet meer worden gecrediteerd dan er nog over is, in aantal én in bedrag, en samen nooit meer dan het totaal van de factuur (`earlier_credit_notes`). Zijn de eerdere creditnota's van de klant niet volledig te lezen, dan stopt de functie. Zetten twee mensen op hetzelfde moment een creditnota klaar, dan zien ze elkaars concept niet; kijk dat na vóór het verwerken.
-- **Kop van de factuur:** klant, dagboek, betalingsconditie, valuta, omschrijving en referentie komen van de factuur; omschrijving en referentie zijn te overschrijven.
-- **Weigert:** een factuur die nog niet verwerkt is (pas die dan zelf aan), een factuur met een korting of toeslag buiten de regels, en regels zonder artikel. Die maak je in Exact.
-- **Webshop:** bedragen komen uit Exact, niet uit de webshop. WooCommerce rekent met meer decimalen; de creditnota sluit aan op de factuur en kan een cent afwijken van de terugbetaling. Wat er is terugbetaald, staat in de webshop.
-- **Datum, dubbel, controle en links:** als bij facturen. Een niet-verwerkte creditnota bij dezelfde factuur of met hetzelfde totaal geeft `possible_duplicate`. De functie leest terug (`verified`, `mismatches`), verwijdert niets, en geeft `credit_note.exact_url` en `invoices_to_process_url`. Verwerken doe je in Exact of met [`process_sales_credit_note`](#creditnota-verwerken); versturen en afletteren doe je in Exact.
+- **Lines from the invoice:** you choose lines of the invoice (`lines: [{line_number, quantity?}]`, line numbers as `get_sales_invoice` returns them) or the whole invoice (`whole_invoice: true`). Item, net price, VAT code and general ledger account come from the invoice line, with a negative quantity, as Exact itself shows a credit note. A whole line gets exactly the amounts and VAT of the invoice line; part of a line is calculated with the net price.
+- **Never more than invoiced:** earlier credit notes for the same invoice count too. The function recognises them by the remarks (*Opmerkingen*: "Credit bij factuur <number>", which it adds itself), by the invoice number in the description, or by the same reference as the invoice (such as the order number for shop invoices). If the remarks name exactly one other invoice, the same reference does not count. Direct credit notes (type 8024) count too. Per item, no more can be credited than what is left, in quantity and in amount, and together never more than the total of the invoice (`earlier_credit_notes`). If the customer's earlier credit notes cannot be read completely, the function stops. If two people prepare a credit note at the same moment, they do not see each other's draft; check that before processing.
+- **Header of the invoice:** customer, journal, payment condition, currency, description and reference come from the invoice; description and reference can be overridden.
+- **Refuses:** an invoice that has not been processed yet (change that one instead), an invoice with a discount or charge outside the lines, and lines without an item. Create those in Exact.
+- **Shop:** amounts come from Exact, not from the shop. WooCommerce calculates with more decimals; the credit note matches the invoice and can differ from the refund by a cent. What has been refunded is in the shop.
+- **Date, duplicate, check and links:** as with invoices. An unprocessed credit note for the same invoice or with the same total gives `possible_duplicate`. The function reads back (`verified`, `mismatches`), deletes nothing, and returns `credit_note.exact_url` and `invoices_to_process_url`. You process it in Exact or with [`process_sales_credit_note`](#processing-a-credit-note); sending and matching are done in Exact.
 
-## Creditnota verwerken
+## Processing a credit note
 
-`process_sales_credit_note` verwerkt één klaargezette creditnota (soort 8021) definitief, voor een hele factuur of een deel ervan. **Dat is niet terug te draaien.** Invoer, bevestiging, controle achteraf en een onzekere uitkomst werken als bij [`process_sales_invoice`](#verkoopfactuur-verwerken). Aantallen en bedragen zijn negatief, zoals in het concept. Extra:
+`process_sales_credit_note` definitively processes one prepared credit note (type 8021), for a whole invoice or part of it. **This cannot be undone.** Input, confirmation, the check afterwards and an uncertain outcome work as with [`process_sales_invoice`](#processing-a-sales-invoice). Quantities and amounts are negative, as in the draft. In addition:
 
-- **Welke factuur:** `expected_credits_invoice_number` is het nummer van de factuur die je crediteert. *Opmerkingen* van het concept moet "Credit bij factuur <nummer>" zijn; dat zet `create_sales_credit_note_draft`. Een creditnota zonder die tekst verwerk je in Exact. Klant en valuta moeten gelijk zijn aan die van de factuur.
-- **Nooit meer dan gefactureerd:** vlak voor het verwerken gelden dezelfde grenzen op aantal en bedrag als bij het klaarzetten, nu met de regels zoals ze in het concept staan. Alle andere creditnota's bij die factuur tellen mee, ook als die nog niet verwerkt zijn. Een korting buiten de regels van de creditnota wordt geweigerd.
-- **Datum:** die van het concept. Stond `invoice_date_fix` op `failed`, verwerk de creditnota dan in Exact met de juiste datum.
-- **Niet:** mailen, versturen of afletteren. Dat doe je in Exact.
+- **Which invoice:** `expected_credits_invoice_number` is the number of the invoice you are crediting. The remarks (*Opmerkingen*) of the draft must be "Credit bij factuur <number>"; `create_sales_credit_note_draft` adds that. You process a credit note without that text in Exact. Customer and currency must be the same as those of the invoice.
+- **Never more than invoiced:** just before processing, the same limits on quantity and amount apply as when preparing, now with the lines as they are in the draft. All other credit notes for that invoice count, also if they have not been processed yet. A discount outside the lines of the credit note is refused.
+- **Date:** that of the draft. If `invoice_date_fix` was `failed`, process the credit note in Exact with the right date.
+- **Not:** mailing, sending or matching. You do that in Exact.
 
-## Winkelklant aanmaken (alleen voor een app)
+## Creating a shop customer (only for an app)
 
-`shop_ensure_customer` zoekt vlak voor het aanmaken op e-mailadres. Exact weigert een tweede klant met hetzelfde e-mailadres niet, dus twee aanroepen op precies hetzelfde moment kunnen er allebei een maken. De functie leest daarna terug: wie als laatste terugleest, ziet er twee en krijgt een fout. De andere aanroep kan dan al gelukt zijn. Voeg de klanten dan samen in Exact. Voorkomen kan de app: laat aanroepen voor hetzelfde e-mailadres na elkaar lopen, of geef ze dezelfde `_tailr_operation`. Bij `shop_ensure_item` speelt dit niet als Exact de artikelcode uniek houdt.
+`shop_ensure_customer` searches by email address just before creating. Exact does not refuse a second customer with the same email address, so two calls at exactly the same moment can both create one. The function then reads back: whoever reads back last sees two and gets an error. The other call may have succeeded by then. In that case merge the customers in Exact. The app can prevent this: run calls for the same email address one after another, or give them the same `_tailr_operation`. For `shop_ensure_item` this does not apply if Exact keeps the item code unique.
 
-## Creditfactuur van een webwinkel (alleen voor een app)
+## Credit invoice of a shop (only for an app)
 
-Een app crediteert hiermee een **hele** factuur die ze zelf met `shop_invoice_draft` en `shop_invoice_process` heeft geboekt, bijvoorbeeld bij een geannuleerde bestelling. De AI ziet deze functies niet.
+An app uses this to credit a **whole** invoice that it booked itself with `shop_invoice_draft` and `shop_invoice_process`, for example for a cancelled order. The AI does not see these functions.
 
-| Functie | Wat ze doet |
+| Function | What it does |
 |---|---|
-| `shop_credit_draft` (schrijven) | Maakt het concept: soort 8021, dezelfde klant, dagboek en betalingsconditie, en elke factuurregel met tegengesteld aantal en tegengestelde btw. Ook kortings- en afrondingsregels zonder artikel gaan mee. De referentie is het bestelnummer; omschrijving en opmerkingen noemen het factuurnummer |
-| `shop_credit_process` (schrijven) | Verwerkt dat concept definitief, zonder mail, postbus of Peppol |
-| `shop_credit_pdf` (lezen) | Haalt de gekoppelde PDF van de verwerkte creditfactuur op |
+| `shop_credit_draft` (write) | Creates the draft: type 8021, the same customer, journal and payment condition, and every invoice line with the opposite quantity and opposite VAT. Discount and rounding lines without an item are included too. The reference is the order number; description and remarks state the invoice number |
+| `shop_credit_process` (write) | Definitively processes that draft, without mail, mailbox or Peppol |
+| `shop_credit_pdf` (read) | Fetches the linked PDF of the processed credit invoice |
 
-- **Weigert vóór het schrijven**, met de naam van het afgekeurde veld: de factuur is niet verwerkt of wijkt af in klant, referentie, nummer, totaal of btw; de regels tellen niet op tot de factuur; de creditdatum ligt vóór de factuurdatum; of er staat al iets anders onder dit bestelnummer, of een creditnota die naar deze factuur verwijst. Een restbedrag crediteren doen deze functies nooit.
-- **Na het schrijven geen fout meer.** `verified` is `true`, `false` (zie `mismatches`) of `null` (niet teruggelezen). `processed` is `true` of `null`. Is er iets anders dan `true`, boek dan niet opnieuw maar kijk in Exact. Een fout op het schrijven zelf meldt Tailr Core als onzekere schrijfstap.
-- **Zonder document** is `document_id` `null`: de creditfactuur kan dan wel verwerkt zijn.
-- `shop_invoice_pdf` blijft werken nadat de factuur is gecrediteerd: een creditnota onder hetzelfde bestelnummer telt niet als tweede factuur.
+- **Refuses before writing**, with the name of the rejected field: the invoice has not been processed or differs in customer, reference, number, total or VAT; the lines do not add up to the invoice; the credit date is before the invoice date; or there already is something else under this order number, or a credit note that refers to this invoice. These functions never credit a remaining amount.
+- **No more errors after writing.** `verified` is `true`, `false` (see `mismatches`) or `null` (not read back). `processed` is `true` or `null`. If something is not `true`, do not book again but look in Exact. Tailr Core reports an error on the write itself as an uncertain write step.
+- **Without a document**, `document_id` is `null`: the credit invoice may still have been processed.
+- `shop_invoice_pdf` keeps working after the invoice has been credited: a credit note under the same order number does not count as a second invoice.

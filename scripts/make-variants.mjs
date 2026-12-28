@@ -9,7 +9,7 @@
  *
  * Bron:  connectors/<id>/connector.json (een map) of connectors/<id>.json (een los bestand).
  * Doel:  connectors/<variant-id>/ als de hoofdconnector een map is (connector.json, README.md,
- *        en context.md en tools/ gekopieerd), anders connectors/<variant-id>.json.
+ *        README.nl.md, en context.md en tools/ gekopieerd), anders connectors/<variant-id>.json.
  *        Een losse JSON kan niet naar tools/*.ts verwijzen ("file" werkt alleen in een map),
  *        daarom wordt de variant van een mapconnector ook een map.
  *
@@ -92,17 +92,31 @@ const googleClientStep = {
   copy: { en: { "Authorized redirect URI": "{{redirectUri}}" }, nl: { "Geautoriseerde omleidings-URI": "{{redirectUri}}" } },
 };
 
-/** README van een Google-variant: korte verwijzing naar de hoofdconnector. */
-const googleSigninReadme = (main) => `# ${main.name}: inloggen met je eigen Google-account
+/** README's van een Google-variant, per taal: korte verwijzing naar de hoofdconnector. */
+const googleSigninReadme = {
+  en: (main, id) => `# ${main.name}: sign in with your own Google account
 
-Dit is een variant van [${main.name}](../${main.id}/README.md) met precies dezelfde functies. Het verschil zit alleen in het inloggen: in plaats van een serviceaccount maak je in Google Cloud Console een OAuth-client, en log je één keer in met een Google-account dat de property kan zien. Kies deze route als je geen beheerder van de property bent.
+[Nederlands](https://github.com/tailr-nl/tailr-catalog/blob/main/connectors/${id}/README.nl.md)
 
-Dit bestand en \`connector.json\`, \`context.md\` en \`tools/\` in deze map worden gemaakt met \`node scripts/make-variants.mjs ${main.id}\`. Pas ze niet met de hand aan: wijzig de hoofdconnector en draai het script opnieuw (zie \`CONTRIBUTING.md\`).
+This is a variant of [${main.name}](../${main.id}/README.md) with exactly the same functions. The only difference is how you sign in: instead of a service account, you create an OAuth client in Google Cloud Console and sign in once with a Google account that can see the property. Choose this route if you are not an administrator of the property.
+
+This file, \`README.nl.md\`, \`connector.json\`, \`context.md\` and \`tools/\` in this folder are made with \`node scripts/make-variants.mjs ${main.id}\`. Do not change them by hand: change the main connector and run the script again (see \`CONTRIBUTING.md\`).
+
+Scope: \`${(main.auth?.scopes ?? []).join(" ")}\`. If you want to stop the sign-in, remove the access in your Google account (*Security → Third-party apps*).
+
+For the functions, personal data and quota, see the [README of ${main.name}](../${main.id}/README.md).
+`,
+  nl: (main) => `# ${main.name}: inloggen met je eigen Google-account
+
+Dit is een variant van [${main.name}](../${main.id}/README.nl.md) met precies dezelfde functies. Het verschil zit alleen in het inloggen: in plaats van een serviceaccount maak je in Google Cloud Console een OAuth-client, en log je één keer in met een Google-account dat de property kan zien. Kies deze route als je geen beheerder van de property bent.
+
+Dit bestand, \`README.md\`, \`connector.json\`, \`context.md\` en \`tools/\` in deze map worden gemaakt met \`node scripts/make-variants.mjs ${main.id}\`. Pas ze niet met de hand aan: wijzig de hoofdconnector en draai het script opnieuw (zie \`CONTRIBUTING.md\`).
 
 Scope: \`${(main.auth?.scopes ?? []).join(" ")}\`. Wil je de login stoppen, trek dan de toegang in bij je Google-account (*Beveiliging → Apps van derden*).
 
-Uitleg over de functies, persoonsgegevens en quota: zie de [README van ${main.name}](../${main.id}/README.md).
-`;
+Uitleg over de functies, persoonsgegevens en quota: zie de [README van ${main.name}](../${main.id}/README.nl.md).
+`,
+};
 
 /**
  * Per hoofdconnector: welke variant(en) en wat daarin anders is.
@@ -354,10 +368,12 @@ function variantFiles(mainId, config) {
   if (!isFolder) return { folder: false, main, files: { [`${config.id}.json`]: `${JSON.stringify(variant, null, 2)}\n` } };
   const files = { "connector.json": `${JSON.stringify(variant, null, 2)}\n` };
   for (const rel of listFiles(folder)) {
-    if (rel === "connector.json" || rel === "README.md") continue;
-    files[rel] = readFileSync(join(folder, rel), "utf8");
+    if (rel !== "connector.json") files[rel] = readFileSync(join(folder, rel), "utf8");
   }
-  files["README.md"] = config.readme ? config.readme(main) : readFileSync(join(folder, "README.md"), "utf8");
+  if (config.readme) {
+    files["README.md"] = config.readme.en(main, config.id);
+    files["README.nl.md"] = config.readme.nl(main, config.id);
+  }
   return { folder: true, main, files };
 }
 

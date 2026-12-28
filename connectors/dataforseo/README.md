@@ -1,75 +1,77 @@
 # DataForSEO
 
-Zoekvolumes per maand, zoekwoordsuggesties, de resultaten van Google per land en zoekwoorden waarop een concurrent gevonden wordt. Gebaseerd op de openbare [DataForSEO API v3](https://docs.dataforseo.com/v3/); alle beschrijvingen zijn eigen tekst.
+[Nederlands](https://github.com/tailr-nl/tailr-catalog/blob/main/connectors/dataforseo/README.nl.md)
 
-**Deze connector geeft geld uit.** Elke opvraging behalve `get_account`, `list_locations` en de `collect_`-functies wordt van het tegoed bij DataForSEO afgeschreven. Er is geen abonnement.
+Search volumes per month, keyword suggestions, Google's results per country and keywords a competitor ranks for. Based on the public [DataForSEO API v3](https://docs.dataforseo.com/v3/); all descriptions are our own text.
 
-## Wat je moet aanmaken
+**This connector spends money.** Every request except `get_account`, `list_locations` and the `collect_` functions is charged to the balance at DataForSEO. There is no subscription.
 
-1. Een account bij [DataForSEO](https://app.dataforseo.com/register), met bevestigd e-mailadres.
-2. Op [API Access](https://app.dataforseo.com/api-access): de **API-login** en het **API-wachtwoord**. Dat is een ander wachtwoord dan dat van het account.
-3. Op [API Settings](https://app.dataforseo.com/api-settings): een laag maximumbedrag per dag. Dat is een extra rem bij DataForSEO zelf.
-4. In Tailr Core: voeg de koppeling **DataForSEO** toe en vul login en wachtwoord in. De login is een gewone, zichtbare instelling, zodat je een verkeerde login ziet; alleen het wachtwoord is geheim. `get_account` test de verbinding en is gratis.
+## What you need to create
 
-**Testomgeving.** Met *Omgeving* op *Testomgeving* gaan verzoeken naar `sandbox.dataforseo.com`. Dat is gratis en geeft verzonnen gegevens in dezelfde vorm. Elk antwoord vermeldt `environment`: `live` of `sandbox`.
+1. An account at [DataForSEO](https://app.dataforseo.com/register), with a confirmed email address.
+2. On [API Access](https://app.dataforseo.com/api-access): the **API login** and the **API password**. That is a different password from the one of the account.
+3. On [API Settings](https://app.dataforseo.com/api-settings): a low maximum amount per day. That is an extra brake at DataForSEO itself.
+4. In Tailr Core: add the connection **DataForSEO** and enter the login and password. The login is an ordinary, visible setting, so you can spot a wrong login; only the password is secret. `get_account` tests the connection and is free.
 
-## Functies
+**Test environment.** With *Environment* set to the test environment, requests go to `sandbox.dataforseo.com`. That is free and returns made-up data in the same form. Every response states `environment`: `live` or `sandbox`.
 
-| Functie | Niveau | Kosten | Wat |
+## Functions
+
+| Function | Level | Cost | What |
 | --- | --- | --- | --- |
-| `get_account` (code) | read | gratis | Saldo en de prijs per soort opvraging voor dit account. De login gaat niet mee terug. |
-| `list_locations` | read | gratis | Landen en talen met hun codes. |
-| `get_search_volume` (code) | write | per opvraging | Zoekvolume per maand uit Google Ads voor 1 tot 1000 zoekwoorden, tot 47 maanden terug. |
-| `get_top_results` (code) | write | per 10 resultaten | De gewone resultaten van Google voor één zoekwoord, met positie, domein, pagina en titel. |
-| `request_search_volume` (code) | write | per opvraging | Plaatst een taak voor het zoekvolume van 1 tot 1000 zoekwoorden (Standard). |
-| `collect_search_volume` (code) | read | gratis | Haalt die taak op, in de vorm van `get_search_volume`. |
-| `request_top_results` (code) | write | per zoekwoord en per 10 resultaten | Plaatst taken voor 1 tot 100 zoekwoorden in één verzoek (Standard). |
-| `collect_top_results` (code) | read | gratis | Haalt één taak op, in de vorm van `get_top_results`. |
-| `get_keyword_suggestions` (code) | write | per opvraging en per resultaat | Zoekwoorden waar een woord in voorkomt, meest gezocht eerst. |
-| `get_competitor_keywords` (code) | write | per opvraging en per resultaat | Zoekwoorden waarop een concurrent gevonden wordt en het eigen domein niet. |
+| `get_account` (code) | read | free | Balance and the price per kind of request for this account. The login is not returned. |
+| `list_locations` | read | free | Countries and languages with their codes. |
+| `get_search_volume` (code) | write | per request | Search volume per month from Google Ads for 1 to 1000 keywords, up to 47 months back. |
+| `get_top_results` (code) | write | per 10 results | Google's ordinary results for one keyword, with position, domain, page and title. |
+| `request_search_volume` (code) | write | per request | Places one task for the search volume of 1 to 1000 keywords (Standard). |
+| `collect_search_volume` (code) | read | free | Collects that task, in the form of `get_search_volume`. |
+| `request_top_results` (code) | write | per keyword and per 10 results | Places tasks for 1 to 100 keywords in one request (Standard). |
+| `collect_top_results` (code) | read | free | Collects one task, in the form of `get_top_results`. |
+| `get_keyword_suggestions` (code) | write | per request and per result | Keywords that contain a word, most searched first. |
+| `get_competitor_keywords` (code) | write | per request and per result | Keywords a competitor ranks for and your own domain does not. |
 
-De betaalde functies wijzigen niets, maar staan op **write** omdat ze geld kosten: zo worden ze nooit automatisch herhaald of uit een cache gehaald. Een aanroep van de AI vraagt altijd bevestiging (`confirmationRequired: "ai"`). Een app die de beheerder uitdrukkelijk op Toestaan zet, vraagt direct op; die app bewaakt dan zelf het budget.
+The paid functions change nothing, but are at **write** because they cost money: that way they are never repeated automatically or served from a cache. A call by the AI always asks for confirmation (`confirmationRequired: "ai"`). An app that the administrator explicitly sets to Allow makes the request directly; that app then guards the budget itself.
 
-Richtprijzen in USD, gelezen op 19 december 2026 op [dataforseo.com/pricing](https://dataforseo.com/pricing): zoekvolume 0,09 per opvraging, Google-resultaten 0,002 per 10 resultaten, suggesties en concurrenten 0,012 per opvraging plus 0,00012 per resultaat. `get_account` geeft de prijzen van het eigen account; een prijs die DataForSEO niet (in de verwachte vorm) noemt is `null`. De prijzen voor Standard komen uit `serp.task_post` en `keywords_data.google_ads.search_volume.task_post` van `/appendix/user_data`.
+Indicative prices in USD, read on 19 December 2026 at [dataforseo.com/pricing](https://dataforseo.com/pricing): search volume 0.09 per request, Google results 0.002 per 10 results, suggestions and competitors 0.012 per request plus 0.00012 per result. `get_account` returns the prices of your own account. A price that DataForSEO does not give (in the expected form) is `null`. The Standard prices come from `serp.task_post` and `keywords_data.google_ads.search_volume.task_post` of `/appendix/user_data`.
 
-## Live of Standard
+## Live or Standard
 
-- **Live** (`get_search_volume`, `get_top_results`): meteen antwoord. Voor een losse vraag waar iemand op wacht.
-- **Standard** (`request_…`, later `collect_…`): goedkoper, maar het resultaat is er niet meteen. Voor grotere of terugkerende metingen zonder haast, zoals een wekelijkse positiemeting. Plaatsen wordt betaald; ophalen is gratis en kan 30 dagen lang, zo vaak als nodig. De aanroeper bewaart de `task_id`'s zelf.
+- **Live** (`get_search_volume`, `get_top_results`): an immediate answer. For a single question that someone is waiting for.
+- **Standard** (`request_…`, later `collect_…`): cheaper, but the result is not there right away. For larger or recurring measurements without haste, such as a weekly position check. Placing is paid; collecting is free and possible for 30 days, as often as needed. The caller stores the `task_id`s itself.
 
-Richtprijzen in USD, [dataforseo.com](https://dataforseo.com/pricing), 28 december 2026:
+Indicative prices in USD, [dataforseo.com](https://dataforseo.com/pricing), 28 December 2026:
 
-| Wat | Live | Standard |
+| What | Live | Standard |
 | --- | --- | --- |
-| Google-resultaten, per 10 resultaten | 0,002 | 0,0006 (`normal`), 0,0012 (`high`) |
-| Zoekvolume, per opvraging of taak (tot 1000 woorden) | 0,09 | 0,06 |
+| Google results, per 10 results | 0.002 | 0.0006 (`normal`), 0.0012 (`high`) |
+| Search volume, per request or task (up to 1000 keywords) | 0.09 | 0.06 |
 
-`request_top_results` laat bij `normal` de omleidingen van Google oplossen (`resolve_goto_urls`), bij `high` niet. Een taak die nog niet klaar is geeft `status: "pending"` (DataForSEO 40601 of 40602). Plaats hem dan niet opnieuw. Een verlopen of onbekende taak is `failed` met code 40403 of 40401. Na een time-out bij het plaatsen is niet te zien of er taken zijn aangemaakt en betaald; plaats niet zomaar opnieuw.
+With `normal`, `request_top_results` has Google's redirects resolved (`resolve_goto_urls`); with `high` it does not. A task that is not ready yet returns `status: "pending"` (DataForSEO 40601 or 40602). Do not place it again. An expired or unknown task is `failed` with code 40403 or 40401. After a timeout while placing, you cannot see whether tasks were created and paid for; do not simply place them again.
 
-Bij het plaatsen heeft niet het antwoord als geheel een `status`, maar elk item: `created` (met `task_id`) of `failed` (met `error`). Een dubbel zoekwoord in `request_top_results` wordt dubbel geplaatst en betaald.
+When placing, it is not the response as a whole that has a `status`, but each item: `created` (with `task_id`) or `failed` (with `error`). A duplicate keyword in `request_top_results` is placed and paid for twice.
 
-## Antwoorden
+## Responses
 
-Elk antwoord van een betaalde Live-opvraging en van `collect_…` heeft `status`:
+Every response of a paid Live request and of `collect_…` has `status`:
 
-- `ok`: gelukt; `partial`: de bron gaf maar een deel; `no_results`: de bron kent geen resultaten;
-- `failed`: de bron kon de opdracht niet uitvoeren, met `error.code` en `error.message`. Een fout bij het inloggen of een storing geeft een gewone foutmelding van Tailr Core. Weigert DataForSEO met HTTP 402 (tegoed te laag), dan staat dat in de melding.
+- `ok`: succeeded; `partial`: the source returned only a part; `no_results`: the source knows no results;
+- `failed`: the source could not carry out the task, with `error.code` and `error.message`. A sign-in error or an outage gives an ordinary Tailr Core error. If DataForSEO refuses with HTTP 402 (balance too low), the message says so.
 
-`cost_usd` zijn de kosten die DataForSEO noemt, zonder btw. `null` betekent onbekend, niet nul. Na een time-out is niet te zien of er is afgeschreven; kijk dan in het [gebruiksoverzicht](https://app.dataforseo.com/) van DataForSEO.
+`cost_usd` is the cost that DataForSEO reports, excluding VAT. `null` means unknown, not zero. After a timeout you cannot see whether you were charged; check the [usage overview](https://app.dataforseo.com/) at DataForSEO.
 
-Een zoekwoord zonder cijfer krijgt `volume: null`. Ook dat is iets anders dan 0.
+A keyword without a figure gets `volume: null`. That too is different from 0.
 
-**Omleidingen van Google.** Sinds eind augustus 2026 zet Google in de resultaten omleidingen (`https://google.com/goto?url=…`) in plaats van het echte adres. DataForSEO geeft die zonder extra optie door met `domain: "google.com"`. `get_top_results` herkent zo'n resultaat (host `google.com` of `www.google.com`, pad `/goto`) en geeft dan `domain: null` en `unresolved_redirect: true`. De `url` blijft het goto-adres, zodat de aanroeper hem zelf kan volgen. Onbekend is `null`, nooit `google.com`. Echte resultaten veranderen niet.
+**Google redirects.** Since the end of August 2026, Google puts redirects (`https://google.com/goto?url=…`) in the results instead of the real address. Without an extra option, DataForSEO passes them on with `domain: "google.com"`. `get_top_results` recognises such a result (host `google.com` or `www.google.com`, path `/goto`) and then returns `domain: null` and `unresolved_redirect: true`. The `url` stays the goto address, so the caller can follow it. Unknown is `null`, never `google.com`. Real results do not change.
 
-De connector stuurt `resolve_goto_urls` bewust niet mee. Die optie van DataForSEO is gratis, maar maakt een opvraging tot 40 seconden langer, tot 260 seconden in totaal ([uitleg](https://dataforseo.com/help-center/how-to-resolve-google-goto-urls-with-dataforseo), [parameters](https://docs.dataforseo.com/v3/serp/google/organic/live/regular/)). De tijdslimiet van deze functie is 125 seconden. Na een time-out is de opvraging misschien al betaald en is het antwoord weg; een onopgelost adres is minder erg.
+The connector deliberately does not send `resolve_goto_urls`. That DataForSEO option is free, but makes a request up to 40 seconds longer, up to 260 seconds in total ([explanation](https://dataforseo.com/help-center/how-to-resolve-google-goto-urls-with-dataforseo), [parameters](https://docs.dataforseo.com/v3/serp/google/organic/live/regular/)). The time limit of this function is 125 seconds. After a timeout, the request may already have been paid for while the response is lost; an unresolved address is less bad.
 
-## Limieten
+## Limits
 
-Zoekvolume uit Google Ads Live mag bij DataForSEO 12 keer per minuut per account. Tailr Core kent alleen een limiet voor de hele connector, dus 12 per minuut geldt ook voor de andere functies: 100 taken ophalen duurt daardoor minstens 8 minuten. Per aanroep gaat er precies één verzoek naar DataForSEO. Zoekoperatoren zoals `site:` worden geweigerd, ook na een aanhalingsteken, haakje of minteken (dus ook `"site:`; een gewoon woord met een dubbele punt, zoals `website:`, mag), omdat DataForSEO daar een hogere prijs voor rekent. `resolve_poisoned_results` staat bewust uit, bij Live en Standard: die optie kost een extra pagina. Een `task_id` moet de vorm van een DataForSEO-id (UUID) hebben voor hij in het adres komt.
+DataForSEO allows Google Ads Live search volume 12 times per minute per account. Tailr Core only has a limit for the whole connector, so 12 per minute also applies to the other functions: collecting 100 tasks therefore takes at least 8 minutes. Each call sends exactly one request to DataForSEO. Search operators such as `site:` are refused, also after a quotation mark, bracket or minus sign (so also `"site:`; an ordinary word with a colon, such as `website:`, is allowed), because DataForSEO charges a higher price for them. `resolve_poisoned_results` is deliberately off, for Live and Standard: that option costs an extra page. A `task_id` must have the form of a DataForSEO id (UUID) before it goes into the address.
 
-## Wat de code mag (manifest)
+## What the code may do (manifest)
 
-- **Hosts:** `api.dataforseo.com` en `sandbox.dataforseo.com`.
+- **Hosts:** `api.dataforseo.com` and `sandbox.dataforseo.com`.
 - `list_locations`: `GET /dataforseo_labs/locations_and_languages`.
 - `get_account`: `GET /appendix/user_data`.
 - `get_search_volume`: `POST /keywords_data/google_ads/search_volume/live`.
@@ -80,12 +82,12 @@ Zoekvolume uit Google Ads Live mag bij DataForSEO 12 keer per minuut per account
 - `collect_top_results`: `GET /serp/google/organic/task_get/regular/*`.
 - `get_keyword_suggestions`: `POST /dataforseo_labs/google/keyword_suggestions/live`.
 - `get_competitor_keywords`: `POST /dataforseo_labs/google/domain_intersection/live`.
-- De code krijgt het wachtwoord niet: Tailr Core logt in. De login is een gewone instelling en dus leesbaar voor de code, maar wordt niet gebruikt of teruggegeven.
+- The code does not get the password: Tailr Core signs in. The login is an ordinary setting and therefore readable for the code, but it is not used or returned.
 
-## Persoonsgegevens
+## Personal data
 
-De connector geeft zoekcijfers, webadressen en paginatitels. `get_account` laat de accountnaam weg. Daarom zijn er geen `privacy`-markeringen.
+The connector returns search figures, web addresses and page titles. `get_account` leaves out the account name. That is why there are no `privacy` markings.
 
-## Testen
+## Testing
 
-`node tests/run.mjs dataforseo` in de root van deze repository draait de functies tegen een nagebootste DataForSEO API (`tests/dataforseo.test.mts`), zonder account, netwerk of kosten. De Standard-methode (0.2.0) is alleen zo getest, niet tegen het echte DataForSEO. Tegen het echte DataForSEO is de herkenning van omleidingen (0.1.2) niet getest; die test zou geld kosten.
+`node tests/run.mjs dataforseo` in the root of this repository runs the functions against a simulated DataForSEO API (`tests/dataforseo.test.mts`), without an account, network or costs. The recognition of redirects (0.1.2) and Standard (0.2.0) have not been tested against the real DataForSEO; that test would cost money.
