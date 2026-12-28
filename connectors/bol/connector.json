@@ -71,7 +71,7 @@
   "$schema": "../../schemas/connector.json",
   "id": "bol",
   "name": "bol",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "minCore": "0.4.13",
   "maturity": "beta",
   "description": {
@@ -2211,7 +2211,20 @@
         "process.timed_out"
       ],
       "verify": {
-        "type": "none"
+        "type": "public_key",
+        "algorithm": "rsa-sha256",
+        "header": "Signature",
+        "keys": {
+          "request": {
+            "path": "/retailer/subscriptions/signature-keys",
+            "headers": {
+              "Accept": "application/vnd.subscriptions.v11+json"
+            }
+          },
+          "list": "signatureKeys",
+          "id": "id",
+          "key": "publicKey"
+        }
       },
       "file": "webhooks/notifications.ts",
       "requests": [
