@@ -1,4 +1,9 @@
+import { delivery } from "./delivery";
+
 type Row = Record<string, any>;
+
+/** MyParcel does not document its maximum. This limit keeps a PDF with all labels within the response size. */
+export const MAX_COLLI = 10;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -28,7 +33,18 @@ function positive(ctx: any, value: unknown): number {
   return Number(value);
 }
 
-export async function shipment(ctx: any, value: unknown, expectedReference?: string) {
+export const barcode = (row: Row): string | null =>
+  typeof row.barcode === "string" && /^[A-Za-z0-9-]{1,80}$/.test(row.barcode) ? row.barcode : null;
+
+export function carrierOf(ctx: any, row: Row) {
+  if (row.carrier_id != null && row.carrier != null && row.carrier_id !== row.carrier) {
+    ctx.fail("conflict", "Ambiguous carrier. Check the shipment in MyParcel.");
+  }
+  return row.carrier_id ?? row.carrier;
+}
+
+/** The requested shipment as MyParcel returns it. Contains personal data: only pass on chosen fields. */
+export async function shipmentRow(ctx: any, value: unknown, expectedReference?: string): Promise<Row> {
   const id = positive(ctx, value);
   const response = await request(ctx, { method: "GET", path: `/shipments/${id}` });
   const data = response?.data?.data;
@@ -41,16 +57,18 @@ export async function shipment(ctx: any, value: unknown, expectedReference?: str
       !["NL", "BE"].includes(row.recipient?.cc))) {
     ctx.fail("conflict", "Check the shipment reference and destination in MyParcel.");
   }
-  if (row.carrier_id != null && row.carrier != null && row.carrier_id !== row.carrier) {
-    ctx.fail("conflict", "Ambiguous carrier. Check the shipment in MyParcel.");
-  }
-  const carrier = row.carrier_id ?? row.carrier;
+  const carrier = carrierOf(ctx, row);
   if (![carrier, row.status, row.options?.package_type].every(Number.isSafeInteger)) {
     ctx.fail("upstream_error", "Incomplete shipment status or type.");
   }
+  return row;
+}
+
+export async function shipment(ctx: any, value: unknown, expectedReference?: string) {
+  const row = await shipmentRow(ctx, value, expectedReference);
   return {
-    shipment_id: id, status: row.status, carrier_id: carrier, package_type: row.options.package_type,
-    barcode: typeof row.barcode === "string" && /^[A-Za-z0-9-]{1,80}$/.test(row.barcode) ? row.barcode : null,
+    shipment_id: row.id as number, status: row.status, carrier_id: carrierOf(ctx, row), package_type: row.options.package_type,
+    barcode: barcode(row),
     multi_collo: row.multi_collo_main_shipment_id != null || (row.secondary_shipments != null &&
       (!Array.isArray(row.secondary_shipments) || row.secondary_shipments.length > 0)),
   };
@@ -91,9 +109,16 @@ async function unused(ctx: any, ref: string) {
   }
 }
 
-export async function create(ctx: any, args: Row, pallet: boolean) {
+/** One weight per package; the first one belongs to the main shipment. */
+function weights(ctx: any, value: unknown): number[] {
+  if (!Array.isArray(value) || value.length < 2 || value.length > MAX_COLLI) ctx.fail("invalid_input", `Give weights_g for 2 to ${MAX_COLLI} packages.`);
+  return (value as unknown[]).map(w => positive(ctx, w));
+}
+
+export async function create(ctx: any, args: Row, pallet: boolean, multi = false) {
   const ref = reference(ctx, args);
-  const physical: Row = { weight: positive(ctx, args.weight_g) };
+  const [weight, ...secondary] = multi ? weights(ctx, args.weights_g) : [positive(ctx, args.weight_g)];
+  const physical: Row = { weight };
   const draft: Row = {
     reference_identifier: ref, carrier: pallet ? 3 : 1, options: { package_type: pallet ? 5 : 1 },
     recipient: address(ctx, args.recipient, false, pallet), physical_properties: physical,
@@ -101,7 +126,13 @@ export async function create(ctx: any, args: Row, pallet: boolean) {
   if (pallet) {
     draft.collection_contact = address(ctx, args.collection_contact, true, true);
     for (const name of ["length", "width", "height"]) physical[name] = positive(ctx, args[name + "_cm"]);
+  } else {
+    const chosen = delivery(ctx, args, draft.recipient.cc, multi);
+    Object.assign(draft.options, chosen.options);
+    if (chosen.pickup) draft.pickup = chosen.pickup;
   }
+  // Everything else, including the options, is inherited from the main shipment
+  if (multi) draft.secondary_shipments = secondary.map(w => ({ physical_properties: { weight: w } }));
   await unused(ctx, ref);
   const response = await request(ctx, { method: "POST", path: "/shipments",
     headers: { "content-type": "application/vnd.shipment+json;charset=utf-8;version=1.1" },
@@ -109,7 +140,7 @@ export async function create(ctx: any, args: Row, pallet: boolean) {
   const ids = response?.data?.data?.ids;
   if (!Array.isArray(ids) || ids.length !== 1 || ids[0]?.reference_identifier !== ref ||
       !Number.isSafeInteger(ids[0]?.id) || ids[0].id < 1) ctx.fail("conflict", UNCERTAIN);
-  return { shipment_id: ids[0].id, reference_identifier: ref };
+  return { shipment_id: ids[0].id, reference_identifier: ref, ...(multi ? { colli: secondary.length + 1 } : {}) };
 }
 
 /**

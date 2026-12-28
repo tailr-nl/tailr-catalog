@@ -1,3 +1,4 @@
+import { isDay } from "./delivery";
 import { reference, request, shipment } from "./myparcel";
 
 export async function label(ctx: any, id: number, query: Record<string, string>) {
@@ -21,8 +22,7 @@ export async function book(ctx: any, args: any, pallet: boolean) {
   const query: Record<string, string> = { format: pallet ? "A4" : "A6" };
   if (pallet) {
     const day = args.collect_date;
-    if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day < ctx.today ||
-        !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day) {
+    if (!isDay(ctx, day)) {
       ctx.fail("invalid_input", "Choose a valid collection date (YYYY-MM-DD) from today onward.");
     }
     query.collect_date = day;
