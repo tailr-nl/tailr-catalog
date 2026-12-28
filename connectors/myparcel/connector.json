@@ -2,18 +2,18 @@
   "$schema": "../../schemas/connector.json",
   "presentation": {
     "whatsNew": {
-      "en": "Turning on webhooks registers only the address that Tailr Core is registering at that moment at MyParcel. The steps for setting up the connection are now available in English and Dutch.",
-      "nl": "Bij het aanzetten van webhooks meldt de connector bij MyParcel alleen het adres aan dat Tailr Core op dat moment aanmeldt. De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels."
+      "en": "Apps can look up PostNL delivery days and pickup locations, pass on the chosen delivery, signature, recipient only and insurance when creating a package, and create and book one PostNL shipment with several packages. These additions have not been tried with a real MyParcel account yet.",
+      "nl": "Apps kunnen bezorgdagen en ophaalpunten van PostNL opvragen, bij het aanmaken van een pakket de gekozen bezorging, handtekening, alleen ontvanger en verzekering meegeven, en één PostNL-zending met meer pakketten aanmaken en boeken. Deze aanvullingen zijn nog niet met een echt MyParcel-account geprobeerd."
     }
   },
   "id": "myparcel",
   "name": "MyParcel",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "minCore": "0.4.13",
   "maturity": "beta",
   "description": {
-    "en": "Look up shipments, retrieve existing PostNL A6 labels and prepare packages, returns and CheapCargo pallets for an authorised app.",
-    "nl": "Bekijk zendingen, haal bestaande PostNL-labels op A6 op en bereid pakketten, retouren en CheapCargo-pallets voor via een bevoegde app."
+    "en": "Look up shipments, delivery options and pickup locations, retrieve existing PostNL A6 labels and prepare packages, returns and CheapCargo pallets for an authorised app.",
+    "nl": "Bekijk zendingen, bezorgopties en ophaalpunten, haal bestaande PostNL-labels op A6 op en bereid pakketten, retouren en CheapCargo-pallets voor via een bevoegde app."
   },
   "homepage": "https://developer.myparcel.nl/api-reference/",
   "category": "Shipping",
@@ -206,8 +206,8 @@
         "en": "After confirmation, create one PostNL shipment to NL or BE after checking its reference. No label request.",
         "nl": "Maak na bevestiging en controle van de referentie één PostNL-zending naar NL of BE aan, zonder een label op te vragen."
       },
-      "description": "After confirmation, create one PostNL shipment to NL or BE after checking its reference. No label request.",
-      "version": "0.3.5",
+      "description": "After confirmation, create one PostNL shipment to NL or BE after checking its reference. No label request. Optionally pass on the chosen delivery and shipment options; these can add costs.",
+      "version": "0.4.0",
       "level": "write",
       "audience": "api",
       "confirmationRequired": "ai",
@@ -305,6 +305,111 @@
           "type": "integer",
           "required": true,
           "description": "Weight in whole grams."
+        },
+        "delivery_type": {
+          "in": "body",
+          "type": "string",
+          "required": false,
+          "description": "PostNL delivery type, together with delivery_date. morning and evening require only_recipient: true. pickup requires pickup_location. A recipient in Belgium only supports pickup.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "morning",
+              "standard",
+              "evening",
+              "pickup"
+            ]
+          }
+        },
+        "delivery_date": {
+          "in": "body",
+          "type": "string",
+          "required": false,
+          "description": "Delivery date YYYY-MM-DD from delivery_options or pickup_locations. Required with delivery_type."
+        },
+        "pickup_location": {
+          "in": "body",
+          "type": "object",
+          "required": false,
+          "description": "The pickup_location object from pickup_locations, unchanged. Only with delivery_type pickup.",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "location_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "location_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "retail_network_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "street": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "number": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "number_suffix": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "postal_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "city": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "cc": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "location_name",
+              "location_code",
+              "street",
+              "number",
+              "postal_code",
+              "city",
+              "cc"
+            ]
+          }
+        },
+        "signature": {
+          "in": "body",
+          "type": "boolean",
+          "required": false,
+          "description": "Recipient signs for the package. Netherlands only; must be true for a pickup location in the Netherlands."
+        },
+        "only_recipient": {
+          "in": "body",
+          "type": "boolean",
+          "required": false,
+          "description": "Deliver only to the address of the recipient. Netherlands only; not for a pickup location."
+        },
+        "insurance_eur": {
+          "in": "body",
+          "type": "integer",
+          "required": false,
+          "description": "Insured amount in whole euros. Netherlands: 100, 250, 500 or 5000, with signature and (except pickup) only_recipient. Belgium: 50 or 500. Can add costs."
         }
       },
       "limits": {
@@ -323,7 +428,7 @@
         "nl": "Maak na bevestiging één CheapCargo-palletzending naar NL of BE aan, zonder ophaaldatum of labelaanvraag."
       },
       "description": "After confirmation, create one CheapCargo pallet shipment to NL or BE. No pickup date or label request.",
-      "version": "0.3.5",
+      "version": "0.3.6",
       "level": "write",
       "audience": "api",
       "confirmationRequired": "ai",
@@ -531,7 +636,7 @@
         "nl": "Bevestig de kosten en registreer één PostNL-concept. Geeft een pdf op A6."
       },
       "description": "Approve costs and register one draft PostNL package. Returns an A6 PDF. Never use for reprints. Check MyParcel after any uncertain result.",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "level": "write",
       "audience": "api",
       "confirmationRequired": "ai",
@@ -584,7 +689,7 @@
         "nl": "Bevestig de kosten en boek de gekozen afhaaldatum voor één CheapCargo-concept. Geeft een pdf op A4."
       },
       "description": "Approve costs and book the selected pickup date for one CheapCargo draft. Returns an A4 PDF. Never use for reprints. Check MyParcel after any uncertain result.",
-      "version": "0.3.3",
+      "version": "0.3.4",
       "level": "write",
       "audience": "api",
       "confirmationRequired": "ai",
@@ -724,7 +829,7 @@
         "en": "Check available collection dates."
       },
       "description": "Get Cheap Cargo collection dates for the recipient postcode and house number.",
-      "version": "0.3.4",
+      "version": "0.3.5",
       "level": "read",
       "audience": "api",
       "file": "tools/pallet_dates.ts",
@@ -758,6 +863,521 @@
       "limits": {
         "maxCalls": 1,
         "timeoutSeconds": 10
+      }
+    },
+    {
+      "name": "delivery_options",
+      "title": {
+        "nl": "Bezorgopties van PostNL",
+        "en": "PostNL delivery options"
+      },
+      "summary": {
+        "nl": "Lees op welke dagen en tijden PostNL bij een adres in Nederland kan bezorgen.",
+        "en": "Check on which days and times PostNL can deliver to an address in the Netherlands."
+      },
+      "description": "PostNL delivery days and time frames for a postcode and house number in the Netherlands. Only morning, standard and evening. allowed_values shows which values MyParcel lists for signature and only_recipient. Books nothing.",
+      "version": "0.1.0",
+      "level": "read",
+      "audience": "api",
+      "file": "tools/delivery_options.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/delivery_options"
+        }
+      ],
+      "params": {
+        "cc": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "NL",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "NL"
+            ]
+          }
+        },
+        "postal_code": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Recipient postcode without spaces"
+        },
+        "number": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Recipient house number"
+        },
+        "days_ahead": {
+          "in": "body",
+          "type": "integer",
+          "required": false,
+          "description": "Number of days to show, 1 to 14. Leave out for the default of MyParcel."
+        },
+        "dropoff_delay": {
+          "in": "body",
+          "type": "integer",
+          "required": false,
+          "description": "Days needed before the package is handed to PostNL, 0 to 14. Leave out for the default of MyParcel (0)."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 10
+      },
+      "privacy": {
+        "sensitivity": {
+          "options.delivery_type": "none",
+          "options.delivery_date": "none",
+          "options.from": "none",
+          "options.to": "none",
+          "options.allowed_values": "none"
+        }
+      }
+    },
+    {
+      "name": "pickup_locations",
+      "title": {
+        "nl": "Ophaalpunten van PostNL",
+        "en": "PostNL pickup locations"
+      },
+      "summary": {
+        "nl": "Lees de ophaalpunten van PostNL bij een adres in Nederland of België, met openingstijden.",
+        "en": "Look up PostNL pickup locations near an address in the Netherlands or Belgium, with opening hours."
+      },
+      "description": "PostNL pickup locations near a postcode and house number in NL or BE. Pass pickup_location unchanged to create_package, with delivery_type pickup and delivery_date. Books nothing.",
+      "version": "0.1.0",
+      "level": "read",
+      "audience": "api",
+      "file": "tools/pickup_locations.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/pickup_locations"
+        }
+      ],
+      "params": {
+        "cc": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "NL or BE"
+        },
+        "postal_code": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Recipient postcode without spaces"
+        },
+        "number": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Recipient house number"
+        },
+        "days_ahead": {
+          "in": "body",
+          "type": "integer",
+          "required": false,
+          "description": "Number of days to show, 1 to 14. Leave out for the default of MyParcel."
+        },
+        "dropoff_delay": {
+          "in": "body",
+          "type": "integer",
+          "required": false,
+          "description": "Days needed before the package is handed to PostNL, 0 to 14. Leave out for the default of MyParcel (0)."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 10
+      },
+      "privacy": {
+        "sensitivity": {
+          "locations.pickup_location": "none",
+          "locations.delivery_date": "none",
+          "locations.available_from": "none",
+          "locations.type": "none",
+          "locations.distance": "none",
+          "locations.latitude": "none",
+          "locations.longitude": "none",
+          "locations.opening_hours": "none"
+        }
+      }
+    },
+    {
+      "name": "create_multicollo",
+      "title": {
+        "nl": "PostNL-zending met meer pakketten aanmaken",
+        "en": "Create PostNL shipment with several packages"
+      },
+      "summary": {
+        "nl": "Maak na bevestiging één PostNL-zending met 2 tot 10 pakketten naar één adres in NL of BE aan, zonder labels op te vragen.",
+        "en": "After confirmation, create one PostNL shipment of 2 to 10 packages to one address in NL or BE. No label request."
+      },
+      "description": "After confirmation, create one PostNL shipment of 2 to 10 packages to one address in NL or BE, after checking its reference. The delivery and shipment options apply to all packages and can add costs. Returns the ID of the main shipment. No label request.",
+      "version": "0.1.0",
+      "level": "write",
+      "audience": "api",
+      "confirmationRequired": "ai",
+      "file": "tools/create_multicollo.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/shipments"
+        },
+        {
+          "method": "POST",
+          "path": "/shipments"
+        }
+      ],
+      "params": {
+        "reference_identifier": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Unique opaque shipment reference. Use the same value to investigate a timeout. No personal data."
+        },
+        "recipient": {
+          "in": "body",
+          "type": "object",
+          "required": true,
+          "description": "Recipient in NL or BE.",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "company": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "phone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "email": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "cc": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "postal_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "city": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "street": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "number": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "person": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "number_suffix": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "person",
+              "cc",
+              "postal_code",
+              "city",
+              "street",
+              "number"
+            ]
+          }
+        },
+        "weights_g": {
+          "in": "body",
+          "type": "array",
+          "required": true,
+          "description": "Weight of each package in whole grams, 2 to 10 packages. The first is the main shipment.",
+          "schema": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 10,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "delivery_type": {
+          "in": "body",
+          "type": "string",
+          "required": false,
+          "description": "PostNL delivery type, together with delivery_date. morning and evening require only_recipient: true. pickup requires pickup_location. A recipient in Belgium only supports pickup.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "morning",
+              "standard",
+              "evening",
+              "pickup"
+            ]
+          }
+        },
+        "delivery_date": {
+          "in": "body",
+          "type": "string",
+          "required": false,
+          "description": "Delivery date YYYY-MM-DD from delivery_options or pickup_locations. Required with delivery_type."
+        },
+        "pickup_location": {
+          "in": "body",
+          "type": "object",
+          "required": false,
+          "description": "The pickup_location object from pickup_locations, unchanged. Only with delivery_type pickup.",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "location_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "location_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "retail_network_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "street": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "number": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "number_suffix": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "postal_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "city": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "cc": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "location_name",
+              "location_code",
+              "street",
+              "number",
+              "postal_code",
+              "city",
+              "cc"
+            ]
+          }
+        },
+        "signature": {
+          "in": "body",
+          "type": "boolean",
+          "required": false,
+          "description": "Recipient signs for the package. Netherlands only; must be true for a pickup location in the Netherlands."
+        },
+        "only_recipient": {
+          "in": "body",
+          "type": "boolean",
+          "required": false,
+          "description": "Deliver only to the address of the recipient. Netherlands only; not for a pickup location."
+        }
+      },
+      "limits": {
+        "maxCalls": 2,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "get_multicollo",
+      "title": {
+        "nl": "Pakketten van een zending opvragen",
+        "en": "Look up packages in a shipment"
+      },
+      "summary": {
+        "nl": "Lees van een zending met meer pakketten per pakket het nummer, de status en de barcode, zonder adres of ontvanger.",
+        "en": "Read the ID, status and barcode of each package in a shipment with several packages, without the address or recipient."
+      },
+      "description": "Read the ID, status and barcode of each package in a PostNL shipment with several packages, by the ID of the main shipment. Without the address or recipient.",
+      "version": "0.1.0",
+      "level": "read",
+      "audience": "api",
+      "file": "tools/get_multicollo.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/shipments/*"
+        }
+      ],
+      "params": {
+        "shipment_id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "MyParcel shipment ID of the main shipment."
+        }
+      },
+      "limits": {
+        "maxCalls": 1,
+        "timeoutSeconds": 30
+      }
+    },
+    {
+      "name": "book_multicollo",
+      "title": {
+        "nl": "PostNL-zending met meer pakketten boeken",
+        "en": "Book PostNL shipment with several packages"
+      },
+      "summary": {
+        "nl": "Bevestig de kosten en registreer alle pakketten van één PostNL-concept. Geeft een pdf op A6 met de labels.",
+        "en": "Approve costs and register all packages of one draft PostNL shipment. Returns an A6 PDF with the labels."
+      },
+      "description": "Approve costs and register all packages of one draft PostNL shipment at once. Returns an A6 PDF with the labels. Never use for reprints. Check MyParcel after any uncertain result.",
+      "version": "0.1.0",
+      "level": "write",
+      "audience": "api",
+      "confirmationRequired": "ai",
+      "file": "tools/book_multicollo.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/shipments/*"
+        },
+        {
+          "method": "GET",
+          "path": "/shipment_labels/*"
+        }
+      ],
+      "params": {
+        "shipment_id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "MyParcel shipment ID of the main shipment."
+        },
+        "reference_identifier": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Unique opaque shipment reference. Use the same value to investigate a timeout. No personal data."
+        },
+        "colli": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Number of packages in this shipment, including the main one. Must match MyParcel."
+        },
+        "confirm_costs": {
+          "in": "body",
+          "type": "boolean",
+          "required": true,
+          "description": "Must be true to authorise this chargeable booking."
+        }
+      },
+      "limits": {
+        "maxCalls": 2,
+        "timeoutSeconds": 30
+      },
+      "idempotent": false
+    },
+    {
+      "name": "get_multicollo_labels_a6",
+      "title": {
+        "nl": "Geregistreerde A6-labels van meer pakketten ophalen",
+        "en": "Retrieve registered A6 labels of several packages"
+      },
+      "summary": {
+        "nl": "Haal de bestaande labels op van één geregistreerde of bezorgde PostNL-zending met meer pakketten.",
+        "en": "Fetch the existing labels of one registered or delivered PostNL shipment with several packages."
+      },
+      "description": "Fetch the existing PDF with the labels of one registered or delivered PostNL shipment with several packages. The barcode of the main shipment must match.",
+      "version": "0.1.0",
+      "level": "write",
+      "audience": "api",
+      "confirmationRequired": "ai",
+      "file": "tools/get_multicollo_labels_a6.ts",
+      "uses": [],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/shipments/*"
+        },
+        {
+          "method": "GET",
+          "path": "/shipment_labels/*"
+        }
+      ],
+      "params": {
+        "shipment_id": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "MyParcel shipment ID of the main shipment."
+        },
+        "colli": {
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "description": "Number of packages in this shipment, including the main one. Must match MyParcel."
+        },
+        "expected_barcode": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Barcode of the main shipment, from get_multicollo."
+        }
+      },
+      "limits": {
+        "maxCalls": 2,
+        "timeoutSeconds": 30
       }
     },
     {

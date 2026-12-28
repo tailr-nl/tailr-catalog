@@ -17,7 +17,7 @@ assert.equal(manifest.vars.length, 1);
 assert.ok(manifest.vars.every((v: any) => v.secret));
 for (const tool of [...manifest.tools, ...manifest.scripts].filter((t: any) => !t.name.endsWith("_subscription") && !t.name.endsWith("_subscriptions"))) {
   assert.equal(tool.audience, "api");
-  if (["get_label_a6", "create_package", "create_pallet", "book_package", "book_pallet", "create_return"].includes(tool.name)) {
+  if (["get_label_a6", "create_package", "create_pallet", "book_package", "book_pallet", "create_return", "create_multicollo", "book_multicollo", "get_multicollo_labels_a6"].includes(tool.name)) {
     assert.equal(tool.level, "write");
     assert.equal(tool.confirmationRequired, "ai");
   } else assert.equal(tool.level, "read");
@@ -226,4 +226,166 @@ import createReturn from "../connectors/myparcel/tools/create_return.ts";
   const label43 = makeCtx({ routes: { "GET /shipments/43": found([{ ...draft, id: 43, reference_identifier: "TEST-001-R" }]), "GET /shipment_labels/43": pdf } });
   assert.equal((await bookPackage({ shipment_id: 43, reference_identifier: "TEST-001-R", confirm_costs: true }, label43.ctx)).shipment_id, 43);
   assert.equal(manifest.scripts.find((t: any) => t.name === "create_return").idempotent, false);
+}
+
+// Bezorgopties en ophaalpunten (developer.myparcel.nl, hoofdstuk 8, antwoord versie 2.0)
+import deliveryOptions from "../connectors/myparcel/tools/delivery_options.ts";
+import pickupLocations from "../connectors/myparcel/tools/pickup_locations.ts";
+const at = (date: string) => ({ date: `${date}.000000`, timezone_type: 3, timezone: "Europe/Amsterdam" });
+const place = { cc: "NL", postal_code: "0000XX", number: "1" };
+const asked = { platform: "myparcel", carrier: "postnl", package_type: "package", ...place };
+const v2 = { accept: "application/json;charset=utf-8;version=2.0" };
+{
+  const possibility = (key: string, type: string, more = {}) => ({ [key]: type, package_type: "package",
+    delivery_time_frames: [{ [key]: "start", date_time: at("2026-12-16 18:00:00") }, { [key]: "end", date_time: at("2026-12-16 22:30:00") }],
+    shipment_options: [{ name: "only_recipient", schema: { type: "boolean", enum: [true] } }, { name: "age_check", schema: { type: "boolean", enum: [true, false] } }], ...more });
+  const option = (delivery_type: string) => ({ delivery_type, delivery_date: "2026-12-16", from: "18:00", to: "22:30", allowed_values: { only_recipient: [true] } });
+  const { ctx, requests } = makeCtx({ routes: { "GET /delivery_options": { data: { deliveries: [
+    { date: at("2026-12-16 00:00:00"), possibilities: [possibility("type", "evening"), possibility("name", "standard"), possibility("type", "same_day"), possibility("type", "standard", { package_type: "mailbox" })] },
+  ] } } } });
+  assert.deepEqual(await deliveryOptions({ ...place, days_ahead: 5, dropoff_delay: 0 }, ctx), { options: [option("evening"), option("standard")] });
+  assert.deepEqual(requests, [{ method: "GET", path: "/delivery_options", query: { ...asked, deliverydays_window: 5, dropoff_delay: 0 }, headers: v2 }]);
+  for (const bad of [{ cc: "BE", postal_code: "0000" }, { postal_code: "0000 XX" }, { number: "1a" }, { days_ahead: 0 }, { days_ahead: 15 }, { dropoff_delay: 1.5 }]) {
+    await fails(deliveryOptions({ ...place, ...bad }, ctx), "invalid_input");
+  }
+  assert.equal(requests.length, 1);
+  // Een onbekende vorm is geen "geen keuzes"
+  await fails(deliveryOptions(place, makeCtx({ routes: { "GET /delivery_options": { data: { delivery: [] } } } }).ctx), "upstream_error");
+}
+const point = { location_name: "Testwinkel", location_code: "000001", retail_network_id: "PNPNL-01", street: "Teststraat", number: "3", postal_code: "0000XX", city: "Teststad", cc: "NL" };
+{
+  const { location_name, location_code, retail_network_id, ...where } = point;
+  const row = (delivery_type_id: number) => ({ address: { ...where, number_suffix: "" }, possibilities: [{ delivery_type_id, delivery_type_name: "pickup", price: 0, moment: { start: at("2026-12-16 16:00:00") } }],
+    location: { location_name, location_code, retail_network_id, type: "retail", distance: "1696", latitude: "52.1", longitude: "4.1", phone_number: "0000000000",
+      opening_hours: { monday: [{ start: at("2026-12-21 11:00:00"), end: at("2026-12-21 18:00:00") }], sunday: [] } } });
+  const { ctx, requests } = makeCtx({ routes: { "GET /pickup_locations": { data: { pickup_locations: [row(4), row(5)] } } } });
+  const { locations } = await pickupLocations(place, ctx);
+  assert.deepEqual(locations, [{ pickup_location: point, delivery_date: "2026-12-16", available_from: "16:00", type: "retail", distance: "1696", latitude: "52.1", longitude: "4.1",
+    opening_hours: { monday: ["11:00-18:00"], tuesday: [], wednesday: [], thursday: [], friday: [], saturday: [], sunday: [] } }]);
+  assert.deepEqual(requests, [{ method: "GET", path: "/pickup_locations", query: asked, headers: v2 }]);
+  // Het manifest noemt elk veld van het antwoord
+  const fields = (name: string) => Object.keys(manifest.scripts.find((t: any) => t.name === name).privacy.sensitivity).map(f => f.split(".")[1]);
+  assert.deepEqual(fields("pickup_locations"), Object.keys(locations[0]!));
+  assert.deepEqual(fields("delivery_options"), ["delivery_type", "delivery_date", "from", "to", "allowed_values"]);
+}
+
+// De gekozen bezorging en zendingsopties meegeven
+const day = "2026-12-16";
+const beRecipient = { ...recipient, cc: "BE", postal_code: "0000" };
+const bePoint = { ...point, cc: "BE", postal_code: "0000" };
+const creating = () => makeCtx({ routes: { "GET /shipments": found([]), "POST /shipments": saved } });
+const euro = (amount: number) => ({ amount, currency: "EUR" });
+{
+  // Zonder de nieuwe velden blijft het verzoek letterlijk hetzelfde, ook de volgorde van de velden
+  const plain = creating();
+  await createPackage(parcel, plain.ctx);
+  assert.equal(JSON.stringify(plain.requests[1]!.body), JSON.stringify({ data: { shipments: [{ reference_identifier: ref, carrier: 1, options: { package_type: 1 },
+    recipient: { cc: "NL", postal_code: "0000XX", city: "Teststad", street: "Teststraat", number: "1", phone: "0000000000", person: "Test" }, physical_properties: { weight: 4500 } }] } }));
+}
+for (const [args, options, pickup] of [
+  [{ signature: true }, { signature: 1 }],
+  [{ signature: false, only_recipient: false }, { signature: 0, only_recipient: 0 }],
+  [{ delivery_type: "standard", delivery_date: day }, { delivery_type: 2, delivery_date: `${day} 00:00:00` }],
+  [{ delivery_type: "morning", delivery_date: day, only_recipient: true }, { delivery_type: 1, delivery_date: `${day} 00:00:00`, only_recipient: 1 }],
+  [{ delivery_type: "evening", delivery_date: day, only_recipient: true, signature: true, insurance_eur: 250 }, { delivery_type: 3, delivery_date: `${day} 00:00:00`, signature: 1, only_recipient: 1, insurance: euro(25000) }],
+  [{ delivery_type: "pickup", delivery_date: day, pickup_location: point, signature: true, insurance_eur: 100 }, { delivery_type: 4, delivery_date: `${day} 00:00:00`, signature: 1, insurance: euro(10000) }, point],
+  [{ recipient: beRecipient, insurance_eur: 500 }, { insurance: euro(50000) }],
+  [{ recipient: beRecipient, delivery_type: "pickup", delivery_date: day, pickup_location: bePoint }, { delivery_type: 4, delivery_date: `${day} 00:00:00` }, bePoint],
+] as [any, any, any?][]) {
+  const { ctx, requests } = creating();
+  assert.deepEqual(await createPackage({ ...parcel, ...args }, ctx), { ...id, reference_identifier: ref });
+  assert.deepEqual(requests[1]!.body, { data: { shipments: [{ reference_identifier: ref, carrier: 1, recipient: args.recipient ?? recipient, physical_properties: { weight: 4500 },
+    options: { package_type: 1, ...options }, ...(pickup ? { pickup } : {}) }] } });
+}
+{
+  const { ctx, requests } = creating();
+  const pickup = { delivery_type: "pickup", delivery_date: day, pickup_location: point, signature: true };
+  for (const bad of [
+    { delivery_type: "standard" }, { delivery_date: day }, { delivery_type: "express", delivery_date: day }, { delivery_type: "toString", delivery_date: day }, { delivery_type: 2, delivery_date: day },
+    { delivery_type: "standard", delivery_date: "2026-12-13" }, { delivery_type: "standard", delivery_date: "2027-02-29" }, { delivery_type: "standard", delivery_date: `${day} 00:00:00` },
+    { delivery_type: "morning", delivery_date: day }, { delivery_type: "evening", delivery_date: day, only_recipient: false },
+    { pickup_location: point }, { ...pickup, pickup_location: undefined }, { ...pickup, delivery_type: "standard" }, { ...pickup, signature: undefined }, { ...pickup, only_recipient: true },
+    { ...pickup, pickup_location: { ...point, location_code: undefined } }, { ...pickup, pickup_location: { ...point, extra: "x" } }, { ...pickup, pickup_location: { ...point, street: "a\nb" } },
+    { ...pickup, pickup_location: bePoint }, { signature: 1 }, { only_recipient: "true" },
+    { insurance_eur: 100 }, { insurance_eur: 100, signature: true }, { insurance_eur: 1000, signature: true, only_recipient: true }, { insurance_eur: "100", signature: true, only_recipient: true },
+    { recipient: beRecipient, signature: true }, { recipient: beRecipient, only_recipient: true }, { recipient: beRecipient, insurance_eur: 100 },
+    { recipient: beRecipient, delivery_type: "standard", delivery_date: day }, { ...pickup, recipient: beRecipient, pickup_location: bePoint },
+    { recipient: beRecipient, delivery_type: "pickup", delivery_date: day, pickup_location: { ...bePoint, retail_network_id: undefined } },
+  ]) await fails(createPackage({ ...parcel, ...bad }, ctx), "invalid_input");
+  assert.equal(requests.length, 0);
+}
+
+// Eén zending met meer pakketten (secondary_shipments)
+import createMulticollo from "../connectors/myparcel/tools/create_multicollo.ts";
+import getMulticollo from "../connectors/myparcel/tools/get_multicollo.ts";
+import bookMulticollo from "../connectors/myparcel/tools/book_multicollo.ts";
+import getMulticolloLabels from "../connectors/myparcel/tools/get_multicollo_labels_a6.ts";
+{
+  const args = { recipient, reference_identifier: ref, weights_g: [4500, 3000, 2000] };
+  const secondary_shipments = [{ physical_properties: { weight: 3000 } }, { physical_properties: { weight: 2000 } }];
+  for (const [more, sent] of [[{}, {}], [{ delivery_type: "pickup", delivery_date: day, pickup_location: point, signature: true }, { delivery_type: 4, delivery_date: `${day} 00:00:00`, signature: 1 }]] as [any, any][]) {
+    const { ctx, requests } = creating();
+    assert.deepEqual(await createMulticollo({ ...args, ...more }, ctx), { ...id, reference_identifier: ref, colli: 3 });
+    assert.deepEqual(requests.map(r => r.method), ["GET", "POST"]);
+    assert.deepEqual(requests[1]!.body, { data: { shipments: [{ reference_identifier: ref, carrier: 1, recipient, physical_properties: { weight: 4500 },
+      options: { package_type: 1, ...sent }, ...(more.pickup_location ? { pickup: point } : {}), secondary_shipments }] } });
+  }
+  const none = creating();
+  for (const bad of [{ weights_g: undefined }, { weights_g: 4500 }, { weights_g: [4500] }, { weights_g: Array(11).fill(1000) }, { weights_g: [4500, 0] }, { recipient: { ...recipient, cc: "DE" } },
+    { insurance_eur: 100, signature: true, only_recipient: true }, { recipient: beRecipient, delivery_type: "pickup", delivery_date: day, pickup_location: bePoint }]) {
+    await fails(createMulticollo({ ...args, ...bad }, none.ctx), "invalid_input");
+  }
+  assert.equal(none.requests.length, 0);
+  const twice = makeCtx({ routes: { "GET /shipments": found([shipment]) } });
+  await fails(createMulticollo(args, twice.ctx), "conflict");
+  const unsure = makeCtx({ routes: { "GET /shipments": found([]), "POST /shipments": { __status: 503 } } });
+  await fails(createMulticollo(args, unsure.ctx), "conflict", /Do not retry/);
+  assert.deepEqual([twice.requests.length, unsure.requests.length], [1, 2]);
+}
+{
+  const second = (more = {}) => ({ ...draft, id: 43, barcode: "", reference_identifier: null, multi_collo_main_shipment_id: 42, ...more });
+  const main = (more = {}, other = {}) => ({ ...draft, multi_collo_main_shipment_id: 42, secondary_shipments: [second(other)], ...more });
+  const args = { ...approve, colli: 2 };
+  const make = (row: any, answer: any = pdf) => makeCtx({ routes: { [byId]: found([row]), [label]: answer } });
+  const sent = main({ status: 2, barcode: "TEST42" }, { status: 7, barcode: "TEST43" });
+
+  assert.deepEqual(await getMulticollo(id, make(sent).ctx), { ...id, count: 2, colli: [{ shipment_id: 42, status: 2, barcode: "TEST42" }, { shipment_id: 43, status: 7, barcode: "TEST43" }] });
+  for (const [row, code] of [
+    [draft, "conflict"], [{ ...draft, secondary_shipments: [] }, "conflict"], [second({ id: 42, multi_collo_main_shipment_id: 41 }), "conflict"], [main({ multi_collo_main_shipment_id: 41 }), "conflict"],
+    [main({ carrier_id: 4 }), "conflict"], [main({}, { carrier_id: 4 }), "conflict"], [main({}, { options: { package_type: 2 } }), "conflict"],
+    [main({}, { id: 42 }), "upstream_error"], [main({}, { id: undefined }), "upstream_error"], [main({}, { status: undefined }), "upstream_error"], [main({}, { multi_collo_main_shipment_id: null }), "upstream_error"],
+    [main({ secondary_shipments: [null] }), "upstream_error"],
+  ] as [any, string][]) await fails(getMulticollo(id, make(row).ctx), code);
+
+  const ok = make(main({ multi_collo_main_shipment_id: null }));
+  const booked = await bookMulticollo(args, ok.ctx);
+  assert.equal(booked.file_base64, pdf.__base64);
+  assert.deepEqual(booked.colli_shipment_ids, [42, 43]);
+  assert.deepEqual(ok.requests[1], { method: "GET", path: "/shipment_labels/42", query: { format: "A6" }, headers: { accept: "application/pdf" }, responseType: "base64" });
+  assert.deepEqual(ok.log, []);
+  const none = make(main());
+  for (const bad of [{ confirm_costs: undefined }, { confirm_costs: "true" }, { colli: undefined }, { colli: 1 }, { colli: 11 }, { reference_identifier: "" }]) await fails(bookMulticollo({ ...args, ...bad }, none.ctx), "invalid_input");
+  assert.equal(none.requests.length, 0);
+  for (const [row, more] of [[main(), { colli: 3 }], [main({ status: 2 }), {}], [main({}, { status: 2 }), {}], [main(), { reference_identifier: "OTHER" }], [draft, {}]] as [any, any][]) {
+    const fake = make(row);
+    await fails(bookMulticollo({ ...args, ...more }, fake.ctx), "conflict");
+    assert.equal(fake.requests.length, 1);
+  }
+  for (const answer of [{ __status: 402 }, { __status: 503 }, { __base64: "" }]) {
+    const fake = make(main(), answer);
+    await fails(bookMulticollo(args, fake.ctx), "conflict", /Do not retry/);
+    assert.equal(fake.requests.length, 2);
+  }
+
+  const again = { ...id, colli: 2, expected_barcode: "TEST42" };
+  assert.deepEqual((await getMulticolloLabels(again, make(sent).ctx)).colli_shipment_ids, [42, 43]);
+  for (const [row, more] of [[main(), {}], [sent, { expected_barcode: undefined }], [sent, { expected_barcode: "TEST43" }], [sent, { colli: 3 }], [main({ status: 2, barcode: "TEST42" }, { status: 2 }), {}], [main({ status: 2, barcode: "TEST42" }, { status: 3, barcode: "TEST43" }), {}]] as [any, any][]) {
+    const fake = make(row);
+    await fails(getMulticolloLabels({ ...again, ...more }, fake.ctx), "conflict");
+    assert.equal(fake.requests.length, 1);
+  }
+  // De functies voor één pakket blijven een zending met meer pakketten weigeren
+  await fails(bookPackage(approve, make(main()).ctx), "conflict");
+  await fails(getLabel(id, make(sent).ctx), "conflict");
+  assert.equal(manifest.scripts.find((t: any) => t.name === "book_multicollo").idempotent, false);
 }
