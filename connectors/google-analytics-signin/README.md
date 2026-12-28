@@ -1,9 +1,11 @@
-# Google Analytics 4: inloggen met je eigen Google-account
+# Google Analytics 4: sign in with your own Google account
 
-Dit is een variant van [Google Analytics 4](../google-analytics/README.md) met precies dezelfde functies. Het verschil zit alleen in het inloggen: in plaats van een serviceaccount maak je in Google Cloud Console een OAuth-client, en log je één keer in met een Google-account dat de property kan zien. Kies deze route als je geen beheerder van de property bent.
+[Nederlands](https://github.com/tailr-nl/tailr-catalog/blob/main/connectors/google-analytics-signin/README.nl.md)
 
-Dit bestand en `connector.json`, `context.md` en `tools/` in deze map worden gemaakt met `node scripts/make-variants.mjs google-analytics`. Pas ze niet met de hand aan: wijzig de hoofdconnector en draai het script opnieuw (zie `CONTRIBUTING.md`).
+This is a variant of [Google Analytics 4](../google-analytics/README.md) with exactly the same functions. The only difference is how you sign in: instead of a service account, you create an OAuth client in Google Cloud Console and sign in once with a Google account that can see the property. Choose this route if you are not an administrator of the property.
 
-Scope: `https://www.googleapis.com/auth/analytics.readonly`. Wil je de login stoppen, trek dan de toegang in bij je Google-account (*Beveiliging → Apps van derden*).
+This file, `README.nl.md`, `connector.json`, `context.md` and `tools/` in this folder are made with `node scripts/make-variants.mjs google-analytics`. Do not change them by hand: change the main connector and run the script again (see `CONTRIBUTING.md`).
 
-Uitleg over de functies, persoonsgegevens en quota: zie de [README van Google Analytics 4](../google-analytics/README.md).
+Scope: `https://www.googleapis.com/auth/analytics.readonly`. If you want to stop the sign-in, remove the access in your Google account (*Security → Third-party apps*).
+
+For the functions, personal data and quota, see the [README of Google Analytics 4](../google-analytics/README.md).

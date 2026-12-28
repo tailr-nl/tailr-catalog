@@ -70,14 +70,14 @@
       }
     ],
     "whatsNew": {
-      "en": "The steps for setting up the connection are now available in English and Dutch.",
-      "nl": "De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels."
+      "en": "The setup steps and the README are now available in English and Dutch.",
+      "nl": "De inrichtstappen en de README zijn er nu in het Nederlands en het Engels."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "exact-online",
   "name": "Exact Online",
-  "version": "0.21.2",
+  "version": "0.21.3",
   "minCore": "0.4.13",
   "description": {
     "en": "Invoices, contacts, items, general ledger entries, matching status and bank transactions from Exact Online, and sales invoices and credit notes prepared as drafts. A sales invoice or credit note can be processed after confirmation; nothing is ever sent.",

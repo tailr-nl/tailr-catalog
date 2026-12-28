@@ -98,6 +98,7 @@ const TEXTS_NL: Record<string, string> = {
   "Only administrators can preview the guide.": "Alleen beheerders kunnen een voorbeeld van de handleiding bekijken.",
   "Unknown language. Use nl or en.": "Onbekende taal. Gebruik nl of en.",
   "text is required": "Een tekst is verplicht",
+  "Text is too long (max {max} characters)": "De tekst is te lang (hoogstens {max} tekens)",
   "The guide cannot be empty. Use reset to go back to the default text.": "De handleiding mag niet leeg zijn. Zet hem terug om weer de standaardtekst te krijgen.",
   "This guide has not been customised": "Deze handleiding is niet aangepast",
   "Guide": "Handleiding",
@@ -157,6 +158,9 @@ function titleOf(tool: UserTool, l: Lang): string {
   const value = typeof t === "string" ? t : (t?.[l] ?? t?.en ?? t?.nl);
   return plain(value || tool.name.replace(/_/g, " "));
 }
+
+/** Een fout met waarden erin: `error` blijft de hele Engelse tekst, het scherm vertaalt `errorText` met `errorValues`. */
+const failure = (errorText: string, errorValues: Record<string, string | number>) => ({ error: errorText.replace(/\{(\w+)\}/g, (all, key: string) => String(errorValues[key] ?? all)), errorText, errorValues });
 
 export function register(api: PluginApi) {
   api.migrate([
@@ -327,7 +331,7 @@ export function register(api: PluginApi) {
       if (!isLang(l)) return c.json({ error: "Unknown language. Use nl or en." }, 400);
       const body = ((await c.req.json().catch(() => null)) ?? {}) as { text?: unknown };
       if (typeof body.text !== "string") return c.json({ error: "text is required" }, 400);
-      if (body.text.length > MAX_LENGTH) return c.json({ error: `Text is too long (max ${MAX_LENGTH} characters)` }, 400);
+      if (body.text.length > MAX_LENGTH) return c.json(failure("Text is too long (max {max} characters)", { max: MAX_LENGTH }), 400);
       if (!body.text.trim()) return c.json({ error: "The guide cannot be empty. Use reset to go back to the default text." }, 400);
       const standard = defaultText(l);
       api.db.run(

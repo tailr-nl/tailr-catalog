@@ -64,14 +64,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Turning on webhooks creates the subscription at bol only on the address that Tailr Core is registering at that moment. The steps for setting up the connection are now available in English and Dutch.",
-      "nl": "Bij het aanzetten van webhooks maakt de connector het abonnement bij bol alleen op het adres dat Tailr Core op dat moment aanmeldt. De stappen om de koppeling in te richten zijn er nu in het Nederlands en het Engels."
+      "en": "Turning on webhooks creates the subscription at bol only on the address that Tailr Core is registering at that moment. The setup steps and the README are now available in English and Dutch.",
+      "nl": "Bij het aanzetten van webhooks maakt de connector het abonnement bij bol alleen op het adres dat Tailr Core op dat moment aanmeldt. De inrichtstappen en de README zijn er nu in het Nederlands en het Engels."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "bol",
   "name": "bol",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "minCore": "0.4.13",
   "maturity": "beta",
   "description": {
