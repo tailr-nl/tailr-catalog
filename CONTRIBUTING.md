@@ -11,6 +11,8 @@ Thanks for helping. Connectors, plugins and translations are all welcome.
    For example, `"secret": true` on a field inside the `schema` of a parameter (such as `shipping.callbackUrl`) needs `"minCore": "0.4.14"`; on a whole parameter it does not.
 7. **Open a pull request** with what it does, how you tested it, and which systems or versions it supports.
 
+Merging to `main` does not publish a release. How the maintainer does that is in [RELEASING.md](RELEASING.md).
+
 **Rules**
 - **No secrets:** no tokens, passwords or customer data, also not in examples or tests.
 - **Personal data is marked** in a connector with `privacy`, `sensitivity` and `audience`. Use the standard pattern (see below).
