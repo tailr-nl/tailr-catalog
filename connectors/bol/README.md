@@ -152,7 +152,11 @@ Wat bol **niet** via een webhook meldt:
 
 ### Hoe de afzender wordt gecontroleerd
 
-bol ondertekent met een openbare sleutel (RSA), en dat kan Tailr Core nog niet controleren (tailr-core#547). Het token in het adres is dus de enige bescherming, en het bericht is alleen een seintje. De connector neemt er de soort en het id uit, haalt de stand op bij bol en geeft alleen door wat bol bevestigt. Iemand die het adres kent, kan dus hooguit een gebeurtenis herhalen over iets dat echt bij jouw winkel hoort.
+bol ondertekent elke melding. Tailr Core controleert die handtekening met de openbare sleutel van bol en weigert een melding waarvan de handtekening niet klopt. Tailr Core haalt de sleutels zelf op, met de login van deze koppeling, en ververst ze als dat nodig is. Je hoeft niets in te stellen.
+
+In de melding staat alleen dat er iets is veranderd. De connector neemt er de soort en het id uit, haalt de stand op bij bol en geeft alleen door wat bol bevestigt.
+
+**Meldt Tailr Core dat de sleutels niet op te halen zijn?** Dan komen er geen meldingen door tot het wel lukt. Tailr Core toont de reden bij de webhooks van de koppeling. Haal bestellingen zolang op met `list_orders`.
 
 Kent bol het id nog niet, dan probeert Tailr Core het na 30 seconden en na ongeveer 2 minuten opnieuw. Daarna staat het bericht op *Genegeerd*.
 
@@ -229,7 +233,7 @@ bol stelt per endpoint een eigen limiet in, van 9 per minuut (factuurspecificati
 - `get_content_upload_report`: `GET /retailer/content/upload-report/*`; `get_catalog_product`: `GET /retailer/content/catalog-products/*`; `get_chunk_recommendations`: `POST /retailer/content/chunk-recommendations`.
 - `get_product_ratings`: `GET /retailer/products/*/ratings`, één verzoek.
 - `list_subscriptions`: `GET /retailer/subscriptions`; `create_subscription`: `GET /retailer/subscriptions` en `POST /retailer/subscriptions` (of `/with-removal-token` als die er niet meer is); `test_subscription`: `POST /retailer/subscriptions/test/*`; `delete_subscription`: `DELETE /retailer/subscriptions/*`.
-- Webhook `notifications`: één `GET` per melding, op `/retailer/orders/*`, `/retailer/shipments/*` of `/shared/process-status/*`.
+- Webhook `notifications`: één `GET` per melding, op `/retailer/orders/*`, `/retailer/shipments/*` of `/shared/process-status/*`. Tailr Core leest daarnaast af en toe de openbare sleutels op `/retailer/subscriptions/signature-keys`; bol staat dat 10 keer per uur toe.
 - `list_orders`: `GET /retailer/orders`, en hooguit 50 keer de functie `get_order_items`.
 - `list_invoices`, `get_invoice`, `get_invoice_pdf`, `get_invoice_specification`: `GET /retailer/invoices`, `/retailer/invoices/*` en `/retailer/invoices/*/specification`.
 - Ids uit de invoer (offer-id, factuurnummer, EAN, economische operator, leverprofiel, upload-id) worden gecontroleerd op een vast patroon, zodat het pad niet kan veranderen. De code ziet het secret en het token niet.

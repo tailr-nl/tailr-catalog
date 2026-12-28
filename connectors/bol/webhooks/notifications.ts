@@ -7,9 +7,9 @@ import { isRow, orderFields, processFields, shipmentFields } from "./lib/fields"
  * { retailerId, timestamp, event: { resource, type, resourceId } }
  * https://api.bol.com/retailer/public/Retailer-API/v11/functional/subscriptions-api/supported-event-types.html
  *
- * bol ondertekent met een openbare sleutel (RSA); dat kan Tailr Core niet controleren. Het bericht is
- * dus alleen een seintje. Van het bericht gebruiken we de soort en het id, en we geven alleen door wat
- * bol zelf bevestigt. Elk bericht kost één verzoek.
+ * Tailr Core controleert vooraf de handtekening van bol, met de openbare sleutel die bol via de API geeft.
+ * In het bericht staat alleen dát er iets is, en bol kan het vaker sturen. Daarom gebruiken we alleen de
+ * soort en het id, en geven we door wat bol zelf bevestigt. Elk bericht kost één verzoek.
  *
  * Er is geen clearCache: bestellingen, zendingen en verwerkingen bewaart Tailr Core niet, behalve
  * list_shipments, en daar staat de stand van het vervoer niet in.

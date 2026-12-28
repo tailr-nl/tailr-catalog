@@ -16,7 +16,13 @@ import { makeCtx } from "./mock.mts";
 const PRIVATE = "PRIVATE";
 const hook = connector.webhooks[0]!;
 assert.equal(connector.webhooks.length, 1);
-assert.deepEqual(hook.verify, { type: "none" });
+assert.deepEqual(hook.verify, {
+  type: "public_key", algorithm: "rsa-sha256", header: "Signature",
+  keys: {
+    request: { path: "/retailer/subscriptions/signature-keys", headers: { Accept: "application/vnd.subscriptions.v11+json" } },
+    list: "signatureKeys", id: "id", key: "publicKey",
+  },
+});
 assert.ok(!("deliveryId" in hook), "bol stuurt geen id per aflevering");
 
 const person = {
