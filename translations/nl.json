@@ -3096,6 +3096,19 @@
     "Only clicking and typing count. A page that is left open and refreshes itself does not.": "Alleen klikken en typen tellen. Een pagina die openstaat en zichzelf ververst, telt niet.",
     "Sign out after inactivity (hours)": "Uitloggen na inactiviteit (uren)",
     "You were signed out because you hadn't used Tailr Core for a while. Sign in to continue where you left off.": "Je bent uitgelogd omdat je Tailr Core een tijd niet hebt gebruikt. Log in om verder te gaan waar je was.",
-    "You were signed out because it has been a while since you last signed in. Sign in to continue where you left off.": "Je bent uitgelogd omdat je lang geleden voor het laatst hebt ingelogd. Log in om verder te gaan waar je was."
+    "You were signed out because it has been a while since you last signed in. Sign in to continue where you left off.": "Je bent uitgelogd omdat je lang geleden voor het laatst hebt ingelogd. Log in om verder te gaan waar je was.",
+    "Encryption key": "Versleutelsleutel",
+    "Key changed": "Sleutel gewisseld",
+    "Old key removed": "Oude sleutel verwijderd",
+    "Protects the stored credentials of your connections. You can only change it on the server, with scripts/rotate-key.sh.": "Beschermt de opgeslagen inloggegevens van je koppelingen. Wisselen kan alleen op de server, met scripts/rotate-key.sh.",
+    "The old key was removed too early. Functions that write are refused, because Tailr Core cannot tell whether a write from before the change already ran. Put the old key back on the server, or release the open runs in the Log.": "De oude sleutel is te vroeg verwijderd. Functies die schrijven worden geweigerd, omdat Tailr Core niet kan zien of een schrijfactie van vóór de wissel al is uitgevoerd. Zet de oude sleutel terug op de server, of geef de openstaande runs vrij in het Log.",
+    "The key was never changed.": "De sleutel is nog nooit gewisseld.",
+    "Everything uses the key of {date}.": "Alles gebruikt de sleutel van {date}.",
+    "The old key is no longer needed.": "De oude sleutel is niet meer nodig.",
+    "The old key can now be removed on the server.": "De oude sleutel mag nu weg op de server.",
+    "The old key is needed until {date}, so that Tailr Core recognizes repeated writes and webhooks from before the change.": "De oude sleutel is nodig tot {date}, zodat Tailr Core herhaalde schrijfacties en webhooks van vóór de wissel herkent.",
+    "The old key is also needed as long as these runs from before the change are open. A run that ended normally counts for one more day; check and release an uncertain run in the Log.": "De oude sleutel is ook nodig zolang deze runs van vóór de wissel openstaan. Een run die gewoon is afgelopen, telt nog één dag mee; controleer een onzekere run en geef hem vrij in het Log.",
+    "These values could not be read during the change. Set them again:": "Deze waarden waren bij het wisselen niet te lezen. Stel ze opnieuw in:",
+    "Values with the old key are still in the database file. Tailr Core tries to remove them again at the next start; check the free disk space.": "In het databasebestand staan nog waarden met de oude sleutel. Bij de volgende start probeert Tailr Core ze weer op te ruimen; controleer de vrije schijfruimte."
   }
 }
