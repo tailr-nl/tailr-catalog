@@ -15,6 +15,7 @@ translations/   Translations of the admin environment: index.json and one file p
                 English is built into Tailr Core; Dutch (nl.json) and other languages come from here.
 tests/          Tests of connector code against mocked APIs: node tests/run.mjs [connector].
 schemas/        JSON schemas for connector.json, plugin.json, translation files and translations/index.json.
+scripts/        Tools for maintainers: variants of connectors, and making a release (RELEASING.md).
 ```
 
 | Connector | What |
