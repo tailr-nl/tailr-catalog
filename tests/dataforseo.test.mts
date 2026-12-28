@@ -10,6 +10,10 @@ const volume = await load("get_search_volume");
 const top = await load("get_top_results");
 const suggestions = await load("get_keyword_suggestions");
 const competitor = await load("get_competitor_keywords");
+const requestTop = await load("request_top_results");
+const requestVolume = await load("request_search_volume");
+const collectTop = await load("collect_top_results");
+const collectVolume = await load("collect_search_volume");
 
 const VOLUME = "/keywords_data/google_ads/search_volume/live";
 const SERP = "/serp/google/organic/live/regular";
@@ -143,7 +147,139 @@ for (const [status, re] of [[402, /402 Payment Required/], [500, /^error$/]] as 
   assert.deepEqual(out.prices.get_search_volume, { per_request_usd: 0.09, per_result_usd: 0 });
   assert.deepEqual(out.prices.get_keyword_suggestions, { per_request_usd: 0.012, per_result_usd: 0.00012 });
   assert.equal(out.prices.get_competitor_keywords, null);
+  assert.equal(out.prices.request_top_results, null);
+  assert.equal(out.prices.request_search_volume, null);
   assert.ok(!JSON.stringify(out).includes("iemand"));
+}
+
+// Standard: de prijzen van het plaatsen, bij normale prioriteit.
+{
+  const at = (cost: number, high = cost) => ({ priority_normal: [{ cost_type: "per_request", cost }], priority_high: [{ cost_type: "per_request", cost: high }] });
+  const { ctx } = makeCtx({ routes: { "GET /appendix/user_data": answer([{ money: { balance: 1 }, price: {
+    serp: { task_post: at(0.0006, 0.0012) },
+    keywords_data: { google_ads: { search_volume: { task_post: at(0.06) } } },
+  } }]) } });
+  const out = await account({}, ctx);
+  assert.deepEqual(out.prices.request_top_results, { per_request_usd: 0.0006, per_result_usd: 0 });
+  assert.deepEqual(out.prices.request_search_volume, { per_request_usd: 0.06, per_result_usd: 0 });
+}
+
+// Standard: plaatsen.
+const SERP_POST = "/serp/google/organic/task_post";
+const VOLUME_POST = "/keywords_data/google_ads/search_volume/task_post";
+const uuid = (n: number) => `12281554-0696-0066-0000-${String(n).padStart(12, "0")}`;
+const made = (keyword: string | undefined, n: number, over: any = {}) => ({ id: uuid(n), status_code: 20100, status_message: "Task Created.", cost: 0.0006, data: keyword === undefined ? {} : { keyword }, result: null, ...over });
+const posted = (tasks: any[], over: any = {}) => ({ status_code: 20000, status_message: "Ok.", tasks, ...over });
+
+// Aangemaakt: 100 woorden zijn één HTTP-verzoek; de items volgen de invoer, ook als de bron ze anders teruggeeft.
+{
+  const words = Array.from({ length: 100 }, (_, i) => `Woord ${i}`);
+  const tasks = words.map((w, i) => made(w.toLowerCase(), i)).reverse();
+  const { out, requests } = await run(requestTop, { keywords: words, ...NL }, SERP_POST, posted(tasks, { cost: 0.06 }));
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].body.length, 100);
+  assert.deepEqual(requests[0].body[0], { keyword: "woord 0", ...NL, depth: 10, device: "desktop", priority: 1, resolve_poisoned_results: false, resolve_goto_urls: true });
+  assert.deepEqual(out.items.map((i: any) => [i.keyword, i.task_id]), words.map((w, i) => [w.toLowerCase(), uuid(i)]));
+  assert.deepEqual(out.items[0], { keyword: "woord 0", status: "created", task_id: uuid(0), cost_usd: 0.0006 });
+  assert.equal(out.cost_usd, 0.06);
+  assert.equal(out.environment, "live");
+  assert.equal(out.source, "DataForSEO");
+}
+{
+  const { out, requests } = await run(requestTop, { keywords: ["a", "a"], ...NL, depth: 20, device: "mobile", priority: "high" }, SERP_POST, posted([made("a", 1), made("a", 2)]));
+  assert.equal(requests[0].body[0].priority, 2);
+  assert.equal("resolve_goto_urls" in requests[0].body[0], false);
+  assert.deepEqual(out.items.map((i: any) => i.task_id), [uuid(1), uuid(2)]);
+  assert.equal(out.cost_usd, 0.0012);
+}
+
+// Deels mislukt, en een woord zonder taak in het antwoord.
+{
+  const { out } = await run(requestTop, { keywords: ["a", "b", "c"], ...NL }, SERP_POST, posted([made("a", 1), made("b", 2, { status_code: 40501, status_message: "Invalid Field.", cost: 0 })]));
+  assert.deepEqual(out.items.map((i: any) => i.status), ["created", "failed", "failed"]);
+  assert.deepEqual(out.items[1], { keyword: "b", status: "failed", task_id: null, cost_usd: 0, error: { code: 40501, message: "Invalid Field." } });
+  assert.equal(out.items[2].task_id, null);
+  assert.equal(out.items[2].cost_usd, null);
+  assert.equal(out.cost_usd, null);
+}
+
+// Het hele verzoek mislukt: elk item failed met die fout.
+{
+  const down = { status_code: 40200, status_message: "Payment Required.", cost: 0, tasks: null };
+  const { out } = await run(requestTop, { keywords: ["a", "b"], ...NL }, SERP_POST, down);
+  assert.deepEqual(out.items.map((i: any) => [i.keyword, i.status, i.task_id, i.error.code]), [["a", "failed", null, 40200], ["b", "failed", null, 40200]]);
+  assert.equal(out.cost_usd, 0);
+  const vol = (await run(requestVolume, { keywords: ["a", "b"], ...NL }, VOLUME_POST, down)).out;
+  assert.equal(vol.items.length, 1);
+  assert.equal(vol.items[0].error.code, 40200);
+}
+
+// Zoekvolume: alle woorden in één taak.
+{
+  const { out, requests } = await run(requestVolume, { keywords: ["Stoel", "stoel", "kruk"], history_months: 24, ...NL }, VOLUME_POST, posted([made(undefined, 7, { cost: 0.06 })], { cost: 0.06 }));
+  assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0].body, [{ keywords: ["stoel", "kruk"], ...NL, date_from: "2024-12-01" }]);
+  assert.deepEqual(out.items, [{ status: "created", task_id: uuid(7), cost_usd: 0.06 }]);
+  assert.equal(out.cost_usd, 0.06);
+}
+
+// HTTP 402 en andere HTTP-fouten bij het plaatsen: een melding, geen tweede poging.
+for (const [fn, path, args] of [[requestTop, SERP_POST, { keywords: ["a"], ...NL }], [requestVolume, VOLUME_POST, { keywords: ["a"], ...NL }]] as const) {
+  for (const [status, re] of [[402, /402 Payment Required/], [500, /^error$/]] as const) {
+    const { ctx, requests } = makeCtx({ routes: { [`POST ${path}`]: { __status: status } } });
+    await assert.rejects(fn(args, ctx), (e: any) => re.test(e.message));
+    assert.equal(requests.length, 1);
+  }
+}
+
+// Standard: ophalen.
+const SERP_GET = "/serp/google/organic/task_get/regular";
+const VOLUME_GET = "/keywords_data/google_ads/search_volume/task_get";
+const collect = async (fn: any, path: string, data: any) => {
+  const { ctx, requests } = makeCtx({ routes: { [`GET ${path}/${uuid(1)}`]: data } });
+  return { out: await fn({ task_id: uuid(1) }, ctx), requests };
+};
+
+// Klaar: dezelfde vorm als de Live-functie, kosten 0.
+{
+  const items = [{ type: "paid", rank_group: 1 }, ...Array.from({ length: 11 }, (_, i) => ({ type: "organic", rank_group: i + 1, domain: "site.example", url: "https://site.example/", title: "T" }))];
+  const result = [{ keyword: "stoel", datetime: "2026-12-28 10:00:00 +00:00", items }];
+  const { out, requests } = await collect(collectTop, SERP_GET, answer(result, { cost: 0, data: { keyword: "stoel", ...NL, device: "desktop", depth: 10 } }));
+  assert.equal(requests.length, 1);
+  const live = (await run(top, { keyword: "stoel", ...NL }, SERP, answer(result))).out;
+  assert.deepEqual(Object.keys(out), Object.keys(live));
+  assert.deepEqual(out, { ...live, task_id: uuid(1), cost_usd: 0 });
+  assert.equal(out.count, 10);
+}
+{
+  const data = { keywords: ["stoel", "onbekend"], ...NL };
+  const result = [{ keyword: "stoel", search_volume: 100, monthly_searches: [] }];
+  const { out } = await collect(collectVolume, VOLUME_GET, answer(result, { cost: 0, data }));
+  const live = (await run(volume, { keywords: data.keywords, ...NL }, VOLUME, answer(result))).out;
+  assert.deepEqual(Object.keys(out), Object.keys(live));
+  assert.deepEqual(out, { ...live, task_id: uuid(1), cost_usd: 0 });
+  assert.deepEqual(out.items.map((i: any) => i.volume), [100, null]);
+}
+
+// Nog niet klaar, verlopen, onbekend, deels en zonder resultaat.
+for (const [code, status] of [[40601, "pending"], [40602, "pending"], [40403, "failed"], [40401, "failed"], [40102, "no_results"], [40106, "partial"]] as const) {
+  for (const [fn, path] of [[collectTop, SERP_GET], [collectVolume, VOLUME_GET]] as const) {
+    const { out } = await collect(fn, path, answer(null, { status_code: code, status_message: "X.", cost: 0 }));
+    assert.equal(out.status, status, String(code));
+    assert.equal(out.cost_usd, 0);
+    assert.equal(out.count, 0);
+    assert.deepEqual(out.items, []);
+    assert.deepEqual(out.error, status === "failed" ? { code, message: "X." } : undefined);
+  }
+}
+
+// Een id dat geen DataForSEO-id is, komt nooit in een adres.
+for (const task_id of [undefined, "", 5, "abc", "../../../appendix/user_data", `${uuid(1)}/x`, `${uuid(1)}?a=1`, `${uuid(1)}\n`, ` ${uuid(1)}`]) {
+  for (const fn of [collectTop, collectVolume]) {
+    const { ctx, requests } = makeCtx({ routes: {} });
+    await fails(fn({ task_id }, ctx), "invalid_input");
+    assert.equal(requests.length, 0);
+  }
 }
 
 // Ongeldige invoer stopt voordat er iets betaald wordt.
@@ -162,6 +298,13 @@ for (const [fn, args] of [
   [suggestions, { keyword: "a", ...NL, limit: 0 }],
   [competitor, { competitor: "https://ander.example/", own_domain: "eigen.example", ...NL }],
   [competitor, { competitor: "www.eigen.example", own_domain: "eigen.example", ...NL }],
+  [requestTop, { keywords: [], ...NL }],
+  [requestTop, { keywords: Array(101).fill("a"), ...NL }],
+  [requestTop, { keywords: ["a", "site:example.com"], ...NL }],
+  [requestTop, { keywords: ["a"], ...NL, priority: "urgent" }],
+  [requestTop, { keywords: ["a"], ...NL, depth: 200 }],
+  [requestVolume, { keywords: Array(1001).fill("a"), ...NL }],
+  [requestVolume, { keywords: ["a"], ...NL, history_months: 48 }],
 ] as [any, any][]) {
   const { ctx, requests } = makeCtx({ routes: {} });
   await fails(fn(args, ctx), "invalid_input");
@@ -172,12 +315,14 @@ for (const [fn, args] of [
 for (const keyword of ["kast 2:1 schaal", "android: app", "website: maken", "krabpaal info : prijs", '"krab-paal" xl', "vidéo: chat"])
   await run(top, { keyword, ...NL }, SERP, answer([{ items: [] }]));
 
-// Alles wat geld kost is nooit leesniveau, wordt nooit herhaald en doet één verzoek.
+// Alles wat geld kost is nooit leesniveau, wordt nooit herhaald en doet één verzoek. Ophalen is gratis en komt nooit uit een cache.
 {
   const m = JSON.parse(readFileSync(new URL("connector.json", dir), "utf8"));
   assert.equal(m.limits.retries, 0);
+  assert.equal(m.limits.cacheTtlSeconds, 0);
   for (const s of m.scripts.filter((s: any) => s.name !== "get_account")) {
-    assert.deepEqual([s.level, s.confirmationRequired, s.limits.maxCalls], ["write", "ai", 1], s.name);
+    const free = s.name.startsWith("collect_");
+    assert.deepEqual([s.level, s.confirmationRequired, s.limits.maxCalls], free ? ["read", undefined, 1] : ["write", "ai", 1], s.name);
   }
 }
 console.log("dataforseo: ok");
