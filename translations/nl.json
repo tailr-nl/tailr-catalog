@@ -3086,6 +3086,16 @@
     "No passkey was used. Try again, or choose another way.": "Er is geen passkey gebruikt. Probeer het opnieuw, of kies een andere manier.",
     "This device or password manager already has a passkey for this account.": "Dit apparaat of deze wachtwoordmanager heeft al een passkey voor dit account.",
     "Your browser could not use a passkey here. Check that you opened Tailr Core at its own address.": "Je browser kon hier geen passkey gebruiken. Controleer of je Tailr Core op het eigen adres hebt geopend.",
-    "All passkeys of this user are removed as well.": "Alle passkeys van deze gebruiker worden ook verwijderd."
+    "All passkeys of this user are removed as well.": "Alle passkeys van deze gebruiker worden ook verwijderd.",
+    "Automatic sign-out": "Automatisch uitloggen",
+    "Applies to everyone who is signed in with a browser. Connected AI tools and apps keep working.": "Geldt voor iedereen die in een browser is ingelogd. Verbonden AI-tools en apps blijven werken.",
+    "Sign out a fixed time after signing in": "Uitloggen een vaste tijd na het inloggen",
+    "Using Tailr Core does not extend this. Anyone who signed in longer ago is signed out right away, including you.": "Gebruik van Tailr Core verlengt dit niet. Wie langer geleden inlogde, wordt meteen uitgelogd, jij ook.",
+    "Sign out after (days)": "Uitloggen na (dagen)",
+    "Sign out after inactivity": "Uitloggen na inactiviteit",
+    "Only clicking and typing count. A page that is left open and refreshes itself does not.": "Alleen klikken en typen tellen. Een pagina die openstaat en zichzelf ververst, telt niet.",
+    "Sign out after inactivity (hours)": "Uitloggen na inactiviteit (uren)",
+    "You were signed out because you hadn't used Tailr Core for a while. Sign in to continue where you left off.": "Je bent uitgelogd omdat je Tailr Core een tijd niet hebt gebruikt. Log in om verder te gaan waar je was.",
+    "You were signed out because it has been a while since you last signed in. Sign in to continue where you left off.": "Je bent uitgelogd omdat je lang geleden voor het laatst hebt ingelogd. Log in om verder te gaan waar je was."
   }
 }
