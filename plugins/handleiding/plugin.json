@@ -16,13 +16,13 @@
       }
     ],
     "whatsNew": {
-      "en": "Apps read the guide without the names and email addresses of the administrators. Colleagues still see them, unless you fill in a contact.",
-      "nl": "Apps lezen de handleiding zonder de namen en e-mailadressen van de beheerders. Collega’s zien die nog wel, tenzij je een contact invult."
+      "en": "The message that a text is too long is now shown in your own language.",
+      "nl": "De melding dat een tekst te lang is, zie je nu in je eigen taal."
     }
   },
   "$schema": "../../schemas/plugin.json",
   "id": "handleiding",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "api": "1.9",
   "title": { "en": "Guide", "nl": "Handleiding" },
   "summary": {

@@ -5,7 +5,7 @@
 <div id="notice" role="status"></div><div id="pending"></div><div id="list"></div>
 <section class="card"><div class="card-head"><h2 data-i18n="Have your AI build a dashboard"></h2></div><p data-i18n="Ask your connected AI tool to build and save a dashboard. It appears here for you to review before opening."></p><p class="hint" id="limits"></p><p class="hint" id="stats" hidden></p></section>
 <script src="/api/frame/host.js"></script><script src="/api/p/dashboards/ui/shared.js"></script><script>
-const { t, esc, name, call, toast, when, theme } = DashboardUI;
+const { t, errorText, esc, name, call, toast, when, theme } = DashboardUI;
 const base = "/api/p/dashboards", focus = new URLSearchParams(location.search).get("confirm");
 const levels = { read: "Read", write: "Write", admin: "Admin" };
 const statuses = { active: ["Active", "badge-success"], disabled: ["Off", "badge-neutral"], pending: ["To confirm", "badge-warning"], rejected: ["Rejected", "badge-danger"] };
@@ -54,7 +54,7 @@ async function review(d) {
             }
         }
         catch (err) {
-            toast("error", t(err.message));
+            toast("error", errorText(err));
         }
         finally {
             button.disabled = false;
@@ -85,7 +85,7 @@ function card(d) {
         await load();
     }
     catch (err) {
-        toast("error", t(err.message));
+        toast("error", errorText(err));
     }
     finally {
         button.disabled = false;
@@ -113,7 +113,7 @@ async function load() { const notice = document.getElementById("notice"), pendin
         document.getElementById(`review-${focus}`)?.scrollIntoView({ block: "start" });
 }
 catch (err) {
-    notice.innerHTML = `<div class="alert alert-danger">${esc(t(err.message))}</div>`;
+    notice.innerHTML = `<div class="alert alert-danger">${esc(errorText(err))}</div>`;
 } }
 load();
 </script></body></html>

@@ -2,6 +2,8 @@
 (() => {
     const host = () => window.parent.tailr;
     const t = (key, vars = {}) => host()?.t(key, vars) ?? key.replace(/\{(\w+)\}/g, (all, name) => vars[name] ?? all);
+    // Een fout met waarden erin (errorText) wordt vertaald met die waarden
+    const errorText = (err) => t(err.body?.errorText ?? err.message, err.body?.errorValues);
     const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const text = (value) => typeof value === "object" && value ? value[host()?.locale] || value.en || value.nl || "" : value || "";
     const name = (tool) => text(tool.title) || tool.name.split("__").pop().replaceAll("_", " ");
@@ -16,5 +18,5 @@
         document.querySelectorAll("details.menu[open]").forEach((el) => { el.open = false; el.querySelector("summary").focus(); }); });
     document.addEventListener("pointerdown", (e) => document.querySelectorAll("details.menu[open]").forEach((el) => { if (!el.contains(e.target))
         el.open = false; }));
-    window.DashboardUI = { t, esc, text, name, call, toast, when, theme };
+    window.DashboardUI = { t, errorText, esc, text, name, call, toast, when, theme };
 })();

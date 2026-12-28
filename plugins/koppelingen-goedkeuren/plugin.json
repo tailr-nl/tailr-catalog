@@ -6,13 +6,13 @@
       "nl": "Controleer koppelingen en bronnen die via AI zijn aangevraagd onder Koppelingen goedkeuren voordat je ze beschikbaar maakt."
     },
     "whatsNew": {
-      "en": "The email about the decision goes to the requester's current address, also after a change of address. A requester who has been removed or blocked gets no email.",
-      "nl": "De mail over de beslissing gaat naar het huidige adres van de aanvrager, ook na een adreswijziging. Een aanvrager die is verwijderd of geblokkeerd krijgt geen mail."
+      "en": "If the setup page cannot be opened, the message is now shown in your own language.",
+      "nl": "Kan de invulpagina niet open, dan zie je de melding nu in je eigen taal."
     }
   },
   "$schema": "../../schemas/plugin.json",
   "id": "koppelingen-goedkeuren",
-  "version": "2.4.1",
+  "version": "2.4.2",
   "api": "1.8",
   "title": {
     "en": "Approve connections",

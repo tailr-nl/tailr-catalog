@@ -122,6 +122,9 @@ const BODY = { adapterId: "winkel", slug: "winkel", name: "Winkel", expectedRevi
   const failed = await t.open(JOEP, "pp_1");
   assert.equal(failed.status, 409);
   assert.match(failed.body.error, /changed\. Make the request again/);
+  // Het scherm vertaalt de tekst met de reden erin
+  assert.equal(failed.body.errorText, "{reason}. Make the request again if you still need it.");
+  assert.deepEqual(failed.body.errorValues, { reason: "The connector changed" });
   assert.deepEqual(t.blocks(JOEP), []);
 }
 
