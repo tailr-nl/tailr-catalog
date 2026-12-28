@@ -46,14 +46,14 @@
       }
     ],
     "whatsNew": {
-      "en": "Search volumes and Google results can now be requested at a much lower price: place the request and collect the result later for free.",
-      "nl": "Zoekvolumes en Google-resultaten kun je nu veel goedkoper opvragen: je plaatst de opdracht en haalt het resultaat later gratis op."
+      "en": "Google results are now checked for polluted results, which DataForSEO replaces with verified ones. Each keyword costs one extra results page.",
+      "nl": "Google-resultaten worden nu gecontroleerd op vervuilde resultaten, die DataForSEO vervangt door gecontroleerde. Per zoekwoord kost dat één extra resultatenpagina."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "dataforseo",
   "name": "DataForSEO",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "minCore": "0.4.13",
   "maturity": "beta",
   "description": {
@@ -213,8 +213,8 @@
         "en": "The balance of the DataForSEO account and its price per kind of request.",
         "nl": "Het saldo van het DataForSEO-account en de prijs per soort opvraging."
       },
-      "description": "Gratis. Saldo in USD en per betaalde functie de prijs van dit account: per_request_usd per opvraging en per_result_usd per teruggegeven resultaat (USD, zonder btw). null = onbekend. Gebruik dit om vooraf de kosten te noemen. request_top_results (normale prioriteit, per 10 resultaten; hoge prioriteit kost meer en staat er niet bij) en request_search_volume (per taak) zijn de goedkopere Standard-methode.",
-      "version": "0.2.0",
+      "description": "Gratis. Saldo in USD en per betaalde functie de prijs van dit account: per_request_usd per opvraging en per_result_usd per teruggegeven resultaat (USD, zonder btw). null = onbekend. Gebruik dit om vooraf de kosten te noemen. request_top_results (normale prioriteit, per 10 resultaten; hoge prioriteit kost meer en staat er niet bij) en request_search_volume (per taak) zijn de goedkopere Standard-methode. De prijzen van get_top_results en request_top_results zijn per pagina van 10 resultaten: per opvraging (per zoekwoord) komt er voor de controle op vervuilde resultaten één pagina bij, dus diepte 10 = 2 pagina's en diepte 20 = 3.",
+      "version": "0.2.1",
       "level": "read",
       "file": "tools/get_account.ts",
       "uses": [],
@@ -289,11 +289,11 @@
         "nl": "Google-resultaten"
       },
       "summary": {
-        "en": "The websites in Google's results for one keyword in one country. Costs money per 10 results.",
-        "nl": "De websites in de resultaten van Google voor één zoekwoord in één land. Kost geld per 10 resultaten."
+        "en": "The websites in Google's results for one keyword in one country, checked for polluted results. Costs money per 10 results, plus one page for the check.",
+        "nl": "De websites in de resultaten van Google voor één zoekwoord in één land, gecontroleerd op vervuilde resultaten. Kost geld per 10 resultaten, plus één pagina voor de controle."
       },
-      "description": "BETAALD, per 10 resultaten. De gewone resultaten van Google op dit moment, zonder advertenties: position, domain, url en title. Een omleiding van Google die DataForSEO niet heeft opgelost (url https://google.com/goto?url=…) heeft domain null en unresolved_redirect true; url is dan het goto-adres, dat de aanroeper zelf kan volgen. domain is nooit google.com voor zo'n omleiding. Posities verschillen per moment, plaats en apparaat. Antwoord: status (ok, partial, no_results of failed met error), cost_usd (echte kosten in USD zonder btw, null = onbekend), fetched_at, environment en items. Bij environment sandbox zijn het nepgegevens.",
-      "version": "0.1.2",
+      "description": "BETAALD, per 10 resultaten, plus altijd één extra pagina voor de controle op vervuilde resultaten (diepte 10 = 2 pagina's, diepte 20 = 3). De gewone resultaten van Google op dit moment, zonder advertenties: position, domain, url en title. Een omleiding van Google die DataForSEO niet heeft opgelost (url https://google.com/goto?url=…) heeft domain null en unresolved_redirect true; url is dan het goto-adres, dat de aanroeper zelf kan volgen. domain is nooit google.com voor zo'n omleiding. Posities verschillen per moment, plaats en apparaat. Antwoord: status (ok, partial, no_results of failed met error), cost_usd (echte kosten in USD zonder btw, null = onbekend), fetched_at, environment en items. Bij environment sandbox zijn het nepgegevens. checked true: er is om controle gevraagd. from_web true bij een item: DataForSEO heeft dat resultaat vervangen of toegevoegd; restored is hun aantal. restored 0 = schoon, of de bron kon niet vergelijken; dat onderscheid geeft de bron niet. restored null = onbekend: de bron meldt het niet.",
+      "version": "0.2.0",
       "level": "write",
       "confirmationRequired": "ai",
       "file": "tools/get_top_results.ts",
@@ -436,11 +436,11 @@
         "nl": "Google-resultaten aanvragen"
       },
       "summary": {
-        "en": "Requests Google results for many keywords to collect later, cheaper than direct. Costs money per 10 results.",
-        "nl": "Vraagt Google-resultaten voor veel zoekwoorden aan om later op te halen, goedkoper dan direct. Kost geld per 10 resultaten."
+        "en": "Requests Google results for many keywords to collect later, cheaper than direct. Costs money per 10 results, plus one page per keyword for the check against polluted results.",
+        "nl": "Vraagt Google-resultaten voor veel zoekwoorden aan om later op te halen, goedkoper dan direct. Kost geld per 10 resultaten, plus per zoekwoord één pagina voor de controle op vervuilde resultaten."
       },
-      "description": "BETAALD bij het plaatsen, per zoekwoord en per 10 resultaten. Goedkopere Standard-methode van get_top_results voor als er geen haast is: zet 1 tot 100 zoekwoorden als taken in de wachtrij, in één verzoek. Er komen nog geen resultaten terug; haal die later gratis op met collect_top_results en de task_id van elk zoekwoord. Nooit nog eens plaatsen om te kijken of het klaar is. Antwoord: cost_usd (totaal in USD zonder btw, null = onbekend), fetched_at, environment en items met status created of failed, task_id, cost_usd en bij failed error. Eén item per zoekwoord, in de gevraagde volgorde, met keyword; een dubbel zoekwoord wordt ook dubbel geplaatst.",
-      "version": "0.1.0",
+      "description": "BETAALD bij het plaatsen, per zoekwoord en per 10 resultaten, plus per zoekwoord altijd één extra pagina voor de controle op vervuilde resultaten (diepte 10 = 2 pagina's, diepte 20 = 3). Goedkopere Standard-methode van get_top_results voor als er geen haast is: zet 1 tot 100 zoekwoorden als taken in de wachtrij, in één verzoek. Er komen nog geen resultaten terug; haal die later gratis op met collect_top_results en de task_id van elk zoekwoord. Nooit nog eens plaatsen om te kijken of het klaar is. Antwoord: cost_usd (totaal in USD zonder btw, null = onbekend), fetched_at, environment en items met status created of failed, task_id, cost_usd en bij failed error. Eén item per zoekwoord, in de gevraagde volgorde, met keyword; een dubbel zoekwoord wordt ook dubbel geplaatst. checked true: de taken zijn met controle geplaatst; bewaar dat bij de task_id's.",
+      "version": "0.2.0",
       "level": "write",
       "confirmationRequired": "ai",
       "file": "tools/request_top_results.ts",
@@ -509,8 +509,8 @@
         "en": "Collects requested Google results. Free.",
         "nl": "Haalt aangevraagde Google-resultaten op. Gratis."
       },
-      "description": "Gratis, tot 30 dagen na het plaatsen. Haalt het resultaat van één zoekwoord uit request_top_results op. Antwoord in dezelfde vorm als get_top_results, met status ok, partial, no_results, failed (met error) of pending (nog niet klaar: later opnieuw ophalen). cost_usd is altijd 0: betaald is bij het plaatsen.",
-      "version": "0.1.0",
+      "description": "Gratis, tot 30 dagen na het plaatsen. Haalt het resultaat van één zoekwoord uit request_top_results op. Antwoord in dezelfde vorm als get_top_results, met status ok, partial, no_results, failed (met error) of pending (nog niet klaar: later opnieuw ophalen). cost_usd is altijd 0: betaald is bij het plaatsen. Item from_web true: DataForSEO heeft een vervuild resultaat vervangen of aangevuld; restored is hun aantal. restored 0 = schoon, niet gecontroleerd, of de bron kon niet vergelijken; null = onbekend, de bron meldt het niet. Of er gecontroleerd is, staat in checked van request_top_results.",
+      "version": "0.2.0",
       "level": "read",
       "file": "tools/collect_top_results.ts",
       "uses": [],

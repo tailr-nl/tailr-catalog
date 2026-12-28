@@ -82,14 +82,16 @@ for (const [status, re] of [[402, /402 Payment Required/], [500, /^error$/]] as 
   assert.equal(requests.length, 1);
 }
 
-// De top 10: alleen gewone resultaten, met de positie van Google. De dure extra's staan uit.
+// De top 10: alleen gewone resultaten, met de positie van Google. De controle op vervuilde resultaten staat aan.
 {
   const items = [
     { type: "paid", rank_group: 1, rank_absolute: 1, domain: "ad.example" },
     ...Array.from({ length: 11 }, (_, i) => ({ type: "organic", rank_group: i + 1, rank_absolute: i + 2, domain: `www.site${i + 1}.example`, url: `https://www.site${i + 1}.example/x`, title: `T${i + 1}` })),
   ];
   const { out, requests } = await run(top, { keyword: "stoel", location_code: 2056, language_code: "nl" }, SERP, answer([{ datetime: "2026-12-14 12:00:01 +00:00", items }], { cost: 0.002 }), { ENVIRONMENT: "sandbox" });
-  assert.deepEqual(requests[0].body, [{ keyword: "stoel", location_code: 2056, language_code: "nl", depth: 10, device: "desktop", resolve_poisoned_results: false }]);
+  assert.deepEqual(requests[0].body, [{ keyword: "stoel", location_code: 2056, language_code: "nl", depth: 10, device: "desktop", resolve_poisoned_results: true }]);
+  assert.equal(out.checked, true);
+  assert.equal(out.restored, null);
   assert.equal(out.environment, "sandbox");
   assert.equal(out.count, 10);
   assert.deepEqual(out.items[0], { position: 1, domain: "www.site1.example", url: "https://www.site1.example/x", title: "T1" });
@@ -112,6 +114,23 @@ for (const [status, re] of [[402, /402 Payment Required/], [500, /^error$/]] as 
   assert.equal(out.items[1].domain, null);
   assert.equal(out.items[1].unresolved_redirect, true);
   assert.deepEqual(out.items.slice(2).map((i: any) => [i.domain, "unresolved_redirect" in i]), [["www.site.example", false], ["support.google.com", false], ["google.com", false]]);
+}
+
+// Herstelde resultaten: from_web per item en het aantal in restored, bij Live en Standard. Rare checks tellen niet; zonder checks is het onbekend (null).
+{
+  const item = (n: number, checks?: unknown, url = "https://site.example/") => ({ type: "organic", rank_group: n, domain: "site.example", url, title: "T", ...(checks === undefined ? {} : { checks }) });
+  const odd = [undefined, null, [], "from_web", { from_web: true }, ["is_image"], [null, 1]].map((c, i) => item(i + 1, c));
+  const restored = [item(1, ["from_web"]), item(2), item(3, ["is_image", "from_web"], "https://google.com/goto?url=X"), { type: "paid", checks: ["from_web"] }];
+  for (const [items, n] of [[odd, 0], [restored, 2], [[item(1), item(2)], null], [[], null]] as const) {
+    const live = (await run(top, { keyword: "a", ...NL }, SERP, answer([{ items }]))).out;
+    const { ctx } = makeCtx({ routes: { "GET /serp/google/organic/task_get/regular/12281554-0696-0066-0000-000000000001": answer([{ items }], { data: { keyword: "a", ...NL, depth: 10 } }) } });
+    const later = await collectTop({ task_id: "12281554-0696-0066-0000-000000000001" }, ctx);
+    for (const out of [live, later]) {
+      assert.equal(out.restored, n);
+      assert.equal(out.items.filter((i: any) => i.from_web === true).length, n ?? 0);
+      assert.equal(out.items.filter((i: any) => "from_web" in i).length, n ?? 0);
+    }
+  }
 }
 
 // Suggesties en zoekwoorden van een concurrent.
@@ -178,7 +197,8 @@ const posted = (tasks: any[], over: any = {}) => ({ status_code: 20000, status_m
   const { out, requests } = await run(requestTop, { keywords: words, ...NL }, SERP_POST, posted(tasks, { cost: 0.06 }));
   assert.equal(requests.length, 1);
   assert.equal(requests[0].body.length, 100);
-  assert.deepEqual(requests[0].body[0], { keyword: "woord 0", ...NL, depth: 10, device: "desktop", priority: 1, resolve_poisoned_results: false, resolve_goto_urls: true });
+  assert.deepEqual(requests[0].body[0], { keyword: "woord 0", ...NL, depth: 10, device: "desktop", priority: 1, resolve_poisoned_results: true, resolve_goto_urls: true });
+  assert.equal(out.checked, true);
   assert.deepEqual(out.items.map((i: any) => [i.keyword, i.task_id]), words.map((w, i) => [w.toLowerCase(), uuid(i)]));
   assert.deepEqual(out.items[0], { keyword: "woord 0", status: "created", task_id: uuid(0), cost_usd: 0.0006 });
   assert.equal(out.cost_usd, 0.06);
@@ -188,6 +208,7 @@ const posted = (tasks: any[], over: any = {}) => ({ status_code: 20000, status_m
 {
   const { out, requests } = await run(requestTop, { keywords: ["a", "a"], ...NL, depth: 20, device: "mobile", priority: "high" }, SERP_POST, posted([made("a", 1), made("a", 2)]));
   assert.equal(requests[0].body[0].priority, 2);
+  assert.ok(requests[0].body.every((t: any) => t.resolve_poisoned_results === true));
   assert.equal("resolve_goto_urls" in requests[0].body[0], false);
   assert.deepEqual(out.items.map((i: any) => i.task_id), [uuid(1), uuid(2)]);
   assert.equal(out.cost_usd, 0.0012);
@@ -247,8 +268,11 @@ const collect = async (fn: any, path: string, data: any) => {
   const { out, requests } = await collect(collectTop, SERP_GET, answer(result, { cost: 0, data: { keyword: "stoel", ...NL, device: "desktop", depth: 10 } }));
   assert.equal(requests.length, 1);
   const live = (await run(top, { keyword: "stoel", ...NL }, SERP, answer(result))).out;
-  assert.deepEqual(Object.keys(out), Object.keys(live));
-  assert.deepEqual(out, { ...live, task_id: uuid(1), cost_usd: 0 });
+  // Zelfde vorm, op checked na: dat weet alleen wie de taak plaatste.
+  const { checked, ...rest } = live;
+  assert.equal(checked, true);
+  assert.deepEqual(Object.keys(out), Object.keys(rest));
+  assert.deepEqual(out, { ...rest, task_id: uuid(1), cost_usd: 0 });
   assert.equal(out.count, 10);
 }
 {

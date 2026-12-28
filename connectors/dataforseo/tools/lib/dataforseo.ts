@@ -222,19 +222,25 @@ function isGoogleGoto(url: unknown): boolean {
   return (host === "google.com" || host === "www.google.com") && path === "/goto";
 }
 
-/** Eén gewoon resultaat. Een onopgeloste omleiding krijgt domain null; de url blijft het goto-adres. */
+/**
+ * Eén gewoon resultaat. Een onopgeloste omleiding krijgt domain null; de url blijft het goto-adres.
+ * from_web: DataForSEO heeft een vervuild resultaat vervangen of aangevuld (resolve_poisoned_results).
+ */
 function serpItem(i: any): Row {
   const url = i.url ?? null;
-  if (isGoogleGoto(url)) return { position: num(i.rank_group), domain: null, url, title: i.title ?? null, unresolved_redirect: true };
-  return { position: num(i.rank_group), domain: i.domain ?? null, url, title: i.title ?? null };
+  const restored = Array.isArray(i.checks) && i.checks.includes("from_web") ? { from_web: true } : {};
+  if (isGoogleGoto(url)) return { position: num(i.rank_group), domain: null, url, title: i.title ?? null, unresolved_redirect: true, ...restored };
+  return { position: num(i.rank_group), domain: i.domain ?? null, url, title: i.title ?? null, ...restored };
 }
 
 /** Het deel van het antwoord na de kop: alleen gewone resultaten, hooguit depth. */
 export function serpAnswer(query: { keyword: unknown; location_code: unknown; language_code: unknown; device: unknown }, depth: number, result: Row[]): Row {
   const r: any = result[0] ?? {};
-  const items = (Array.isArray(r.items) ? r.items : [])
+  const organic = (Array.isArray(r.items) ? r.items : [])
     .filter((i: any) => i?.type === "organic")
-    .slice(0, depth)
-    .map(serpItem);
-  return { data_source: "Google", ...query, measured_at: r.datetime ?? null, ...(r.spell?.keyword ? { data_is_for: String(r.spell.keyword) } : {}), count: items.length, items };
+    .slice(0, depth);
+  const items = organic.map(serpItem);
+  // Zonder checks-veld is niet te zien of er iets is hersteld: dan null (onbekend), geen 0.
+  const restored = organic.some((i: any) => "checks" in i) ? items.filter((i: Row) => i.from_web).length : null;
+  return { data_source: "Google", ...query, measured_at: r.datetime ?? null, ...(r.spell?.keyword ? { data_is_for: String(r.spell.keyword) } : {}), restored, count: items.length, items };
 }

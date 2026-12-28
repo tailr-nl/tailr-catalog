@@ -10,16 +10,18 @@ export default async function requestTopResults(args: Row, ctx: any) {
   const device = deviceOf(ctx, args.device);
   const priority = args.priority ?? "normal";
   if (priority !== "normal" && priority !== "high") ctx.fail("invalid_input", "priority must be normal or high");
-  return postTasks(ctx, "/serp/google/organic/task_post", keywords.map((keyword) => ({
+  const posted = await postTasks(ctx, "/serp/google/organic/task_post", keywords.map((keyword) => ({
     keyword,
     ...market,
     depth,
     device,
     // Bij DataForSEO is 1 normaal en 2 hoog.
     priority: priority === "high" ? 2 : 1,
-    // Staat bij DataForSEO vanaf 21 december 2026 standaard aan en kost dan een extra pagina.
-    resolve_poisoned_results: false,
+    // Controle op vervuilde resultaten: altijd aan, kost één extra pagina per zoekwoord.
+    resolve_poisoned_results: true,
     // Bij normal is er geen haast: omleidingen van Google laten oplossen. Bij high niet, dat maakt de taak trager.
     ...(priority === "normal" ? { resolve_goto_urls: true } : {}),
   })));
+  // checked: de taken zijn met controle geplaatst. collect_top_results zegt dat niet; de aanroeper bewaart het.
+  return { ...posted, checked: true };
 }
