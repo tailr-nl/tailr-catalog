@@ -3269,6 +3269,13 @@
     "Still without a passkey or authenticator app: {names}. They need to set one up before they can manage again.": "Nog zonder passkey of authenticator-app: {names}. Zij moeten er eerst een instellen voordat ze weer kunnen beheren.",
     "Whoever has no passkey yet signs in as usual and then adds one first. Connected AI tools and apps keep working. Signing in with Microsoft or Google is not affected. If two-factor authentication is required too, a passkey is enough for both.": "Wie nog geen passkey heeft, logt gewoon in en voegt er dan eerst een toe. Verbonden AI-tools en apps blijven werken. Voor inloggen met Microsoft of Google verandert er niets. Is tweestapsverificatie ook verplicht, dan is een passkey genoeg voor allebei.",
     "A Git repository (GitHub, GitLab, Forgejo, Gitea or your own server) with a folder per plugin. The plugins appear in Plugins → Available; nothing is installed automatically. Requires your passkey, or two-factor authentication with the app.": "Een Git-repo (GitHub, GitLab, Forgejo, Gitea of een eigen server) met een map per plugin. De plugins verschijnen bij Plugins → Beschikbaar; er wordt niets vanzelf geïnstalleerd. Vraagt je passkey, of tweestapsverificatie met de app.",
-    "Confirm with your passkey to add this source. A recovery code or password is not enough here.": "Bevestig met je passkey om deze bron toe te voegen. Een herstelcode of wachtwoord is hier niet genoeg."
+    "Confirm with your passkey to add this source. A recovery code or password is not enough here.": "Bevestig met je passkey om deze bron toe te voegen. Een herstelcode of wachtwoord is hier niet genoeg.",
+    "Search fields": "Velden zoeken",
+    "Also show fields without a choice: {unchanged} stay unchanged, {masked} are always masked": "Toon ook velden zonder keuze: {unchanged} blijven ongewijzigd, {masked} zijn altijd afgeschermd",
+    "No field found.": "Geen veld gevonden.",
+    "There are no texts to choose.": "Er zijn geen teksten om te kiezen.",
+    "{shown} of {n} fields shown. Search to find the others.": "{shown} van {n} velden getoond. Zoek om de andere te vinden.",
+    "{n} fields are missing from this list, because the answers have too many. Texts among them stay masked. Ask the source for less data to see them.": "{n} velden ontbreken in deze lijst, omdat de antwoorden te veel velden hebben. Teksten daarin blijven afgeschermd. Vraag de bron om minder gegevens om ze te zien.",
+    "Safety check run": "Veiligheidstest uitgevoerd"
   }
 }
