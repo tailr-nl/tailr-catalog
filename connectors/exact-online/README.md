@@ -47,7 +47,7 @@ Only for apps, dashboards and tools (`audience: "api"`): `list_sales_invoices` a
 ## What the code may do (manifest)
 
 - **Host:** only the Exact domain from the settings (`start.exactonline.nl` by default).
-- **Requests:** `GET` on fixed resources: TransactionLines, BankEntryLines, ReportingBalance, FinancialPeriods, GLAccounts, Journals, Receivables, Payments, PayablesList, ReceivablesList, Documents, DocumentAttachments, Mailboxes, DefaultMailbox, PreferredMailboxForOperation, PurchaseEntries, SalesInvoices, SalesInvoiceLines, Accounts, Items, VATCodes and Divisions. Writing for the AI only: `PUT` on a document (`add_document_note`), `POST` on SalesInvoices and a `PUT` with only the invoice date if Exact did not take it over (`create_sales_invoice_draft`, `create_sales_credit_note_draft`). Processing is a `POST` on PrintedSalesInvoices, only in `process_sales_invoice` and `process_sales_credit_note`, and in `shop_invoice_process` and `shop_credit_process` (only for an app), with all sending options off. The other `shop_*` functions are only for an app too and can create a shop invoice, credit invoice, customer or item. The connection never deletes anything and never sends an invoice.
+- **Requests:** `GET` on fixed resources: TransactionLines, BankEntryLines, ReportingBalance, FinancialPeriods, GLAccounts, Journals, Receivables, Payments, PayablesList, ReceivablesList, Documents, DocumentAttachments, Mailboxes, DefaultMailbox, PreferredMailboxForOperation, PurchaseEntries, SalesInvoices, SalesInvoiceLines, Accounts, Items, VATCodes and Divisions. Writing for the AI only: `PUT` on a document (`add_document_note`), `POST` on SalesInvoices and a `PUT` with only the invoice date if Exact did not take it over (`create_sales_invoice_draft`, `create_sales_credit_note_draft`). Processing is a `POST` on PrintedSalesInvoices, only in `process_sales_invoice` and `process_sales_credit_note`, and in `shop_invoice_process` and `shop_credit_process` (only for an app), with all sending options off. The other `shop_*` functions are only for an app too and can create a shop invoice, credit invoice, customer or item. Only `shop_receipt_book` does a `POST` on GeneralJournalEntries, and only `shop_receipt_match` uses the XML upload of Exact (`/docs/XMLUpload.aspx`), for the topic MatchSets and nothing else. The connection never deletes anything and never sends an invoice.
 - Paging only with the `$skiptoken` from `__next`; the next URL itself is never requested.
 - The code does not see the OAuth token. Tailr Core adds and renews it.
 
@@ -217,3 +217,22 @@ An app uses this to credit a **whole** invoice that it booked itself with `shop_
 - **No more errors after writing.** `verified` is `true`, `false` (see `mismatches`) or `null` (not read back). `processed` is `true` or `null`. If something is not `true`, do not book again but look in Exact. Tailr Core reports an error on the write itself as an uncertain write step.
 - **Without a document**, `document_id` is `null`: the credit invoice may still have been processed.
 - `shop_invoice_pdf` keeps working after the invoice has been credited: a credit note under the same order number does not count as a second invoice.
+
+## Payouts of a shop (only for an app)
+
+A payment provider pays out many orders in one amount. An app uses this to divide such a payout over the invoices, and to match those invoices. The bank line itself has already been booked to a clearing account. The AI does not see these functions.
+
+| Function | What it does |
+|---|---|
+| `shop_receipt_status` (read) | Shows where one payout stands: `ready`, `booked`, `done`, `closed_elsewhere` or `mismatch` with the reasons |
+| `shop_receipt_book` (write) | Books one general journal entry: the clearing account debit, one credit line per invoice for the customer, and a payment difference of at most 2 cents per invoice. Then reads the entry back |
+| `shop_receipt_match` (write) | Matches each invoice with its own credit line and then reads the open items again |
+| `shop_receipt_match_set` (write) | The XML upload that `shop_receipt_match` uses. Do not call it yourself: it checks nothing |
+
+- **All three take the same input**, also after booking: `open_cents` stays the amount from before the entry. The settlement id is in the description of every line, and that is how the entry is found again.
+- **Books only when the state is `ready`.** Among other things, it refuses when an invoice belongs to another customer or order, has been partly paid or is already closed, when the clearing account shows another amount on that day, when there are two invoices of one customer in the payout, when the customer has another open credit, or when the currency is not EUR.
+- **The accounts must fit:** the general journal is of type 90, the receivables account of type 20, and no account has a VAT code, unless the journal does not use VAT. Otherwise Exact would add a VAT line.
+- **The answer of Exact to an upload is not proof.** `verified` is only `true` when the invoice and the credit line are both gone from the open items. The texts of Exact are in `messages`.
+- **After an error on a write**, do not repeat it but read `shop_receipt_status`. For a new attempt at matching, give a new `_tailr_operation`; for booking, never do that.
+- **Permissions:** the app needs `shop_receipt_match` as well as `shop_receipt_match_set`.
+- Exact has no other way to match: the REST API cannot do it. If Exact stops the XML upload, booking keeps working and you match by hand.
