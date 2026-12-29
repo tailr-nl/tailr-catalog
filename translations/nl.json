@@ -3294,6 +3294,8 @@
     "{n} fields are missing from this list, because the answers have too many. Texts among them stay masked. Ask the source for less data to see them.": "{n} velden ontbreken in deze lijst, omdat de antwoorden te veel velden hebben. Teksten daarin blijven afgeschermd. Vraag de bron om minder gegevens om ze te zien.",
     "Safety check run": "Veiligheidstest uitgevoerd",
     "The code of this webhook used more time, memory or requests than allowed.": "De code van deze webhook gebruikte meer tijd, geheugen of verzoeken dan toegestaan.",
-    "Too many functions were running at the same time, so the code of this webhook did not start.": "Er liepen te veel functies tegelijk, dus de code van deze webhook is niet gestart."
+    "Too many functions were running at the same time, so the code of this webhook did not start.": "Er liepen te veel functies tegelijk, dus de code van deze webhook is niet gestart.",
+    "You are signed out. You can sign in again, also with another account.": "Je bent uitgelogd. Je kunt opnieuw inloggen, ook met een ander account.",
+    "You may still be signed in here. Check your connection and try again.": "Misschien ben je hier nog ingelogd. Controleer je verbinding en probeer het opnieuw."
   }
 }
