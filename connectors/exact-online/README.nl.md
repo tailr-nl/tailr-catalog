@@ -45,7 +45,7 @@ Alleen voor apps, dashboards en tools (`audience: "api"`): `list_sales_invoices`
 ## Wat de code mag (manifest)
 
 - **Host:** alleen het Exact-domein uit de instellingen (standaard `start.exactonline.nl`).
-- **Verzoeken:** `GET` op vaste resources: TransactionLines, BankEntryLines, ReportingBalance, FinancialPeriods, GLAccounts, Journals, Receivables, Payments, PayablesList, ReceivablesList, Documents, DocumentAttachments, Mailboxes, DefaultMailbox, PreferredMailboxForOperation, PurchaseEntries, SalesInvoices, SalesInvoiceLines, Accounts, Items, VATCodes en Divisions. Schrijven voor de AI alleen: `PUT` op een document (`add_document_note`), `POST` op SalesInvoices en een `PUT` met alleen de factuurdatum als Exact die niet overnam (`create_sales_invoice_draft`, `create_sales_credit_note_draft`). Verwerken gaat met een `POST` op PrintedSalesInvoices, alleen in `process_sales_invoice` en `process_sales_credit_note`, en in `shop_invoice_process` en `shop_credit_process` (alleen voor een app), met alle verzendopties uit. De overige `shop_*`-functies zijn ook alleen voor een app en kunnen een winkelfactuur, creditfactuur, klant of artikel aanmaken. De koppeling verwijdert nooit iets en verstuurt nooit een factuur.
+- **Verzoeken:** `GET` op vaste resources: TransactionLines, BankEntryLines, ReportingBalance, FinancialPeriods, GLAccounts, Journals, Receivables, Payments, PayablesList, ReceivablesList, Documents, DocumentAttachments, Mailboxes, DefaultMailbox, PreferredMailboxForOperation, PurchaseEntries, SalesInvoices, SalesInvoiceLines, Accounts, Items, VATCodes en Divisions. Schrijven voor de AI alleen: `PUT` op een document (`add_document_note`), `POST` op SalesInvoices en een `PUT` met alleen de factuurdatum als Exact die niet overnam (`create_sales_invoice_draft`, `create_sales_credit_note_draft`). Verwerken gaat met een `POST` op PrintedSalesInvoices, alleen in `process_sales_invoice` en `process_sales_credit_note`, en in `shop_invoice_process` en `shop_credit_process` (alleen voor een app), met alle verzendopties uit. De overige `shop_*`-functies zijn ook alleen voor een app en kunnen een winkelfactuur, creditfactuur, klant of artikel aanmaken. Alleen `shop_receipt_book` doet een `POST` op GeneralJournalEntries, en alleen `shop_receipt_match` gebruikt de XML-upload van Exact (`/docs/XMLUpload.aspx`), voor het onderwerp MatchSets en niets anders. De koppeling verwijdert nooit iets en verstuurt nooit een factuur.
 - Bladeren alleen met de `$skiptoken` uit `__next`; de volgende URL zelf wordt nooit opgevraagd.
 - De code ziet het OAuth-token niet. Tailr Core voegt het toe en vernieuwt het.
 
@@ -215,3 +215,22 @@ Een app crediteert hiermee een **hele** factuur die ze zelf met `shop_invoice_dr
 - **Na het schrijven geen fout meer.** `verified` is `true`, `false` (zie `mismatches`) of `null` (niet teruggelezen). `processed` is `true` of `null`. Is er iets anders dan `true`, boek dan niet opnieuw maar kijk in Exact. Een fout op het schrijven zelf meldt Tailr Core als onzekere schrijfstap.
 - **Zonder document** is `document_id` `null`: de creditfactuur kan dan wel verwerkt zijn.
 - `shop_invoice_pdf` blijft werken nadat de factuur is gecrediteerd: een creditnota onder hetzelfde bestelnummer telt niet als tweede factuur.
+
+## Uitbetalingen van een webwinkel (alleen voor een app)
+
+Een betaaldienst betaalt veel bestellingen in één bedrag uit. Een app verdeelt zo'n uitbetaling hiermee over de facturen en lettert die facturen af. De bankregel zelf is dan al op een tussenrekening geboekt. De AI ziet deze functies niet.
+
+| Functie | Wat ze doet |
+|---|---|
+| `shop_receipt_status` (lezen) | Laat zien hoe één uitbetaling ervoor staat: `ready`, `booked`, `done`, `closed_elsewhere` of `mismatch` met de redenen |
+| `shop_receipt_book` (schrijven) | Boekt één memoriaal: de tussenrekening debet, per factuur één creditregel op de klant, en een betalingsverschil van hoogstens 2 cent per factuur. Leest de boeking daarna terug |
+| `shop_receipt_match` (schrijven) | Koppelt elke factuur aan haar eigen creditregel en leest daarna de openstaande posten opnieuw |
+| `shop_receipt_match_set` (schrijven) | De XML-upload die `shop_receipt_match` gebruikt. Roep haar niet zelf aan: ze controleert niets |
+
+- **Alle drie krijgen dezelfde invoer**, ook na het boeken: `open_cents` blijft het bedrag van vóór de boeking. Het nummer van de uitbetaling staat in de omschrijving van elke regel, en zo wordt de boeking teruggevonden.
+- **Boekt alleen als de stand `ready` is.** Ze weigert onder meer als een factuur van een andere klant of bestelling is, gedeeltelijk betaald of al dicht is, als de tussenrekening die dag een ander bedrag toont, als er twee facturen van één klant in de uitbetaling zitten, als de klant nog een andere open creditpost heeft, of als de valuta geen EUR is.
+- **De rekeningen moeten passen:** het memoriaal is van soort 90, de debiteurenrekening van soort 20, en geen rekening heeft een btw-code, tenzij het dagboek geen btw gebruikt. Anders zou Exact er een btw-regel bij maken.
+- **Het antwoord van Exact op een upload is geen bewijs.** `verified` is alleen `true` als de factuur en de creditregel allebei uit de openstaande posten weg zijn. De teksten van Exact staan in `messages`.
+- **Na een fout bij het schrijven** niet herhalen, maar `shop_receipt_status` lezen. Geef voor een nieuwe poging om te koppelen een nieuwe `_tailr_operation` mee; doe dat bij het boeken nooit.
+- **Rechten:** de app heeft behalve `shop_receipt_match` ook `shop_receipt_match_set` nodig.
+- Exact heeft geen andere manier om af te letteren: de REST API kan het niet. Stopt Exact met de XML-upload, dan blijft boeken werken en letter je met de hand af.

@@ -70,14 +70,14 @@
       }
     ],
     "whatsNew": {
-      "en": "The setup steps and the README are now available in English and Dutch.",
-      "nl": "De inrichtstappen en de README zijn er nu in het Nederlands en het Engels."
+      "en": "For your own shop app: book a payout from a payment provider and match the invoices. The app decides; the AI does not see these functions.",
+      "nl": "Voor je eigen winkelapp: een uitbetaling van een betaaldienst boeken en de facturen afletteren. De app bepaalt; de AI ziet deze functies niet."
     }
   },
   "$schema": "../../schemas/connector.json",
   "id": "exact-online",
   "name": "Exact Online",
-  "version": "0.21.3",
+  "version": "0.22.0",
   "minCore": "0.4.13",
   "description": {
     "en": "Invoices, contacts, items, general ledger entries, matching status and bank transactions from Exact Online, and sales invoices and credit notes prepared as drafts. A sales invoice or credit note can be processed after confirmation; nothing is ever sent.",
@@ -279,6 +279,122 @@
         }
       },
       "cacheTtlSeconds": 600
+    },
+    {
+      "name": "shop_receipt_match_set",
+      "title": {
+        "nl": "Koppelbestand voor shop_receipt_match",
+        "en": "Match upload for shop_receipt_match"
+      },
+      "summary": {
+        "nl": "Onderdeel van shop_receipt_match, niet los gebruiken: verstuurt één koppeling zonder controle vooraf of achteraf.",
+        "en": "Part of shop_receipt_match, not for use on its own: sends one match without checking anything before or after."
+      },
+      "description": "Hulpfunctie van shop_receipt_match; niet zelf aanroepen. Verstuurt één MatchSet (XML) met een factuurregel en een ontvangstregel en controleert niets. Het antwoord bewijst niet dat er iets is gekoppeld; shop_receipt_match leest dat daarna terug.",
+      "level": "write",
+      "audience": "api",
+      "method": "POST",
+      "path": "https://{host}/docs/XMLUpload.aspx",
+      "params": {
+        "host": {
+          "in": "path",
+          "type": "string",
+          "default": "{{EXACT_HOST}}",
+          "description": "Exact-domein uit de instellingen; niet meegeven"
+        },
+        "topic": {
+          "in": "query",
+          "apiName": "Topic",
+          "type": "string",
+          "enum": [
+            "MatchSets"
+          ],
+          "default": "MatchSets",
+          "description": "Vast: MatchSets"
+        },
+        "division": {
+          "in": "query",
+          "apiName": "_Division_",
+          "type": "string",
+          "required": true,
+          "description": "Administratie"
+        },
+        "gl_account": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Debiteurenrekening"
+        },
+        "account_code": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Relatiecode"
+        },
+        "invoice_year": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Boekjaar van de factuur"
+        },
+        "invoice_period": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Periode van de factuur"
+        },
+        "invoice_journal": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Dagboek van de factuur"
+        },
+        "invoice_entry": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Boekstuknummer van de factuur"
+        },
+        "invoice_amount": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Bedrag van de factuurregel, debet positief, bijv. 100.01"
+        },
+        "receipt_year": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Boekjaar van de ontvangst"
+        },
+        "receipt_period": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Periode van de ontvangst"
+        },
+        "receipt_journal": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Dagboek van de ontvangst"
+        },
+        "receipt_entry": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Boekstuknummer van de ontvangst"
+        },
+        "receipt_amount": {
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "description": "Bedrag van de ontvangstregel, credit negatief, bijv. -100.01"
+        }
+      },
+      "soap": {
+        "envelope": "<?xml version=\"1.0\" encoding=\"utf-8\"?><eExact><MatchSets><MatchSet><GLAccount code=\"{{gl_account}}\"/><Account code=\"{{account_code}}\"/><MatchLines><MatchLine finyear=\"{{invoice_year}}\" finperiod=\"{{invoice_period}}\" journal=\"{{invoice_journal}}\" entry=\"{{invoice_entry}}\" amountdc=\"{{invoice_amount}}\"/><MatchLine finyear=\"{{receipt_year}}\" finperiod=\"{{receipt_period}}\" journal=\"{{receipt_journal}}\" entry=\"{{receipt_entry}}\" amountdc=\"{{receipt_amount}}\"/></MatchLines></MatchSet></MatchSets></eExact>"
+      }
     }
   ],
   "scripts": [
@@ -2660,6 +2776,384 @@
       "summary": {
         "nl": "Leest de gekoppelde PDF van een verwerkte creditfactuur.",
         "en": "Reads the PDF linked to a processed credit note."
+      }
+    },
+    {
+      "name": "shop_receipt_status",
+      "title": {
+        "nl": "Stand van een winkeluitbetaling",
+        "en": "Status of a shop payout"
+      },
+      "summary": {
+        "nl": "Laat zien of een uitbetaling klaar is om te boeken, al geboekt is of al afgeletterd is.",
+        "en": "Shows whether a payout is ready to book, already booked or already matched."
+      },
+      "description": "Zoekt waar één uitbetaling staat en verandert niets. state: ready (niets geboekt, alles klopt), booked (memoriaal bestaat, minstens één factuur open), done (memoriaal bestaat, alle facturen dicht), closed_elsewhere (geen memoriaal van deze uitbetaling, alle facturen al dicht) of mismatch (reasons met vaste codes). Het memoriaal is herkenbaar aan het settlement_id in de omschrijving.",
+      "version": "0.1.0",
+      "audience": "api",
+      "level": "read",
+      "file": "tools/shop_receipt_status.ts",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/*/financialtransaction/TransactionLines"
+        },
+        {
+          "method": "GET",
+          "path": "/*/read/financial/ReceivablesList"
+        }
+      ],
+      "params": {
+        "division": {
+          "type": "string",
+          "required": true,
+          "description": "Verwachte administratie"
+        },
+        "settlement_id": {
+          "type": "string",
+          "required": true,
+          "description": "Uitbetaling bij de betaaldienst (stl_…); de vaste sleutel van deze boeking"
+        },
+        "settled_on": {
+          "type": "string",
+          "required": true,
+          "description": "Datum van het boekstuk van de uitbetaling in Exact, YYYY-MM-DD"
+        },
+        "total_cents": {
+          "type": "integer",
+          "required": true,
+          "description": "Som van de ontvangen bedragen in eurocenten, positief"
+        },
+        "lines": {
+          "type": "array",
+          "required": true,
+          "description": "Per factuur het ontvangen bedrag en het openstaande bedrag van vóór de boeking, in eurocenten. Geef na het boeken dezelfde regels mee.",
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "reference": {
+                  "type": "string",
+                  "description": "Bestelnummer"
+                },
+                "invoice_number": {
+                  "type": "integer"
+                },
+                "account_code": {
+                  "type": "string",
+                  "description": "Relatiecode zonder spaties"
+                },
+                "received_cents": {
+                  "type": "integer"
+                },
+                "open_cents": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "reference",
+                "invoice_number",
+                "account_code",
+                "received_cents",
+                "open_cents"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "clearing_account": {
+          "type": "string",
+          "required": true,
+          "description": "Tussenrekening van de betaaldienst"
+        },
+        "receivable_account": {
+          "type": "string",
+          "required": true,
+          "description": "Debiteurenrekening"
+        },
+        "difference_account": {
+          "type": "string",
+          "required": true,
+          "description": "Rekening voor betalingsverschillen"
+        },
+        "payment_journal": {
+          "type": "string",
+          "required": true,
+          "description": "Dagboek van de betaaldienst"
+        },
+        "sales_journal": {
+          "type": "string",
+          "required": true,
+          "description": "Verkoopboek"
+        },
+        "general_journal": {
+          "type": "string",
+          "required": true,
+          "description": "Memoriaal"
+        }
+      }
+    },
+    {
+      "name": "shop_receipt_book",
+      "title": {
+        "nl": "Winkeluitbetaling boeken",
+        "en": "Book a shop payout"
+      },
+      "summary": {
+        "nl": "Boekt één gecontroleerd memoriaal dat een uitbetaling over de facturen verdeelt.",
+        "en": "Books one checked general journal entry that divides a payout over the invoices."
+      },
+      "description": "Maakt één memoriaal: tussenrekening debet, debiteuren credit per factuur en hooguit twee cent verschil per factuur op de verschillenrekening. Leest eerst alles opnieuw en weigert als de stand niet ready is. Leest het memoriaal daarna terug. Bij een fout nooit herhalen: lees eerst shop_receipt_status.",
+      "version": "0.1.0",
+      "audience": "api",
+      "level": "write",
+      "file": "tools/shop_receipt_book.ts",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/*/financialtransaction/TransactionLines"
+        },
+        {
+          "method": "GET",
+          "path": "/*/read/financial/ReceivablesList"
+        },
+        {
+          "method": "GET",
+          "path": "/*/financial/Journals"
+        },
+        {
+          "method": "GET",
+          "path": "/*/financial/GLAccounts"
+        },
+        {
+          "method": "POST",
+          "path": "/*/generaljournalentry/GeneralJournalEntries"
+        }
+      ],
+      "params": {
+        "division": {
+          "type": "string",
+          "required": true,
+          "description": "Verwachte administratie"
+        },
+        "settlement_id": {
+          "type": "string",
+          "required": true,
+          "description": "Uitbetaling bij de betaaldienst (stl_…); de vaste sleutel van deze boeking"
+        },
+        "settled_on": {
+          "type": "string",
+          "required": true,
+          "description": "Datum van het boekstuk van de uitbetaling in Exact, YYYY-MM-DD"
+        },
+        "total_cents": {
+          "type": "integer",
+          "required": true,
+          "description": "Som van de ontvangen bedragen in eurocenten, positief"
+        },
+        "lines": {
+          "type": "array",
+          "required": true,
+          "description": "Per factuur het ontvangen bedrag en het openstaande bedrag van vóór de boeking, in eurocenten. Geef na het boeken dezelfde regels mee.",
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "reference": {
+                  "type": "string",
+                  "description": "Bestelnummer"
+                },
+                "invoice_number": {
+                  "type": "integer"
+                },
+                "account_code": {
+                  "type": "string",
+                  "description": "Relatiecode zonder spaties"
+                },
+                "received_cents": {
+                  "type": "integer"
+                },
+                "open_cents": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "reference",
+                "invoice_number",
+                "account_code",
+                "received_cents",
+                "open_cents"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "clearing_account": {
+          "type": "string",
+          "required": true,
+          "description": "Tussenrekening van de betaaldienst"
+        },
+        "receivable_account": {
+          "type": "string",
+          "required": true,
+          "description": "Debiteurenrekening"
+        },
+        "difference_account": {
+          "type": "string",
+          "required": true,
+          "description": "Rekening voor betalingsverschillen"
+        },
+        "payment_journal": {
+          "type": "string",
+          "required": true,
+          "description": "Dagboek van de betaaldienst"
+        },
+        "sales_journal": {
+          "type": "string",
+          "required": true,
+          "description": "Verkoopboek"
+        },
+        "general_journal": {
+          "type": "string",
+          "required": true,
+          "description": "Memoriaal"
+        }
+      }
+    },
+    {
+      "name": "shop_receipt_match",
+      "title": {
+        "nl": "Winkeluitbetaling afletteren",
+        "en": "Match a shop payout"
+      },
+      "summary": {
+        "nl": "Koppelt de facturen van een geboekte uitbetaling aan de ontvangst en leest na of ze dicht zijn.",
+        "en": "Matches the invoices of a booked payout with the receipt and checks that they are closed."
+      },
+      "description": "Koppelt per factuur die nog open staat de factuur aan de regel in het memoriaal van shop_receipt_book, alleen als de stand booked is. verified is alleen true als Exact daarna alle facturen en ontvangstregels als dicht laat zien; messages zijn teksten van Exact en geen bewijs. Bij verified false of een fout: lees shop_receipt_status. Bewust opnieuw koppelen vraagt een nieuwe _tailr_operation.",
+      "version": "0.1.0",
+      "audience": "api",
+      "level": "write",
+      "file": "tools/shop_receipt_match.ts",
+      "uses": [
+        "shop_receipt_match_set"
+      ],
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/*/financialtransaction/TransactionLines"
+        },
+        {
+          "method": "GET",
+          "path": "/*/read/financial/ReceivablesList"
+        }
+      ],
+      "limits": {
+        "timeoutSeconds": 240,
+        "maxCalls": 300
+      },
+      "params": {
+        "division": {
+          "type": "string",
+          "required": true,
+          "description": "Verwachte administratie"
+        },
+        "settlement_id": {
+          "type": "string",
+          "required": true,
+          "description": "Uitbetaling bij de betaaldienst (stl_…); de vaste sleutel van deze boeking"
+        },
+        "settled_on": {
+          "type": "string",
+          "required": true,
+          "description": "Datum van het boekstuk van de uitbetaling in Exact, YYYY-MM-DD"
+        },
+        "total_cents": {
+          "type": "integer",
+          "required": true,
+          "description": "Som van de ontvangen bedragen in eurocenten, positief"
+        },
+        "lines": {
+          "type": "array",
+          "required": true,
+          "description": "Per factuur het ontvangen bedrag en het openstaande bedrag van vóór de boeking, in eurocenten. Geef na het boeken dezelfde regels mee.",
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "reference": {
+                  "type": "string",
+                  "description": "Bestelnummer"
+                },
+                "invoice_number": {
+                  "type": "integer"
+                },
+                "account_code": {
+                  "type": "string",
+                  "description": "Relatiecode zonder spaties"
+                },
+                "received_cents": {
+                  "type": "integer"
+                },
+                "open_cents": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "reference",
+                "invoice_number",
+                "account_code",
+                "received_cents",
+                "open_cents"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "clearing_account": {
+          "type": "string",
+          "required": true,
+          "description": "Tussenrekening van de betaaldienst"
+        },
+        "receivable_account": {
+          "type": "string",
+          "required": true,
+          "description": "Debiteurenrekening"
+        },
+        "difference_account": {
+          "type": "string",
+          "required": true,
+          "description": "Rekening voor betalingsverschillen"
+        },
+        "payment_journal": {
+          "type": "string",
+          "required": true,
+          "description": "Dagboek van de betaaldienst"
+        },
+        "sales_journal": {
+          "type": "string",
+          "required": true,
+          "description": "Verkoopboek"
+        },
+        "general_journal": {
+          "type": "string",
+          "required": true,
+          "description": "Memoriaal"
+        },
+        "entry_id": {
+          "type": "string",
+          "required": true,
+          "description": "entry_id van het memoriaal uit shop_receipt_book of shop_receipt_status"
+        }
       }
     },
     {
