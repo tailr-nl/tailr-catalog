@@ -3276,6 +3276,8 @@
     "There are no texts to choose.": "Er zijn geen teksten om te kiezen.",
     "{shown} of {n} fields shown. Search to find the others.": "{shown} van {n} velden getoond. Zoek om de andere te vinden.",
     "{n} fields are missing from this list, because the answers have too many. Texts among them stay masked. Ask the source for less data to see them.": "{n} velden ontbreken in deze lijst, omdat de antwoorden te veel velden hebben. Teksten daarin blijven afgeschermd. Vraag de bron om minder gegevens om ze te zien.",
-    "Safety check run": "Veiligheidstest uitgevoerd"
+    "Safety check run": "Veiligheidstest uitgevoerd",
+    "The code of this webhook used more time, memory or requests than allowed.": "De code van deze webhook gebruikte meer tijd, geheugen of verzoeken dan toegestaan.",
+    "Too many functions were running at the same time, so the code of this webhook did not start.": "Er liepen te veel functies tegelijk, dus de code van deze webhook is niet gestart."
   }
 }
