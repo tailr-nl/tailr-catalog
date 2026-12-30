@@ -3341,6 +3341,8 @@
     "Cleared: {names}.": "Gewist: {names}.",
     "Fill in again": "Opnieuw invullen",
     "Will be cleared: {names}. Fill this in again afterwards.": "Wordt gewist: {names}. Vul dit daarna opnieuw in.",
-    "Update {n}": "{n} bijwerken"
+    "Update {n}": "{n} bijwerken",
+    "Restoring the data failed. The backup is in {path}; see docs/INSTALL.md.": "De gegevens terugzetten is mislukt. De reservekopie staat in {path}; zie docs/INSTALL.md.",
+    "The previous version did not start again. The backup is in {path}; see docs/INSTALL.md.": "De vorige versie startte niet meer op. De reservekopie staat in {path}; zie docs/INSTALL.md."
   }
 }
