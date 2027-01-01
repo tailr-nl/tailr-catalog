@@ -8,7 +8,7 @@
   },
   "id": "myparcel",
   "name": "MyParcel",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "minCore": "0.4.13",
   "maturity": "beta",
   "description": {
@@ -428,7 +428,7 @@
         "nl": "Maak na bevestiging één CheapCargo-palletzending naar NL of BE aan, zonder ophaaldatum of labelaanvraag."
       },
       "description": "After confirmation, create one CheapCargo pallet shipment to NL or BE. No pickup date or label request.",
-      "version": "0.3.6",
+      "version": "0.3.7",
       "level": "write",
       "audience": "api",
       "confirmationRequired": "ai",
@@ -451,11 +451,22 @@
           "required": true,
           "description": "Unique opaque shipment reference. Use the same value to investigate a timeout. No personal data."
         },
+        "label_description": {
+          "in": "body",
+          "type": "string",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 45
+          },
+          "description": "Text on the pallet label, at most 45 characters, such as the order number. No personal data."
+        },
         "recipient": {
           "in": "body",
           "type": "object",
           "required": true,
-          "description": "Recipient in NL or BE. A pallet requires a phone number.",
+          "description": "Recipient in NL or BE. A pallet requires a phone number, and CheapCargo also refuses a recipient without an email address.",
           "schema": {
             "type": "object",
             "additionalProperties": false,

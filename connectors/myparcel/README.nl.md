@@ -38,9 +38,11 @@ Met webhooks aan meldt MyParcel elke statuswijziging aan Tailr Core. Die stuurt 
 
 ## Zending voorbereiden
 
-Gebruik per zending een unieke, vaste referentie zonder persoonsgegevens. Geef het gewicht in hele grammen mee als `weight_g`. De ontvanger in `recipient` heeft `person`, `cc`, `postal_code`, `city`, `street` en `number` nodig. Optioneel zijn `number_suffix`, `company`, `phone` en `email`. Geef bij een pallet ook het telefoonnummer van de ontvanger, de drie maten in hele centimeters (`length_cm`, `width_cm`, `height_cm`) en het volledige afhaalcontact (`collection_contact`) mee. Zie de [fictieve voorbeelden](../../tests/myparcel.test.mts).
+Gebruik per zending een unieke, vaste referentie zonder persoonsgegevens. Geef het gewicht in hele grammen mee als `weight_g`. De ontvanger in `recipient` heeft `person`, `cc`, `postal_code`, `city`, `street` en `number` nodig. Optioneel zijn `number_suffix`, `company`, `phone` en `email`. Geef bij een pallet ook het telefoonnummer en e-mailadres van de ontvanger (zonder die gegevens weigert CheapCargo de pallet), de drie maten in hele centimeters (`length_cm`, `width_cm`, `height_cm`) en het volledige afhaalcontact (`collection_contact`) mee. Zie de [fictieve voorbeelden](../../tests/myparcel.test.mts).
 
-De connector zoekt eerst op referentie. Alleen een ondubbelzinnig leeg resultaat staat één POST toe. Een geslaagde aanmaak geeft `shipment_id` en de gecontroleerde referentie terug. Bewaar die samen. De aanroep vraagt geen label of ophaaldatum aan.
+De connector zoekt eerst op referentie. Alleen een ondubbelzinnig leeg resultaat staat één POST toe. Een geslaagde aanmaak geeft `shipment_id` en de gecontroleerde referentie terug. Bewaar die samen. De aanroep vraagt geen label of ophaaldatum aan. Bij een pallet zet `label_description` een tekst van hooguit 45 tekens op het label.
+
+Weigert MyParcel de zending, dan eindigt de fout `invalid_input` op de foutcodes en veldnamen, zoals `(3501 recipient.phone)`. De uitleg van MyParcel blijft weg, omdat die kan herhalen wat er is verstuurd.
 
 De zoekactie en aanmaak zijn afzonderlijke verzoeken. Laat de app daarom per referentie één opdracht reserveren en bijhouden. Behoud dezelfde `_tailr_operation` voor dezelfde opdracht. Start bij een time-out of onduidelijke uitkomst geen tweede aanmaak. Controleer de referentie in MyParcel, ook als het zoekresultaat nog leeg is. Automatische herhaling en caching staan uit.
 

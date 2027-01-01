@@ -9,6 +9,27 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const UNCERTAIN = "Creation could not be verified. Do not retry. Check the reference_identifier of this call in MyParcel first.";
 
+/**
+ * Why MyParcel refused, as error codes and field names only, such as "3501 recipient.phone".
+ * The explanation in words can repeat what was sent, so it is left out.
+ */
+function reason(data: any): string {
+  const found: string[] = [];
+  const add = (code: unknown, detail: any) => {
+    if (!/^\d{1,5}$/.test(String(code))) return;
+    const fields = (Array.isArray(detail?.fields) ? detail.fields : [])
+      .map((f: unknown) => String(f).replace(/^data\.shipments\[\d+\]\.?/, ""))
+      .filter((f: string) => /^[a-z_]+(\[\d+\])?(\.[a-z_]+(\[\d+\])?){0,4}$/.test(f) && f.length <= 80);
+    found.push([String(code), ...fields.slice(0, 5)].join(" "));
+  };
+  for (const row of Array.isArray(data?.errors) ? data.errors.slice(0, 5) : []) {
+    if (!row || typeof row !== "object") continue;
+    if (row.code !== undefined) add(row.code, row);
+    else for (const [code, detail] of Object.entries(row)) if (detail && typeof detail === "object") add(code, detail);
+  }
+  return found.length ? ` (${found.slice(0, 5).join("; ")})` : "";
+}
+
 export async function request(ctx: any, req: Row) {
   try {
     const res = await ctx.request(req);
@@ -22,7 +43,7 @@ export async function request(ctx: any, req: Row) {
     if (req.method === "POST" && ![400, 409, 422].includes(status)) ctx.fail("conflict", UNCERTAIN);
     if (status === 404) ctx.fail("not_found", "MyParcel could not find this resource.");
     if (status === 429) ctx.fail("rate_limited", "MyParcel rate limit reached. Do not repeat automatically.");
-    if (status === 400 || status === 422) ctx.fail("invalid_input", "MyParcel rejected the shipment details.");
+    if (status === 400 || status === 422) ctx.fail("invalid_input", `MyParcel rejected the shipment details.${reason(e?.data)}`);
     if (status === 409) ctx.fail("conflict", "Check the shipment in MyParcel before continuing.");
     ctx.fail("upstream_error", "Unable to retrieve the requested MyParcel data.");
   }
@@ -125,6 +146,11 @@ export async function create(ctx: any, args: Row, pallet: boolean, multi = false
   };
   if (pallet) {
     draft.collection_contact = address(ctx, args.collection_contact, true, true);
+    if (args.label_description != null) {
+      const text = args.label_description;
+      if (typeof text !== "string" || !text.trim() || text.length > 45 || /[\r\n]/.test(text)) ctx.fail("invalid_input", "Use a label description of 1 to 45 characters.");
+      draft.options.label_description = text.trim();
+    }
     for (const name of ["length", "width", "height"]) physical[name] = positive(ctx, args[name + "_cm"]);
   } else {
     const chosen = delivery(ctx, args, draft.recipient.cc, multi);

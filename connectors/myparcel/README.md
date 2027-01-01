@@ -40,9 +40,11 @@ With webhooks on, MyParcel reports every status change to Tailr Core, which forw
 
 ## Preparing a shipment
 
-Use a unique, fixed reference without personal data for each shipment. Pass the weight in whole grams as `weight_g`. The recipient in `recipient` needs `person`, `cc`, `postal_code`, `city`, `street` and `number`. Optional are `number_suffix`, `company`, `phone` and `email`. For a pallet, also pass the phone number of the recipient, the three dimensions in whole centimetres (`length_cm`, `width_cm`, `height_cm`) and the complete pickup contact (`collection_contact`). See the [fictitious examples](../../tests/myparcel.test.mts).
+Use a unique, fixed reference without personal data for each shipment. Pass the weight in whole grams as `weight_g`. The recipient in `recipient` needs `person`, `cc`, `postal_code`, `city`, `street` and `number`. Optional are `number_suffix`, `company`, `phone` and `email`. For a pallet, also pass the phone number and email address of the recipient (CheapCargo refuses a pallet without them), the three dimensions in whole centimetres (`length_cm`, `width_cm`, `height_cm`) and the complete pickup contact (`collection_contact`). See the [fictitious examples](../../tests/myparcel.test.mts).
 
-The connector first searches by reference. Only an unambiguously empty result allows one POST. A successful creation returns `shipment_id` and the verified reference. Store them together. The call does not request a label or collection date.
+The connector first searches by reference. Only an unambiguously empty result allows one POST. A successful creation returns `shipment_id` and the verified reference. Store them together. The call does not request a label or collection date. For a pallet, `label_description` puts a text of at most 45 characters on the label.
+
+If MyParcel refuses the shipment, the error `invalid_input` ends with the error codes and field names, such as `(3501 recipient.phone)`. The explanation by MyParcel is left out, because it can repeat what was sent.
 
 The search and the creation are separate requests. So have the app reserve and track one order per reference. Keep the same `_tailr_operation` for the same order. Do not start a second creation after a timeout or unclear result. Check the reference in MyParcel, even if the search result is still empty. Automatic retries and caching are off.
 
