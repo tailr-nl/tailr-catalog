@@ -389,3 +389,29 @@ import getMulticolloLabels from "../connectors/myparcel/tools/get_multicollo_lab
   await fails(getLabel(id, make(sent).ctx), "conflict");
   assert.equal(manifest.scripts.find((t: any) => t.name === "book_multicollo").idempotent, false);
 }
+
+// The reason of a refusal: codes and field names, never the explanation or a value that was sent
+{
+  const refused = (body: unknown) => makeCtx({ routes: {
+    "GET /shipments": { data: { shipments: [], results: 0 } },
+    "POST /shipments": { __status: 422, message: "private", body },
+  } }).ctx;
+  const field = "data.shipments[0].recipient.phone";
+  await fails(createPallet(pallet, refused({ message: "private", errors: [{ "3501": { fields: [field], human: ["private 0612345678"] },
+    "3705": { fields: ["data.shipments[0].options"], human: ["x"] }, status: 422 }] })), "invalid_input",
+    /^MyParcel rejected the shipment details\. \(3501 recipient\.phone; 3705 options\)$/);
+  await fails(createPallet(pallet, refused({ errors: [{ code: 0, fields: ["data.shipments[0].collection_contact.last_name"], human: ["x"], status: 422 }] })),
+    "invalid_input", /\(0 collection_contact\.last_name\)$/);
+  await fails(createPallet(pallet, refused({ errors: [{ "3501": { fields: ["Private Name 12", "private@example.org"], human: ["x"] }, status: 422 }] })),
+    "invalid_input", /^MyParcel rejected the shipment details\. \(3501\)$/);
+  for (const body of [undefined, "private", { errors: "private" }, { errors: [null, "private", { "private": { fields: [] } }] }]) {
+    await fails(createPallet(pallet, refused(body)), "invalid_input", /^MyParcel rejected the shipment details\.$/);
+  }
+  const mock = makeCtx({ routes: {
+    "GET /shipments": { data: { shipments: [], results: 0 } },
+    "POST /shipments": (req: any) => ({ data: { ids: [{ id: 5, reference_identifier: req.body.data.shipments[0].reference_identifier }] } }),
+  } });
+  await createPallet({ ...pallet, label_description: "Order #1" }, mock.ctx);
+  assert.deepEqual(mock.requests.at(-1)!.body.data.shipments[0].options, { package_type: 5, label_description: "Order #1" });
+  for (const bad of ["", "x".repeat(46), "a\nb", 5]) await fails(createPallet({ ...pallet, label_description: bad }, mock.ctx), "invalid_input", /label description/);
+}
